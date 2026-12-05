@@ -47,7 +47,8 @@ PRs, **L** = mehrere Wochen.
 | neu | Temporärer Chat und Wischgesten für das Menü                                              | #58       |
 | neu | Geführter Einstieg: Fragen mit festen Antworten, KI erst bei der Modellsuche              | #59       |
 | neu | Link zur Fahrzeughistorie (carVertical) auch für Pro                                      | #60       |
-| neu | Link zur Fahrzeughistorie mit der FIN aus dem Inserat                                     | dieser PR |
+| neu | Link zur Fahrzeughistorie mit der FIN aus dem Inserat                                     | #61       |
+| neu | Tab-Leiste unten auf dem Handy (Liquid Glass): Chat, Finden, Prüfen, Gespeichert          | dieser PR |
 
 ## Arbeitsweise je Feature
 
