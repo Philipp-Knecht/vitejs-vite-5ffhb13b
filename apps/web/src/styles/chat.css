@@ -1,18 +1,29 @@
 /* ---------- Chat assistant (start page, laid out like a chat app) ---------- */
+:root {
+  /* How far the input floats above the bottom of the screen (more over the tab bar). */
+  --chat-bottom-offset: max(12px, env(safe-area-inset-bottom));
+}
+
 .chat {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
 }
 
-/* The conversation fills the screen and scrolls by itself; the page does not. */
+/*
+ * The conversation fills the screen down to its bottom edge and scrolls by itself, behind
+ * the input and the tab bar; at its end it keeps room for both.
+ */
 .chat__log {
   flex: 1;
   min-height: 0;
-  padding: 8px var(--gutter) 12px;
+  padding: 8px var(--gutter) calc(var(--chat-bottom-h, 56px) + var(--chat-bottom-offset) + 16px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* What gets the focus is scrolled above the input and the tab bar, not behind them. */
+  scroll-padding-bottom: calc(var(--chat-bottom-h, 56px) + var(--chat-bottom-offset) + 8px);
   /* Hidden labels for screen readers stay inside it, not below the page, making it scroll. */
   position: relative;
 }
@@ -54,6 +65,18 @@
 .chat__welcome-lead {
   margin: 0;
   color: var(--c-text-2);
+}
+
+/* Who answers: the AI, and that it can be wrong (AI Act, Art. 50). */
+.chat__welcome-note {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: var(--c-text-3);
+}
+
+/* The required links in the empty chat, under the suggestions. */
+.chat .legal-bar {
+  padding: 4px 0 0;
 }
 
 /* Above a temporary conversation: it is not kept. */
@@ -309,24 +332,81 @@ a.chat__starter {
   animation: spin 1s linear infinite;
 }
 
+/* Floating over the conversation, like the tab bar: two layers of glass, nothing below. */
 .chat__bottom {
-  flex-shrink: 0;
+  position: absolute;
+  right: 0;
+  bottom: var(--chat-bottom-offset);
+  left: 0;
+  z-index: 20;
+  display: grid;
+  /* As wide as the screen allows, not as the input would like (wider than 320 px). */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
   width: 100%;
   max-width: calc(768px + 2 * var(--gutter));
   margin: 0 auto;
   padding: 0 var(--gutter);
+  /* Only its parts take taps; around them, the conversation does. */
+  pointer-events: none;
 }
 
-/* One rounded field with the buttons inside, like a chat app. */
+.chat__bottom > * {
+  pointer-events: auto;
+}
+
+/* One rounded field of frosted glass with the buttons inside, like a chat app. */
 .chat__composer {
   display: flex;
   align-items: flex-end;
   gap: 4px;
   padding: 4px 4px 4px 18px;
-  border: 1px solid var(--c-border-strong);
+  border: 1px solid rgb(16 24 40 / 10%);
   border-radius: 26px;
-  background: var(--c-surface);
-  box-shadow: var(--shadow);
+  background: rgb(255 255 255 / 75%);
+  -webkit-backdrop-filter: blur(18px) saturate(190%);
+  backdrop-filter: blur(18px) saturate(190%);
+  box-shadow:
+    0 10px 28px -10px rgb(16 24 40 / 22%),
+    0 1px 3px rgb(16 24 40 / 8%),
+    inset 0 1px 0 rgb(255 255 255 / 70%);
+}
+
+/* Few messages left today, or none: a small line of glass over the input. */
+.chat__count {
+  justify-self: center;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 80%);
+  -webkit-backdrop-filter: blur(18px) saturate(190%);
+  backdrop-filter: blur(18px) saturate(190%);
+  box-shadow: 0 1px 3px rgb(16 24 40 / 10%);
+  color: var(--c-text-2);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+/* The toasts of the start page above the input. */
+html:has(.chat__bottom) .toast-region {
+  bottom: calc(var(--chat-bottom-offset) + var(--chat-bottom-h, 56px) + 10px);
+}
+
+/* Without frosted glass (older browsers), or with less of it wished: solid. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .chat__composer,
+  .chat__count {
+    background: rgb(255 255 255 / 97%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .chat__composer,
+  .chat__count {
+    background: var(--c-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* The field has no frame of its own: the focus shows on the whole input. */
@@ -354,7 +434,8 @@ a.chat__starter {
 }
 
 .chat__input::placeholder {
-  color: var(--c-text-3);
+  /* Readable over the glass, with the conversation behind it. */
+  color: var(--c-text-2);
 }
 
 .chat__actions {
@@ -395,23 +476,17 @@ a.chat__starter {
 
 .chat__speech-error {
   margin: 0;
-  padding: 6px 12px 0;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: var(--c-danger-bg);
   font-size: 0.875rem;
   color: var(--c-danger);
-}
-
-.chat__footer {
-  margin: 6px 0 0;
-  font-size: 0.75rem;
-  color: var(--c-text-3);
-  text-align: center;
 }
 
 /* Before the first use of the microphone: where the voice goes. */
 .chat__speech-ask {
   display: grid;
   gap: 8px;
-  margin-bottom: 8px;
   padding: 12px 14px;
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);

@@ -31,7 +31,24 @@ test('the assistant computes a financing from its form and keeps the conversatio
   await expect(card.getByText(/im Monat$/)).toBeVisible();
   await expect(card.getByText('10.000 €')).toBeVisible();
   await expect(card.getByText(/Durchschnittszins der Bundesbank/)).toBeVisible();
-  await expect(chat.getByText(/Heute noch 13 von 15 Nachrichten/)).toBeVisible();
+  // With plenty left today, no count is in the way.
+  await expect(chat.getByText(/Heute noch \d+ von 15 Nachrichten/)).toHaveCount(0);
+  // In a conversation, the required links are in the menu, at its top (§§ 312k, 356a BGB).
+  await expect(page.getByRole('navigation', { name: 'Rechtliches', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Menü öffnen' }).click();
+  const menuLegal = page
+    .getByRole('dialog', { name: /Menü/ })
+    .getByRole('navigation', { name: 'Rechtliches im Menü' });
+  for (const name of [
+    'Impressum',
+    'Datenschutz',
+    'AGB',
+    'Verträge hier kündigen',
+    'Vertrag widerrufen',
+  ])
+    await expect(menuLegal.getByRole('link', { name, exact: true })).toBeVisible();
+  expect(await menuLegal.evaluate((nav) => nav.previousElementSibling)).toBeNull();
+  await page.keyboard.press('Escape');
   // Screen readers get the finished answer once, with what the cards show.
   await expect(chat.getByRole('status')).toContainText('Darunter: Finanzierung');
   // Not happy with the answer? The calculator is one tap away.
@@ -47,6 +64,12 @@ test('the assistant computes a financing from its form and keeps the conversatio
     chat.getByText('Willkommen bei KaufCheck, deinem KI-Assistenten für den Gebrauchtwagenkauf!'),
   ).toBeVisible();
   await expect(input).toBeFocused();
+  // An empty chat has them again, under its suggestions.
+  await expect(
+    chat.getByRole('navigation', { name: 'Rechtliches', exact: true }).getByRole('link', {
+      name: 'Verträge hier kündigen',
+    }),
+  ).toBeVisible();
 
   // Too long for one message: said, not cut off.
   await input.fill('x'.repeat(20_001));
@@ -416,9 +439,29 @@ test('a count used up for one plan does not block another, and old chats leave t
   );
   await other.goto('/');
   const otherChat = other.getByRole('region', { name: 'KI-Assistent von KaufCheck' });
-  await expect(otherChat.getByText(/15 Nachrichten am Tag kostenlos/)).toBeVisible();
   await otherChat.getByLabel('Nachricht an den KI-Assistenten von KaufCheck').fill('Hallo');
   await expect(otherChat.getByRole('button', { name: 'Senden' })).toBeEnabled();
+  await expect(otherChat.getByText(/verbraucht|Heute noch/)).toHaveCount(0);
+});
+
+test('with few messages left today, the count shows above the input', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'kaufcheck:chats',
+      JSON.stringify({
+        version: 2,
+        chats: [],
+        usage: { used: 11, limit: 15, resetsOn: '2999-01-01', plan: 'anonymous' },
+      }),
+    ),
+  );
+  await page.goto('/');
+  const chat = page.getByRole('region', { name: 'KI-Assistent von KaufCheck' });
+  const count = chat.getByText('Heute noch 4 von 15 Nachrichten.', { exact: true });
+  await expect(count).toBeVisible();
+  const above = await count.boundingBox();
+  const input = await chat.locator('.chat__composer').boundingBox();
+  expect(above && input && above.y + above.height).toBeLessThanOrEqual(input?.y ?? 0);
 });
 
 test('on a low screen the start page scrolls and the contract buttons stay reachable', async ({
@@ -433,6 +476,8 @@ test('on a low screen the start page scrolls and the contract buttons stay reach
     .getByRole('link', { name: 'Verträge hier kündigen' });
   await cancel.scrollIntoViewIfNeeded();
   await expect(cancel).toBeInViewport();
+  // Not under the input or the tab bar: a tap reaches it.
+  await cancel.click({ trial: true });
   // The input does not take the whole screen.
   const input = await chat
     .getByLabel('Nachricht an den KI-Assistenten von KaufCheck')

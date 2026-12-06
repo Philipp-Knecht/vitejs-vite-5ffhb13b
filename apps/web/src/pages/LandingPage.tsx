@@ -96,7 +96,7 @@ export function LandingPage() {
           KaufCheck: Gebrauchtwagen finden, prüfen und durchrechnen
         </h1>
         {chatPending ? (
-          <ChatPlaceholder />
+          <ChatPlaceholder legal={<LegalBar />} />
         ) : chatConfig ? (
           <ChatBoundary
             onFailed={() => {
@@ -105,14 +105,15 @@ export function LandingPage() {
               if (chat.temporary) keepTemporaryChat(null);
             }}
             onRetry={chat.reset}
+            legal={<LegalBar />}
           >
             <ChatPanel
               chat={chat}
               isMock={chatConfig.isMock}
-              dailyLimit={me.data?.plan === 'pro' ? chatConfig.dailyPro : chatConfig.dailyFree}
               focusInput={focusInput}
               again={chatAgain}
               onNewChat={newChat}
+              legal={<LegalBar />}
             />
           </ChatBoundary>
         ) : (
@@ -128,7 +129,8 @@ export function LandingPage() {
           </div>
         )}
       </main>
-      <LegalBar />
+      {/* With the assistant, they are in its empty chat (and always in the menu). */}
+      {!withChat && <LegalBar />}
       <TabBar
         chat={withChat}
         onAgain={chatReady ? () => setChatAgain((count) => count + 1) : undefined}

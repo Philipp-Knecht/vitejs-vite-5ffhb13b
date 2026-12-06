@@ -217,13 +217,21 @@
     padding-bottom: calc(24px + var(--tab-bar-space));
   }
 
-  /* The start page: its input and legal links above the bar. */
-  .app--home {
-    padding-bottom: var(--tab-bar-space);
+  /* The start page: the input floats above the bar, the conversation goes on behind both. */
+  :root {
+    --chat-bottom-offset: var(--tab-bar-space);
   }
 
-  .legal-bar {
-    padding-bottom: 6px;
+  /* A low screen: the page scrolls, and ends above the bar. */
+  @media (max-height: 520px) {
+    .app--home {
+      padding-bottom: var(--tab-bar-space);
+    }
+  }
+
+  /* Without the assistant, the legal links end the page above the bar. */
+  .home > .legal-bar {
+    padding-bottom: var(--tab-bar-space);
   }
 
   .toast-region {

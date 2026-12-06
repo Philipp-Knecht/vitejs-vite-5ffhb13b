@@ -5,7 +5,7 @@ import { WITHDRAWAL_PERIOD_DAYS } from './withdrawal';
 export const PRO_PRODUCT_NAME = 'KaufCheck Pro (Monatsabo)';
 
 /** Version of the terms and the order wording; stored with every order. */
-export const TERMS_VERSION = '2026-10-01';
+export const TERMS_VERSION = '2026-12-06';
 
 /** Checkbox texts on the order page; stored verbatim with the order as evidence. */
 export const ORDER_CONSENT_TEXTS = {

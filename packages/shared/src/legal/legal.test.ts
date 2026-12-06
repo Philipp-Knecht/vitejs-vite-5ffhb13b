@@ -72,7 +72,7 @@ describe('withdrawal notice', () => {
 describe('terms of service', () => {
   it('names the operator, the order button, cancellation and the dispute statement', () => {
     const text = documentToText(termsOfService(CONTEXT));
-    expect(text).toContain('Stand: 1. Oktober 2026');
+    expect(text).toContain('Stand: 6. Dezember 2026');
     expect(text).toContain('Telefon: +49 30 1234567');
     expect(text).toContain('„Zahlungspflichtig bestellen“');
     expect(text).toContain('„Verträge hier kündigen“');

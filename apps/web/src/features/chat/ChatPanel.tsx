@@ -18,6 +18,8 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
 } from 'react';
 import { Link } from 'react-router';
 import { cn } from '../../lib/format';
@@ -44,6 +46,9 @@ const FALLBACK_JUMPS: ChatJump[] = [
 
 const TITLE = 'KI-Assistent von KaufCheck';
 const AI_NOTE = 'Antworten kommen von einer KI (Claude von Anthropic) und können Fehler enthalten.';
+const DEV_NOTE = 'Entwicklungsmodus: feste Regeln statt KI.';
+/** From this many messages left today, the count shows above the input. */
+const FEW_LEFT = 5;
 const PLACEHOLDER = 'KaufCheck fragen';
 const INPUT_LABEL = 'Nachricht an den KI-Assistenten von KaufCheck';
 const SPEECH_NOTE =
@@ -63,10 +68,31 @@ const touchScreen = () =>
 const TEMPORARY_NOTE =
   'Er wird nicht auf diesem Gerät gespeichert und erscheint nicht in deinen Chats. Geprüfte Inserate werden wie sonst gespeichert.';
 
+/**
+ * The input floats over the conversation, which goes on behind it: the conversation keeps
+ * room for it at its end (--chat-bottom-h, also for the toasts), as tall as it is now.
+ */
+function useBottomHeight(bottom: RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const element = bottom.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() =>
+      root.style.setProperty('--chat-bottom-h', `${Math.ceil(element.offsetHeight)}px`),
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--chat-bottom-h');
+    };
+  }, [bottom]);
+}
+
 function Welcome({
   disabled = false,
   exhausted = false,
   temporary = false,
+  note = AI_NOTE,
   onAction,
 }: {
   /** The placeholder before the assistant is ready: nothing to choose yet. */
@@ -74,6 +100,8 @@ function Welcome({
   /** Today's messages are used up: no question to the assistant. */
   exhausted?: boolean;
   temporary?: boolean;
+  /** Who answers: the AI, or the rules of the development mode. */
+  note?: string;
   onAction?: (action: GuideAction, answers: AdvisorAnswers) => void;
 }) {
   const titleId = useId();
@@ -125,6 +153,7 @@ function Welcome({
           Willkommen bei KaufCheck, deinem KI-Assistenten für den Gebrauchtwagenkauf!
         </p>
       )}
+      <p className="chat__welcome-note">{note}</p>
       {(guide.trail.length > 0 || current.progress) && (
         <div className="chat__guide-bar">
           {guide.trail.length > 0 && (
@@ -301,21 +330,21 @@ function SpeechAsk({
 export function ChatPanel({
   chat,
   isMock,
-  dailyLimit,
   focusInput,
   again = 0,
   onNewChat,
+  legal,
 }: {
   chat: Chat;
   isMock: boolean;
-  /** Messages per day for this visitor's plan, until the first answer says. */
-  dailyLimit: number;
   /** Counts up when the input should get the focus, e.g. after „Neuer Chat“. */
   focusInput: number;
   /** Counts up when the Chat tab of the tab bar is tapped while this chat is open. */
   again?: number;
   /** Starts a new chat, as „Neuer Chat“ does. */
   onNewChat?: () => void;
+  /** The required links of the page, under the suggestions of an empty chat. */
+  legal?: ReactNode;
 }) {
   const { id, items, usage, notice, busy, send, showHint, temporary } = chat;
   const [input, setInput] = useState('');
@@ -327,6 +356,8 @@ export function ChatPanel({
   const speechAskId = useId();
   const lengthId = useId();
   const log = useRef<HTMLDivElement>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+  useBottomHeight(bottom);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const micButton = useRef<HTMLButtonElement>(null);
   const speech = useSpeech((spoken) =>
@@ -489,6 +520,12 @@ export function ChatPanel({
   };
 
   const left = today ? Math.max(0, today.limit - today.used) : null;
+  // Only when it matters: few messages left, or none.
+  const count = exhausted
+    ? `Für heute sind alle ${today.limit} Nachrichten verbraucht; morgen geht es weiter.`
+    : today && left !== null && left <= FEW_LEFT
+      ? `Heute noch ${left} von ${today.limit} Nachrichten.`
+      : null;
 
   return (
     <section className="chat" aria-labelledby={headingId}>
@@ -505,7 +542,15 @@ export function ChatPanel({
       >
         <div className="chat__column">
           {items.length === 0 ? (
-            <Welcome exhausted={busy || exhausted} temporary={temporary} onAction={onGuide} />
+            <>
+              <Welcome
+                exhausted={busy || exhausted}
+                temporary={temporary}
+                note={isMock ? DEV_NOTE : AI_NOTE}
+                onAction={onGuide}
+              />
+              {legal}
+            </>
           ) : (
             temporary && (
               <p className="chat__temporary">
@@ -554,7 +599,9 @@ export function ChatPanel({
         {quiet.id === id && last?.id === quiet.last ? (notice?.text ?? '') : announcement(last)}
       </p>
 
-      <div className="chat__bottom">
+      {/* Over the conversation, which goes on behind it. */}
+      <div className="chat__bottom" ref={bottom}>
+        {count && <p className="chat__count">{count}</p>}
         {speechAsk && (
           <SpeechAsk
             noteId={speechAskId}
@@ -626,14 +673,6 @@ export function ChatPanel({
             {SPEECH_NOTE}
           </p>
         )}
-        <p className="chat__footer">
-          {isMock ? 'Entwicklungsmodus: feste Regeln statt KI. ' : `${AI_NOTE} `}
-          {exhausted
-            ? `Für heute sind alle ${today.limit} Nachrichten verbraucht; morgen geht es weiter.`
-            : left !== null
-              ? `Heute noch ${left} von ${today?.limit ?? dailyLimit} Nachrichten.`
-              : `${dailyLimit} Nachrichten am Tag kostenlos.`}
-        </p>
       </div>
     </section>
   );
@@ -643,12 +682,13 @@ export function ChatPanel({
  * The empty chat in the prerendered page, until the assistant is ready in the
  * browser: nothing jumps when it arrives.
  */
-export function ChatPlaceholder() {
+export function ChatPlaceholder({ legal }: { legal?: ReactNode }) {
   return (
     <section className="chat" aria-label={TITLE} aria-busy>
       <div className="chat__log chat__log--empty">
         <div className="chat__column">
           <Welcome disabled />
+          {legal}
         </div>
       </div>
       <div className="chat__bottom">
@@ -667,7 +707,6 @@ export function ChatPlaceholder() {
             </button>
           </div>
         </div>
-        <p className="chat__footer">{AI_NOTE}</p>
       </div>
     </section>
   );

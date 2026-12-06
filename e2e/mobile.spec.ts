@@ -299,6 +299,19 @@ test('on a low phone the guided start stays in view above the tab bar; below 320
   const log = await chat.locator('.chat__log').boundingBox();
   expect(top && log && top.y).toBeGreaterThanOrEqual(log?.y ?? 0);
 
+  // At 320 px the input fits the screen, also once a message is sent.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/');
+  await chat.getByLabel('Nachricht an den KI-Assistenten von KaufCheck').fill('Hallo');
+  await chat.getByRole('button', { name: 'Senden' }).click();
+  await expect(chat.locator('.chat-message--assistant').last()).toBeVisible();
+  expect(
+    await page.evaluate(() => ({
+      send: (document.querySelector('.chat__send')?.getBoundingClientRect().right ?? 0) <= 320,
+      shifted: document.querySelector('.home__main')?.scrollLeft ?? -1,
+    })),
+  ).toEqual({ send: true, shifted: 0 });
+
   // Zoomed in far, no bar: the menu shows every place again.
   await page.setViewportSize({ width: 280, height: 600 });
   await expect(page.getByRole('navigation', { name: 'Hauptbereiche' })).toBeHidden();
@@ -321,6 +334,19 @@ test('on a small phone a finished answer ends in view above the input and the ta
   // What comes with the end of the answer is scrolled to as well.
   const jumps = chat.getByRole('group', { name: 'Selbst weitermachen' });
   await expect(jumps).toBeInViewport({ ratio: 1 });
+  // The input and the tab bar float over the conversation: it goes on behind them …
+  const composer = await chat.locator('.chat__composer').boundingBox();
+  const log = await chat.locator('.chat__log').boundingBox();
+  expect(log && composer && log.y + log.height).toBeGreaterThan(
+    (composer?.y ?? 0) + (composer?.height ?? 0),
+  );
+  // … and its end stops above them.
+  await expect
+    .poll(async () => {
+      const end = await jumps.boundingBox();
+      return end && composer && end.y + end.height <= composer.y;
+    })
+    .toBe(true);
 
   // Also when the answer fails: its error line and the ways on come into view.
   await page.route('**/api/chat', (route) => route.abort());
@@ -429,6 +455,8 @@ test('on a phone held sideways the Chat tab goes to the end of the page, then to
       ),
     )
     .toBeLessThanOrEqual(24);
+  // At the end of the conversation the menu, with the legal links, is still at hand.
+  await expect(page.getByRole('button', { name: 'Menü öffnen' })).toBeInViewport();
   await tab.tap();
   // The new chat from its top: the welcome and its question in view.
   await expect(chat.getByText('Such mir einen Golf', { exact: true })).toHaveCount(0);

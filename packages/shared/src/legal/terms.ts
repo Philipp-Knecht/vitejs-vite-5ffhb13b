@@ -104,7 +104,7 @@ export function termsOfService({ operator, siteUrl }: LegalContext): LegalDocume
             '(2) Du kannst jederzeit ohne Einhaltung einer Frist zum Ende des laufenden Abrechnungsmonats kündigen. KaufCheck Pro bleibt bis dahin nutzbar; für einen angebrochenen Abrechnungsmonat erstatten wir nichts. Nennst du in deiner Kündigung einen späteren Tag, endet der Vertrag mit Ablauf des Abrechnungsmonats, in den dieser Tag fällt. Nennst du keinen Zeitpunkt, endet der Vertrag zum frühestmöglichen Zeitpunkt.',
           ),
           paragraph(
-            `(3) Kündigen kannst du über die Schaltfläche „Verträge hier kündigen“ am Ende jeder Seite (${siteUrl}${CANCEL_PATH}), in deinem Konto unter „Abo verwalten“ oder in Textform, etwa per E-Mail an ${operator.email}. Jede Kündigung bestätigen wir dir umgehend per E-Mail.`,
+            `(3) Kündigen kannst du über die Schaltfläche „Verträge hier kündigen“ im Menü oben links auf jeder Seite (${siteUrl}${CANCEL_PATH}), in deinem Konto unter „Abo verwalten“ oder in Textform, etwa per E-Mail an ${operator.email}. Jede Kündigung bestätigen wir dir umgehend per E-Mail.`,
           ),
           paragraph(
             '(4) Wir können den Vertrag mit einer Frist von einem Monat zum Ende eines Abrechnungsmonats kündigen. Das Recht beider Seiten zur außerordentlichen Kündigung aus wichtigem Grund bleibt unberührt.',
@@ -121,7 +121,7 @@ export function termsOfService({ operator, siteUrl }: LegalContext): LegalDocume
         heading: '§ 6 Widerrufsrecht',
         blocks: [
           paragraph(
-            `Als Verbraucherin oder Verbraucher hast du ein gesetzliches Widerrufsrecht. Die Einzelheiten stehen in der Widerrufsbelehrung unter ${siteUrl}${WITHDRAWAL_POLICY_PATH}. Online widerrufen kannst du über die Schaltfläche „Vertrag widerrufen“ am Ende jeder Seite (${siteUrl}${WITHDRAW_PATH}).`,
+            `Als Verbraucherin oder Verbraucher hast du ein gesetzliches Widerrufsrecht. Die Einzelheiten stehen in der Widerrufsbelehrung unter ${siteUrl}${WITHDRAWAL_POLICY_PATH}. Online widerrufen kannst du über die Schaltfläche „Vertrag widerrufen“ im Menü oben links auf jeder Seite (${siteUrl}${WITHDRAW_PATH}).`,
           ),
         ],
       },

@@ -294,8 +294,9 @@ export function ProPage() {
           <summary>Wie kündige ich?</summary>
           <p>
             Jederzeit zum Ende des Abrechnungsmonats, ohne Frist: über „
-            <Link to={CANCEL_PATH}>{CANCEL_BUTTON_LABEL}</Link>“ am Ende jeder Seite oder über „Abo
-            verwalten“ in deinem Konto. Pro läuft bis zum Ende des bezahlten Monats weiter.
+            <Link to={CANCEL_PATH}>{CANCEL_BUTTON_LABEL}</Link>“ im Menü oben links auf jeder Seite
+            oder über „Abo verwalten“ in deinem Konto. Pro läuft bis zum Ende des bezahlten Monats
+            weiter.
           </p>
         </details>
         <details className="faq__item">

@@ -6,6 +6,8 @@ interface Props {
   onFailed: () => void;
   /** Starts a new conversation. */
   onRetry: () => void;
+  /** The required links of the page, which the empty chat shows otherwise. */
+  legal?: ReactNode;
 }
 
 interface State {
@@ -33,8 +35,8 @@ export class ChatBoundary extends Component<Props, State> {
     if (!this.state.failed)
       return <Fragment key={this.state.attempt}>{this.props.children}</Fragment>;
     return (
-      <div className="chat chat--failed" role="alert">
-        <p>Das Gespräch ließ sich nicht anzeigen.</p>
+      <div className="chat chat--failed">
+        <p role="alert">Das Gespräch ließ sich nicht anzeigen.</p>
         <button
           type="button"
           className="btn btn--secondary btn--sm"
@@ -45,6 +47,7 @@ export class ChatBoundary extends Component<Props, State> {
         >
           <span>Neuer Chat</span>
         </button>
+        {this.props.legal}
       </div>
     );
   }
