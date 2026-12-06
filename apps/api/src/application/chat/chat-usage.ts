@@ -20,6 +20,8 @@ export interface ChatReservation {
   release(): Promise<void>;
 }
 
+type UsageKey = { subjectType: string; subjectId: string; day: string };
+
 const ALL = { subjectType: 'all', subjectId: 'all' } as const;
 
 /** Free accounts count per connection too (no e-mail confirmation needed), with more room. */
@@ -62,10 +64,8 @@ export class ChatUsageService {
     return actor.plan === 'pro' ? this.limits.dailyPro : this.limits.dailyFree;
   }
 
-  private async take(
-    key: { subjectType: string; subjectId: string; day: string },
-    limit: number,
-  ): Promise<number | null> {
+  /** Counts `units` (a message with a photo counts more), all or nothing. */
+  private async take(key: UsageKey, limit: number, units: number): Promise<number | null> {
     try {
       await this.db.chatUsage.upsert({
         where: { subjectType_subjectId_day: key },
@@ -77,25 +77,47 @@ export class ChatUsageService {
       if (!isUniqueViolation(error)) throw error;
     }
     const updated = await this.db.chatUsage.updateMany({
-      where: { ...key, count: { lt: limit } },
-      data: { count: { increment: 1 } },
+      where: { ...key, count: { lte: limit - units } },
+      data: { count: { increment: units } },
     });
     if (updated.count === 0) return null;
     const row = await this.db.chatUsage.findUnique({
       where: { subjectType_subjectId_day: key },
       select: { count: true },
     });
-    return row?.count ?? 1;
+    return row?.count ?? units;
   }
 
-  private async give(key: { subjectType: string; subjectId: string; day: string }) {
+  private async give(key: UsageKey, units: number) {
     await this.db.chatUsage.updateMany({
-      where: { ...key, count: { gt: 0 } },
-      data: { count: { decrement: 1 } },
+      where: { ...key, count: { gte: units } },
+      data: { count: { decrement: units } },
     });
   }
 
-  async reserve(actor: Actor, address: string): Promise<ChatReservation> {
+  /** What is counted today for `key` so far. */
+  private async counted(key: UsageKey): Promise<number> {
+    const row = await this.db.chatUsage.findUnique({
+      where: { subjectType_subjectId_day: key },
+      select: { count: true },
+    });
+    return row?.count ?? 0;
+  }
+
+  /**
+   * A photo refused by a shared limit (the connection's, or all of them) that still has room
+   * for a message without it: said so, as for the own count.
+   */
+  private async photoOnly(key: UsageKey, limit: number, units: number): Promise<AppError | null> {
+    if (units <= 1 || (await this.counted(key)) >= limit) return null;
+    return new AppError('USAGE_LIMIT_REACHED', {
+      message: `Eine Nachricht mit Foto zählt wie ${units} Nachrichten, dafür reicht es heute nicht mehr. Schick deine Frage ohne Foto – morgen geht es wieder mit Foto.`,
+      internalReason: 'chat_photo_over_shared_limit',
+    });
+  }
+
+  /** Counts one message, `units` times for one that costs more (a photo). */
+  async reserve(actor: Actor, address: string, units = 1): Promise<ChatReservation> {
     const subject = usageSubject(actor);
     if (!subject) throw new AppError('INTERNAL_ERROR', { internalReason: 'chat_without_subject' });
     const day = germanDay(this.now());
@@ -103,8 +125,17 @@ export class ChatUsageService {
     const own = { ...subject, day };
     const resetsOn = nextDay(day);
 
-    const used = await this.take(own, limit);
+    const used = await this.take(own, limit, units);
     if (used === null) {
+      // Room for a message without the photo: say so, it is not used up.
+      const counted = units > 1 ? await this.counted(own) : limit;
+      if (counted < limit) {
+        throw new AppError('USAGE_LIMIT_REACHED', {
+          message: `Eine Nachricht mit Foto zählt wie ${units} Nachrichten, heute hast du nur noch ${limit - counted}. Schick deine Frage ohne Foto – morgen geht es wieder mit Foto.`,
+          details: { limit, used: counted, resetsAt: resetsOn },
+          internalReason: 'chat_photo_over_limit',
+        });
+      }
       throw new AppError('USAGE_LIMIT_REACHED', {
         message:
           actor.plan === 'pro'
@@ -116,8 +147,8 @@ export class ChatUsageService {
     // A client that drops its cookie (or signs up again) is a new visitor each time; its
     // connection is not. Visitors and accounts count apart, so a shared network (office,
     // mobile carrier) leaves room for accounts; Pro is never limited by the connection.
-    const taken: { subjectType: string; subjectId: string; day: string }[] = [own];
-    const giveBack = () => Promise.all(taken.map((key) => this.give(key)));
+    const taken: UsageKey[] = [own];
+    const giveBack = () => Promise.all(taken.map((key) => this.give(key, units)));
     const perConnection = this.limits.dailyPerAddress;
     const subscriber = subscriberOf(address);
     const block = blockOf(address);
@@ -143,11 +174,13 @@ export class ChatUsageService {
           ];
     for (const { id, limit: connectionLimit } of connectionLimits) {
       const key = this.addressKey(id, day);
-      if ((await this.take(key, connectionLimit)) !== null) {
+      if ((await this.take(key, connectionLimit, units)) !== null) {
         taken.push(key);
         continue;
       }
       await giveBack();
+      const photo = await this.photoOnly(key, connectionLimit, units);
+      if (photo) throw photo;
       throw new AppError('USAGE_LIMIT_REACHED', {
         message: actor.userId
           ? 'Von deinem Internetanschluss kamen heute schon sehr viele Nachrichten an den Assistenten. Morgen geht es weiter; alle Rechner und die Inseratsprüfung funktionieren auch ohne Assistent.'
@@ -156,8 +189,10 @@ export class ChatUsageService {
       });
     }
     const all = { ...ALL, day };
-    if ((await this.take(all, this.limits.dailyTotal)) === null) {
+    if ((await this.take(all, this.limits.dailyTotal, units)) === null) {
       await giveBack();
+      const photo = await this.photoOnly(all, this.limits.dailyTotal, units);
+      if (photo) throw photo;
       throw new AppError('SERVICE_UNAVAILABLE', {
         message:
           'Der Assistent hat für heute sein Limit erreicht. Morgen geht es weiter; alle Rechner und die Inseratsprüfung funktionieren wie gewohnt.',
@@ -168,7 +203,7 @@ export class ChatUsageService {
       usage: { used, limit, resetsOn },
       release: async () => {
         await giveBack();
-        await this.give(all);
+        await this.give(all, units);
       },
     };
   }

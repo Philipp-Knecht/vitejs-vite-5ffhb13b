@@ -49,7 +49,22 @@ const STOP: Record<string, ChatModelTurn['stop']> = {
 function toParam(message: ChatModelMessage): Anthropic.Beta.BetaMessageParam {
   switch (message.role) {
     case 'user':
-      return { role: 'user', content: message.text };
+      return message.photo
+        ? {
+            role: 'user',
+            content: [
+              {
+                type: 'image',
+                source: {
+                  type: 'base64',
+                  media_type: message.photo.mediaType,
+                  data: message.photo.data,
+                },
+              },
+              { type: 'text', text: message.text },
+            ],
+          }
+        : { role: 'user', content: message.text };
     case 'assistant':
       return { role: 'assistant', content: message.text };
     case 'assistant_turn':
@@ -150,11 +165,12 @@ export class AnthropicChatModel implements ChatModel {
       try {
         message = await this.send(request, this.basic);
       } catch (error) {
-        // Rejected before any output: tell why and try the basic form once.
+        // Rejected before any output: tell why and try the basic form once. It stays only
+        // when it works: a request the basic form fails too (say, a broken photo) is no reason.
         if (this.basic || !(error instanceof Anthropic.BadRequestError)) throw error;
         this.onRejected(error.message.slice(0, 500));
-        this.basic = true;
         message = await this.send(request, true);
+        this.basic = true;
       }
     } catch (error) {
       if (error instanceof Anthropic.APIError && !(error instanceof Anthropic.APIUserAbortError))

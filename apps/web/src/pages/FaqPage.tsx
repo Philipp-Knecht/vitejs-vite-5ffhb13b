@@ -1,5 +1,5 @@
 import { KNOWLEDGE_IDS } from '@kaufcheck/catalog/knowledge';
-import { DEFAULT_ENTITLEMENTS } from '@kaufcheck/shared';
+import { CHAT_PHOTO, DEFAULT_ENTITLEMENTS } from '@kaufcheck/shared';
 import { useHydratedConfig } from '../api/queries';
 import { PLATFORM_LIST } from '../features/analysis/check-content';
 import { CHAT_RETENTION_DAYS } from '../features/chat/chat-store';
@@ -29,7 +29,7 @@ const FAQ: FaqItem[] = [
     answer: ({ anonymous, free, chatDaily }) =>
       `Die Suche ist kostenlos. Ohne Anmeldung kannst du ${anonymous} Inserate im Monat prüfen, mit einem kostenlosen Konto ${free}.${
         chatDaily !== null
-          ? ` Dem Assistenten kannst du ${chatDaily} Nachrichten am Tag schicken.`
+          ? ` Dem Assistenten kannst du ${chatDaily} Nachrichten am Tag schicken; eine mit Foto zählt wie ${CHAT_PHOTO.units}.`
           : ''
       } Für mehr Prüfungen, Verlauf und größere Vergleiche gibt es KaufCheck Pro.`,
   },

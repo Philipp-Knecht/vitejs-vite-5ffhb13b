@@ -55,6 +55,14 @@ export class MockChatModel implements ChatModel {
     }
     const text = last?.role === 'user' ? last.text : '';
 
+    // A photo: no model to look at it, so only what arrived.
+    if (last?.role === 'user' && last.photo) {
+      const kb = Math.round((last.photo.data.length * 3) / 4 / 1024);
+      return Promise.resolve(
+        this.stream(request, `(Entwicklungsmodus) Foto erhalten: ein JPEG mit ${kb} KB.`),
+      );
+    }
+
     // A pasted listing KaufCheck already checked: its note follows the message.
     const note = text.lastIndexOf('[KaufCheck-Prüfung ');
     if (note !== -1) {

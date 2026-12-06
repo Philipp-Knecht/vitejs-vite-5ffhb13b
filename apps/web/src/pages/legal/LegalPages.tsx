@@ -1,3 +1,4 @@
+import { CHAT_PHOTO } from '@kaufcheck/shared';
 import { Link } from 'react-router';
 import { useConfig } from '../../api/queries';
 import { Alert } from '../../components/ui/Alert';
@@ -242,16 +243,17 @@ export function PrivacyPage() {
         <li>
           Im lokalen Speicher deines Browsers merkt sich KaufCheck den Fortschritt deiner
           Checklisten, deine Notizen für die Preisverhandlung, deine Annahmen für die Kosten pro
-          Monat im Vergleich (Pro), die gewählte Anrede (Sie/du), deine Chats mit dem Assistenten,
-          die Zahl deiner Nachrichten an ihn heute und ob du den Hinweis zur Spracheingabe schon
-          gesehen hast; welcher Chat in einem Tab offen ist, merkt sich nur dieser Tab (Session
-          Storage). Diese Daten verlassen deinen Browser nicht – außer dem Chat, dem du gerade
-          schreibst (siehe „Assistent auf der Startseite“). Die Annahmen für die Kosten speichert er
-          je Konto; sie bleiben, bis du dich in diesem Browser bei KaufCheck abmeldest, dich mit
-          einem anderen Konto anmeldest, hier dein Konto löschst oder die Websitedaten deines
-          Browsers löschst – auch wenn deine Anmeldung vorher abläuft. Für diese Speicherung in
-          deinem Browser ist nach § 25 Abs. 2 Nr. 2 TDDDG keine Einwilligung nötig, weil sie für die
-          Funktionen, die du nutzt, unbedingt erforderlich ist.
+          Monat im Vergleich (Pro), die gewählte Anrede (Sie/du), deine Chats mit dem Assistenten
+          (mit einer kleinen Vorschau deiner Fotos darin), die Zahl deiner Nachrichten an ihn heute
+          und ob du die Hinweise zur Spracheingabe und zu Fotos schon gesehen hast; welcher Chat in
+          einem Tab offen ist, merkt sich nur dieser Tab (Session Storage). Diese Daten verlassen
+          deinen Browser nicht – außer dem Chat, dem du gerade schreibst (siehe „Assistent auf der
+          Startseite“). Die Annahmen für die Kosten speichert er je Konto; sie bleiben, bis du dich
+          in diesem Browser bei KaufCheck abmeldest, dich mit einem anderen Konto anmeldest, hier
+          dein Konto löschst oder die Websitedaten deines Browsers löschst – auch wenn deine
+          Anmeldung vorher abläuft. Für diese Speicherung in deinem Browser ist nach § 25 Abs. 2 Nr.
+          2 TDDDG keine Einwilligung nötig, weil sie für die Funktionen, die du nutzt, unbedingt
+          erforderlich ist.
         </li>
         <li>
           Nur wenn du bei einer Prüfung „Offline verfügbar machen“ wählst, speichert dein Browser
@@ -369,6 +371,22 @@ export function PrivacyPage() {
             deines Browsers verantwortlich, es gelten seine Datenschutzhinweise. Das Mikrofon läuft
             nur, wenn du die Taste drückst und es im Browser erlaubst; du kannst stattdessen auch
             die Diktierfunktion deiner Tastatur nutzen.
+          </p>
+          <p>
+            <strong>Fotos:</strong> Hängst du an eine Nachricht ein Foto an, etwa von einem Schaden
+            oder vom Fahrzeugschein, verkleinert dein Browser es zuerst und zeichnet es neu; dabei
+            fallen die Metadaten der Kamera weg, etwa der Aufnahmeort. Das Foto geht nur mit dieser
+            einen Nachricht an den KI-Anbieter{' '}
+            {chat.isMock ? 'KaufCheck (Testbetrieb ohne KI)' : (aiProvider ?? ANTHROPIC)}, damit er
+            es auswerten kann; auf unserem Server speichern wir es nicht. Im Chat auf deinem Gerät
+            bleibt davon nur eine kleine Vorschau, im Gespräch nur der Vermerk, dass dort ein Foto
+            war. Deck auf einem Fahrzeugschein oder einem anderen Dokument bitte Name und Anschrift
+            ab; der Assistent ist angewiesen, Namen, Anschriften und Kennzeichen von Fotos nicht zu
+            wiederholen. Zeigt ein Foto Angaben zu anderen Menschen, etwa Name und Anschrift auf
+            einem fremden Fahrzeugschein, andere Menschen oder ein fremdes Kennzeichen, ist dafür
+            Rechtsgrundlage unser und dein berechtigtes Interesse, ein Auto vor dem Kauf zu prüfen
+            (Art. 6 Abs. 1 lit. f DSGVO); sonst wie oben die Bereitstellung des angefragten
+            Dienstes. Eine Nachricht mit Foto zählt wie {CHAT_PHOTO.units} Nachrichten.
           </p>
         </>
       )}

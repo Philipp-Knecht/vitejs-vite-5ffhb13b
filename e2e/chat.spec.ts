@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { ADVISOR_AVAILABLE, expectNoHorizontalScroll, PASTED_LISTING } from './helpers';
 
 /** The scripted development model answers (AI_PROVIDER=mock): fixed rules, no KI. */
@@ -504,4 +504,140 @@ test('with the browser storage blocked the chat still works, it is just not kept
   await expect(chat.locator('.chat-card').filter({ hasText: 'Modellwissen' })).toBeVisible();
   await expect(chat.getByRole('status')).not.toContainText('gelöscht');
   await expect(chat.getByText('Wo stehst du gerade?')).toHaveCount(0);
+});
+
+/** A large picture as a phone might take it, made in the page as a PNG. */
+async function bigPicture(page: Page): Promise<Buffer> {
+  const base64 = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 3000;
+    canvas.height = 2000;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('no canvas');
+    const gradient = context.createLinearGradient(0, 0, 3000, 2000);
+    gradient.addColorStop(0, '#345');
+    gradient.addColorStop(1, '#c84');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 3000, 2000);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('no picture');
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let text = '';
+    for (const byte of bytes) text += String.fromCharCode(byte);
+    return btoa(text);
+  });
+  return Buffer.from(base64, 'base64');
+}
+
+test('a photo goes to the assistant after a note, made small, and counts as two messages', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const chat = page.getByRole('region', { name: 'KI-Assistent von KaufCheck' });
+  const input = chat.getByLabel('Nachricht an den KI-Assistenten von KaufCheck');
+  const picture = await bigPicture(page);
+
+  // Before the first photo: where it goes, and what to cover on a Fahrzeugschein.
+  await chat.getByRole('button', { name: 'Foto anhängen' }).click();
+  const note = chat.getByRole('group').filter({ hasText: 'Claude von Anthropic' });
+  await expect(note).toContainText('Deck auf einem Fahrzeugschein bitte Name und Anschrift ab.');
+  await expect(note.getByRole('button', { name: 'Foto wählen' })).toBeFocused();
+  const chooser = page.waitForEvent('filechooser');
+  await note.getByRole('button', { name: 'Foto wählen' }).click();
+  await (await chooser).setFiles({ name: 'schaden.png', mimeType: 'image/png', buffer: picture });
+  await expect(note).toHaveCount(0);
+  const chip = chat.locator('.chat__photo');
+  await expect(chip.locator('img')).toBeVisible();
+  // Now the question to it.
+  await expect(input).toBeFocused();
+  await expect(chat.getByText('Zählt wie 2 Nachrichten', { exact: true })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+
+  // Sent without a question: a JPEG no larger than Claude works with, the mark in the text.
+  const request = page.waitForRequest('/api/chat');
+  await chat.getByRole('button', { name: 'Senden' }).click();
+  const body = (await request).postDataJSON() as {
+    messages: { content: string }[];
+    photo: { mediaType: string; data: string };
+  };
+  expect(body.messages.at(-1)?.content).toBe('[Foto]');
+  expect(body.photo.mediaType).toBe('image/jpeg');
+  const size = await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/jpeg;base64,${data}`;
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  }, body.photo.data);
+  expect(size).toEqual([1568, 1045]);
+  // Sent with the button: the focus is back in the input.
+  await expect(input).toBeFocused();
+  await expect(chat.getByRole('img', { name: 'Dein Foto' })).toBeVisible();
+  await expect(
+    chat.locator('.chat-message__text').getByText(/Foto erhalten: ein JPEG mit \d+ KB\./),
+  ).toBeVisible();
+  await expect(chip).toHaveCount(0);
+
+  // On the device: the small copy and the mark, never the photo; it counted as two.
+  const stored = JSON.parse(
+    await page.evaluate(() => localStorage.getItem('kaufcheck:chats') ?? '{}'),
+  ) as { usage: { used: number }; chats: { title: string; history: { content: string }[] }[] };
+  expect(stored.usage.used).toBe(2);
+  expect(stored.chats[0]?.title).toBe('Foto');
+  expect(JSON.stringify(stored)).not.toContain(body.photo.data.slice(-200));
+
+  // The note only once; a photo can be taken back, and goes with a question.
+  let next = page.waitForEvent('filechooser');
+  await chat.getByRole('button', { name: 'Foto anhängen' }).click();
+  await (await next).setFiles({ name: 'schaden.png', mimeType: 'image/png', buffer: picture });
+  await chat.getByRole('button', { name: 'Foto entfernen' }).click();
+  await expect(chip).toHaveCount(0);
+  await expect(chat.getByRole('button', { name: 'Foto anhängen' })).toBeFocused();
+  next = page.waitForEvent('filechooser');
+  await chat.getByRole('button', { name: 'Foto anhängen' }).click();
+  await (await next).setFiles({ name: 'schaden.png', mimeType: 'image/png', buffer: picture });
+  await input.fill('Ist das Rost?');
+  const second = page.waitForRequest('/api/chat');
+  await input.press('Enter');
+  expect(((await second).postDataJSON() as typeof body).messages.at(-1)?.content).toBe(
+    'Ist das Rost?\n\n[Foto]',
+  );
+  await expect(chat.getByRole('img', { name: 'Dein Foto' })).toHaveCount(2);
+  await expect(chat.getByText('Ist das Rost?', { exact: true })).toBeVisible();
+});
+
+test('a file that is no picture, or a photo with one message left, is refused with a reason', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // Only for the first load.
+    if (sessionStorage.getItem('e2e:set')) return;
+    sessionStorage.setItem('e2e:set', '1');
+    localStorage.setItem('kaufcheck:photo-note-seen', 'true');
+    localStorage.setItem(
+      'kaufcheck:chats',
+      JSON.stringify({
+        version: 2,
+        chats: [],
+        usage: { used: 14, limit: 15, resetsOn: '2999-01-01', plan: 'anonymous' },
+      }),
+    );
+  });
+  await page.goto('/');
+  const chat = page.getByRole('region', { name: 'KI-Assistent von KaufCheck' });
+  await chat.getByRole('button', { name: 'Foto anhängen' }).click();
+  await expect(chat.getByRole('alert')).toHaveText(
+    'Eine Nachricht mit Foto zählt wie 2 Nachrichten, heute hast du nur noch 1. Schick deine Frage ohne Foto – morgen geht es wieder mit Foto.',
+  );
+
+  await page.evaluate(() => localStorage.removeItem('kaufcheck:chats'));
+  await page.reload();
+  const chooser = page.waitForEvent('filechooser');
+  await chat.getByRole('button', { name: 'Foto anhängen' }).click();
+  await (
+    await chooser
+  ).setFiles({ name: 'kein-bild.png', mimeType: 'image/png', buffer: Buffer.from('kein Bild') });
+  await expect(chat.getByRole('alert')).toHaveText(
+    'Dieses Bild kann dein Browser nicht öffnen. Versuch es mit einem JPEG oder PNG.',
+  );
+  await expect(chat.getByRole('button', { name: 'Senden' })).toBeDisabled();
 });

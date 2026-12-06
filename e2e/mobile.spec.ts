@@ -462,3 +462,31 @@ test('on a phone held sideways the Chat tab goes to the end of the page, then to
   await expect(chat.getByText('Such mir einen Golf', { exact: true })).toHaveCount(0);
   await expect(chat.locator('.chat__welcome-title')).toBeInViewport();
 });
+
+test('on a phone the photo button keeps the focus, and at 320 px the input keeps a line', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addInitScript(() => localStorage.setItem('kaufcheck:photo-note-seen', 'true'));
+  await page.goto('/');
+  const chat = page.getByRole('region', { name: 'KI-Assistent von KaufCheck' });
+  const input = chat.getByLabel('Nachricht an den KI-Assistenten von KaufCheck');
+  const button = chat.getByRole('button', { name: 'Foto anhängen' });
+  // The assistant is ready (in the prerendered page the button is disabled).
+  await expect(button).toBeEnabled();
+  // Photo, microphone and send beside it: the placeholder still fits on one line.
+  expect((await input.boundingBox())?.height).toBeLessThan(50);
+  const chooser = page.waitForEvent('filechooser');
+  await button.focus();
+  await button.click();
+  // A white pixel, as a PNG.
+  const pixel = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  await (await chooser).setFiles({ name: 'foto.png', mimeType: 'image/png', buffer: pixel });
+  await expect(chat.locator('.chat__photo img')).toBeVisible();
+  // No keyboard pops up unasked; the focus is where it was.
+  await expect(chat.getByRole('button', { name: 'Anderes Foto wählen' })).toBeFocused();
+  await expectNoHorizontalScroll(page);
+});

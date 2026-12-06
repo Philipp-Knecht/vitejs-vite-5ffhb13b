@@ -1,13 +1,21 @@
 import { EMPTY_ANSWERS, type AdvisorAnswers } from '@kaufcheck/catalog';
-import { CHAT_LIMITS, germanDay, type ChatJump } from '@kaufcheck/shared';
+import {
+  CHAT_LIMITS,
+  CHAT_PHOTO,
+  germanDay,
+  withPhotoNote,
+  type ChatJump,
+} from '@kaufcheck/shared';
 import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   CircleAlert,
+  ImagePlus,
   Loader2,
   MessageCircleDashed,
   Mic,
+  X,
 } from 'lucide-react';
 import {
   useEffect,
@@ -16,6 +24,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
@@ -27,6 +36,7 @@ import { isBoolean, readJson, writeJson } from '../../lib/storage';
 import { ChatCardView } from './ChatCards';
 import { ChatText } from './ChatText';
 import { spokenAnswer } from './chat-labels';
+import { PhotoError, preparePhoto, type PickedPhoto } from './chat-photo';
 import { safeHref } from './safe-href';
 import type { Chat, ChatItem } from './use-chat';
 import {
@@ -55,6 +65,11 @@ const SPEECH_NOTE =
   'Spracheingabe: Die Sprache erkennt dein Browser. Meist schickt er die Aufnahme dafür an einen Online-Dienst, bei Chrome an Google. Die Diktierfunktion deiner Tastatur geht auch.';
 /** Shown before the first use of the microphone; afterwards the button starts right away. */
 const SPEECH_NOTE_KEY = 'kaufcheck:speech-note-seen';
+const PHOTO_NOTE = `Fotos: Ein Foto geht zur Auswertung an die KI (Claude von Anthropic). KaufCheck speichert es nicht auf dem Server; nur eine kleine Vorschau bleibt im Chat auf deinem Gerät. Deck auf einem Fahrzeugschein bitte Name und Anschrift ab. Eine Nachricht mit Foto zählt wie ${CHAT_PHOTO.units} Nachrichten.`;
+/** Shown before the first photo; afterwards the button opens the choice right away. */
+const PHOTO_NOTE_KEY = 'kaufcheck:photo-note-seen';
+/** What the mark of the photo adds to a message. */
+const PHOTO_NOTE_CHARS = withPhotoNote('x').length - 1;
 /** A long pasted listing scrolls inside its bubble; from here on it can be reached by keyboard. */
 const LONG_MESSAGE = 400;
 const MAX_INPUT_HEIGHT = 200;
@@ -322,6 +337,33 @@ function SpeechAsk({
   );
 }
 
+/** The photo button: before the first photo, where it goes. */
+function PhotoAsk({
+  noteId,
+  onChoose,
+  onCancel,
+}: {
+  noteId: string;
+  onChoose: () => void;
+  onCancel: () => void;
+}) {
+  const choose = useRef<HTMLButtonElement>(null);
+  useEffect(() => choose.current?.focus(), []);
+  return (
+    <div className="chat__speech-ask" role="group" aria-labelledby={noteId}>
+      <p id={noteId}>{PHOTO_NOTE}</p>
+      <div className="chat__speech-ask-actions">
+        <button ref={choose} type="button" className="btn btn--primary btn--sm" onClick={onChoose}>
+          <span>Foto wählen</span>
+        </button>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={onCancel}>
+          <span>Abbrechen</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * The assistant on the start page: ask anything about finding, checking,
  * paying for and owning a used car; it uses KaufCheck's own functions and
@@ -349,6 +391,20 @@ export function ChatPanel({
   const { id, items, usage, notice, busy, send, showHint, temporary } = chat;
   const [input, setInput] = useState('');
   const [speechAsk, setSpeechAsk] = useState(false);
+  /** The photo for the next message, ready to send. */
+  const [photo, setPhoto] = useState<PickedPhoto | null>(null);
+  const [photoAsk, setPhotoAsk] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const photoButton = useRef<HTMLButtonElement>(null);
+  const photoNoteId = useId();
+  const photoAskId = useId();
+  /** The conversation on show: a photo still being made belongs to the one it was chosen in. */
+  const shownId = useRef(id);
+  useEffect(() => {
+    shownId.current = id;
+  }, [id]);
   const base = useRef('');
   const inputId = useId();
   const headingId = useId();
@@ -381,8 +437,13 @@ export function ChatPanel({
   if (quiet.id !== id) {
     setQuiet({ id, last: last?.id });
     // Deleted in another tab: what was typed here stays.
-    if (!notice?.external) setInput('');
+    if (!notice?.external) {
+      setInput('');
+      setPhoto(null);
+    }
     setSpeechAsk(false);
+    setPhotoAsk(false);
+    setPhotoError(null);
   }
   const lastLength =
     last?.role === 'assistant' ? last.text.length + last.cards.length + last.tools.length : 0;
@@ -440,7 +501,7 @@ export function ChatPanel({
     const pageLeft = pageScrolls ? page.scrollHeight - window.scrollY - window.innerHeight : 0;
     // Not while an answer is coming in, in a temporary chat or with a message typed: these are
     // not kept in the menu, so the tab only shows the end.
-    const nothingLost = !busy && !temporary && !input.trim();
+    const nothingLost = !busy && !temporary && !input.trim() && !photo && !photoBusy;
     if (logLeft <= AT_END_PX && pageLeft <= AT_END_PX && nothingLost) {
       onNewChat?.();
       // The new chat from its top, with the welcome and its question.
@@ -468,7 +529,9 @@ export function ChatPanel({
   // Yesterday's count no longer applies.
   const today = usage !== null && germanDay(new Date()) < usage.resetsOn ? usage : null;
   const exhausted = today !== null && today.used >= today.limit;
-  const tooLong = input.trim().length > CHAT_LIMITS.messageChars;
+  // With a photo, its mark goes into the message too.
+  const maxChars = CHAT_LIMITS.messageChars - (photo ? PHOTO_NOTE_CHARS : 0);
+  const tooLong = input.trim().length > maxChars;
 
   const sendMessage = (text: string) => {
     send(text);
@@ -477,11 +540,19 @@ export function ChatPanel({
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
-    if (!input.trim() || tooLong || busy || exhausted) return;
+    if ((!input.trim() && !photo) || tooLong || busy || exhausted || photoBusy) return;
+    if (photo && photoOverLimit) {
+      setPhotoError(photoLimitText);
+      return;
+    }
     // What the browser still hears after sending must not come back into the field.
     speech.cancel();
-    send(input);
+    send(input, photo ?? undefined);
     setInput('');
+    setPhoto(null);
+    setPhotoError(null);
+    // Sent with the button, which is disabled now: the focus goes on from there.
+    if (document.activeElement !== textarea.current) focusAfterSend();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -503,10 +574,59 @@ export function ChatPanel({
       return;
     }
     if (!readJson(SPEECH_NOTE_KEY, false, isBoolean)) {
+      setPhotoAsk(false);
       setSpeechAsk(true);
       return;
     }
     startSpeech();
+  };
+
+  const choosePhoto = () => {
+    if (photoBusy) return;
+    setPhotoError(null);
+    if (photoOverLimit) {
+      setPhotoError(photoLimitText);
+      return;
+    }
+    if (!readJson(PHOTO_NOTE_KEY, false, isBoolean)) {
+      setSpeechAsk(false);
+      setPhotoAsk(true);
+      return;
+    }
+    fileInput.current?.click();
+  };
+
+  /** The chosen picture, made into a small JPEG here in the browser. */
+  const pickPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    // The same picture can be chosen again.
+    event.target.value = '';
+    if (!file) return;
+    const forId = id;
+    setPhotoError(null);
+    setPhotoBusy(true);
+    try {
+      const picked = await preparePhoto(file);
+      if (shownId.current !== forId) return;
+      setPhoto(picked);
+      // Now the question to it; on phones without a keyboard popping up unasked.
+      if (!touchScreen()) textarea.current?.focus({ preventScroll: true });
+    } catch (error) {
+      if (shownId.current !== forId) return;
+      setPhotoError(
+        error instanceof PhotoError
+          ? error.message
+          : 'Das Foto ließ sich nicht lesen. Versuch es mit einem anderen.',
+      );
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const removePhoto = () => {
+    setPhoto(null);
+    setPhotoError(null);
+    photoButton.current?.focus();
   };
 
   /** Where the guided start ends in the chat: a hint, or the question for suitable models. */
@@ -526,6 +646,9 @@ export function ChatPanel({
     : today && left !== null && left <= FEW_LEFT
       ? `Heute noch ${left} von ${today.limit} Nachrichten.`
       : null;
+  // A photo counts as more than one message.
+  const photoOverLimit = left !== null && left < CHAT_PHOTO.units;
+  const photoLimitText = `Eine Nachricht mit Foto zählt wie ${CHAT_PHOTO.units} Nachrichten, heute hast du nur noch ${left ?? 0}. Schick deine Frage ohne Foto – morgen geht es wieder mit Foto.`;
 
   return (
     <section className="chat" aria-labelledby={headingId}>
@@ -563,16 +686,27 @@ export function ChatPanel({
           )}
           {items.map((item) =>
             item.role === 'user' ? (
-              <div key={item.id} className="chat-message chat-message--user">
+              <div
+                key={item.id}
+                className={cn(
+                  'chat-message chat-message--user',
+                  item.photo && 'chat-message--photo',
+                )}
+              >
                 <p className="visually-hidden">Du:</p>
-                <p
-                  className="chat-message__user-text"
-                  {...(item.text.length > LONG_MESSAGE
-                    ? { tabIndex: 0, role: 'region', 'aria-label': 'Deine Nachricht' }
-                    : {})}
-                >
-                  {item.text}
-                </p>
+                {item.photo && (
+                  <img className="chat-message__photo" src={item.photo} alt="Dein Foto" />
+                )}
+                {item.text && (
+                  <p
+                    className="chat-message__user-text"
+                    {...(item.text.length > LONG_MESSAGE
+                      ? { tabIndex: 0, role: 'region', 'aria-label': 'Deine Nachricht' }
+                      : {})}
+                  >
+                    {item.text}
+                  </p>
+                )}
               </div>
             ) : item.role === 'hint' ? (
               <div key={item.id} className="chat-message chat-message--assistant">
@@ -617,6 +751,42 @@ export function ChatPanel({
             }}
           />
         )}
+        {photoAsk && (
+          <PhotoAsk
+            noteId={photoAskId}
+            onChoose={() => {
+              writeJson(PHOTO_NOTE_KEY, true);
+              setPhotoAsk(false);
+              photoButton.current?.focus();
+              fileInput.current?.click();
+            }}
+            onCancel={() => {
+              setPhotoAsk(false);
+              photoButton.current?.focus();
+            }}
+          />
+        )}
+        {(photo || photoBusy) && (
+          <div className="chat__photo">
+            {photo ? (
+              <img src={photo.thumb} alt="" />
+            ) : (
+              <span className="chat__photo-wait">
+                <Loader2 aria-hidden size={20} className="spin" />
+              </span>
+            )}
+            <span className="chat__photo-text">
+              {photo ? 'Foto angehängt' : 'Foto wird vorbereitet …'}
+              <small>Zählt wie {CHAT_PHOTO.units} Nachrichten</small>
+            </span>
+            {photo && (
+              <button type="button" className="chat__icon-button" onClick={removePhoto}>
+                <X aria-hidden size={18} />
+                <span className="visually-hidden">Foto entfernen</span>
+              </button>
+            )}
+          </div>
+        )}
         <form className="chat__composer" onSubmit={submit}>
           <label htmlFor={inputId} className="visually-hidden">
             {INPUT_LABEL}
@@ -634,6 +804,29 @@ export function ChatPanel({
             onKeyDown={onKeyDown}
           />
           <div className="chat__actions">
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              hidden
+              tabIndex={-1}
+              onChange={(event) => void pickPhoto(event)}
+            />
+            <button
+              ref={photoButton}
+              type="button"
+              className="chat__icon-button"
+              aria-describedby={photoNoteId}
+              // Not disabled while the photo is made: the focus stays on it.
+              aria-disabled={photoBusy || undefined}
+              disabled={exhausted}
+              onClick={choosePhoto}
+            >
+              <ImagePlus aria-hidden size={20} />
+              <span className="visually-hidden">
+                {photo ? 'Anderes Foto wählen' : 'Foto anhängen'}
+              </span>
+            </button>
             {speech.supported && (
               <button
                 ref={micButton}
@@ -650,7 +843,7 @@ export function ChatPanel({
             <button
               type="submit"
               className="chat__icon-button chat__send"
-              disabled={busy || exhausted || tooLong || !input.trim()}
+              disabled={busy || exhausted || tooLong || photoBusy || (!input.trim() && !photo)}
             >
               <ArrowUp aria-hidden size={20} />
               <span className="visually-hidden">Senden</span>
@@ -659,8 +852,8 @@ export function ChatPanel({
         </form>
         {tooLong && (
           <p id={lengthId} className="chat__speech-error">
-            Der Text ist zu lang: höchstens {CHAT_LIMITS.messageChars.toLocaleString('de-DE')}{' '}
-            Zeichen, gerade sind es {input.trim().length.toLocaleString('de-DE')}.
+            Der Text ist zu lang: höchstens {maxChars.toLocaleString('de-DE')} Zeichen, gerade sind
+            es {input.trim().length.toLocaleString('de-DE')}.
           </p>
         )}
         {speech.error && (
@@ -668,6 +861,18 @@ export function ChatPanel({
             {speech.error}
           </p>
         )}
+        {photoError && (
+          <p className="chat__speech-error" role="alert">
+            {photoError}
+          </p>
+        )}
+        <p id={photoNoteId} className="visually-hidden">
+          {PHOTO_NOTE}
+        </p>
+        {/* Not a second status: the conversation has that. */}
+        <p className="visually-hidden" aria-live="polite">
+          {photo ? 'Foto angehängt. Schreib deine Frage dazu, oder schick es so.' : ''}
+        </p>
         {speech.supported && (
           <p id={speechNoteId} className="visually-hidden">
             {SPEECH_NOTE}
@@ -701,6 +906,10 @@ export function ChatPlaceholder({ legal }: { legal?: ReactNode }) {
             disabled
           />
           <div className="chat__actions">
+            <button type="button" className="chat__icon-button" disabled>
+              <ImagePlus aria-hidden size={20} />
+              <span className="visually-hidden">Foto anhängen</span>
+            </button>
             <button type="button" className="chat__icon-button chat__send" disabled>
               <ArrowUp aria-hidden size={20} />
               <span className="visually-hidden">Senden</span>

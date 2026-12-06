@@ -23,6 +23,54 @@ function events(response: LightMyRequestResponse): ChatStreamEvent[] {
 }
 
 const user = (content: string): ChatTurn => ({ role: 'user', content });
+/** The smallest JPEG header the server reads: start, frame header with its size, end. */
+const jpeg = (width: number, height: number) => ({
+  mediaType: 'image/jpeg' as const,
+  data: Buffer.from([
+    0xff,
+    0xd8,
+    0xff,
+    0xe0,
+    0x00,
+    0x04,
+    0x00,
+    0x00,
+    0xff,
+    0xc0,
+    0x00,
+    0x11,
+    0x08,
+    height >> 8,
+    height & 0xff,
+    width >> 8,
+    width & 0xff,
+    0x03,
+    0x01,
+    0x11,
+    0x00,
+    0x02,
+    0x11,
+    0x01,
+    0x03,
+    0x11,
+    0x01,
+    // The image data starts.
+    0xff,
+    0xda,
+    0x00,
+    0x08,
+    0x01,
+    0x01,
+    0x00,
+    0x00,
+    0x3f,
+    0x00,
+    0x12,
+    0x34,
+    0xff,
+    0xd9,
+  ]).toString('base64'),
+});
 const cards = (list: ChatStreamEvent[]) =>
   list.flatMap((event): ChatCard[] => (event.type === 'card' ? [event.card] : []));
 const done = (list: ChatStreamEvent[]) =>
@@ -116,6 +164,105 @@ describe('chat with the scripted development model', () => {
     const { error } = response.json<{ error: { code: string; message: string } }>();
     expect(error.code).toBe('USAGE_LIMIT_REACHED');
     expect(error.message).toContain('heute schon 3 Nachrichten');
+  });
+
+  it('counts a message with a photo as two, and says so when only one is left', async () => {
+    const client = new TestClient(built.app);
+    const sent = await client.post('/api/chat', {
+      messages: [user('Was ist das für ein Schaden?\n\n[Foto]')],
+      photo: jpeg(1568, 1176),
+    });
+    expect(sent.statusCode).toBe(200);
+    const list = events(sent);
+    expect(text(list)).toContain('Foto erhalten');
+    expect(done(list)?.usage).toMatchObject({ used: 2, limit: 3 });
+
+    const over = await client.post('/api/chat', {
+      messages: [user('[Foto]')],
+      photo: jpeg(800, 600),
+    });
+    expect(over.statusCode).toBe(429);
+    const { error } = over.json<{
+      error: { code: string; message: string; details: { used: number } };
+    }>();
+    expect(error.code).toBe('USAGE_LIMIT_REACHED');
+    expect(error.message).toContain('zählt wie 2 Nachrichten, heute hast du nur noch 1');
+    expect(error.details.used).toBe(2);
+    // Without the photo, the last message of the day still goes.
+    const plain = await client.post('/api/chat', { messages: [user('Hallo')] });
+    expect(done(events(plain))?.usage).toMatchObject({ used: 3 });
+  });
+
+  it('keeps the mark of a photo when a pasted listing replaces the message', async () => {
+    const client = new TestClient(built.app);
+    const response = await client.post('/api/chat', {
+      messages: [user(`${PASTED_LISTING}\n\n[Foto]`)],
+      photo: jpeg(800, 600),
+    });
+    const replaced = done(events(response))?.replaceUserMessage ?? '';
+    expect(replaced).toMatch(/^\[Inserat eingefügt: VW Golf .*\]\n\n\[Foto\]$/);
+  });
+
+  it('refuses a photo that is no JPEG of the right size before it counts', async () => {
+    const client = new TestClient(built.app);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]).toString(
+      'base64',
+    );
+    for (const photo of [{ mediaType: 'image/jpeg', data: png }, jpeg(2000, 1000), jpeg(0, 10)]) {
+      const response = await client.post('/api/chat', { messages: [user('[Foto]')], photo });
+      expect(response.statusCode).toBe(400);
+      expect(response.json<{ error: { message: string } }>().error.message).toContain(
+        'Das Foto ließ sich nicht lesen',
+      );
+    }
+    const response = await client.post('/api/chat', {
+      messages: [user('[Foto]')],
+      photo: { mediaType: 'image/png', data: png },
+    });
+    expect(response.statusCode).toBe(400);
+    // Base64 cut short, and text behind the start of a JPEG.
+    const frame = Buffer.from(jpeg(100, 100).data, 'base64').subarray(0, 25);
+    for (const data of [
+      '/9j/AAAAA',
+      Buffer.concat([
+        frame,
+        Buffer.from('nur Text, kein Bild'),
+        Buffer.from([0xff, 0xd9]),
+      ]).toString('base64'),
+    ]) {
+      const forged = await client.post('/api/chat', {
+        messages: [user('[Foto]')],
+        photo: { mediaType: 'image/jpeg', data },
+      });
+      expect(forged.statusCode).toBe(400);
+    }
+    expect(
+      done(events(await client.post('/api/chat', { messages: [user('Hallo')] })))?.usage,
+    ).toMatchObject({ used: 1 });
+  });
+
+  it('says so when the connection has room for a message, but not for one with a photo', async () => {
+    const app = await createTestApp({ AI_PROVIDER: 'mock', CHAT_DAILY_PER_ADDRESS: '3' });
+    try {
+      await resetDatabase(app.services.db);
+      const client = new TestClient(app.app);
+      for (let index = 0; index < 2; index += 1) {
+        client.forgetCookies();
+        await client.post('/api/chat', { messages: [user('Hallo')] });
+      }
+      client.forgetCookies();
+      const photo = await client.post('/api/chat', {
+        messages: [user('[Foto]')],
+        photo: jpeg(800, 600),
+      });
+      expect(photo.statusCode).toBe(429);
+      expect(photo.json<{ error: { message: string } }>().error.message).toContain(
+        'Schick deine Frage ohne Foto',
+      );
+      expect((await client.post('/api/chat', { messages: [user('Hallo')] })).statusCode).toBe(200);
+    } finally {
+      await app.app.close();
+    }
   });
 
   it('counts per internet connection, so dropping the cookie does not help', async () => {
@@ -281,6 +428,26 @@ describe('chat tool loop', () => {
     expect(model.requests[0]?.system.dynamic).toMatch(/^Heute ist der \d{2}\.\d{2}\.\d{4}\. /);
     expect(model.requests[0]?.tools.map((tool) => tool.name)).toContain('analyze_listing');
     expect(done(list)?.fallbackModel).toBe(true);
+  });
+
+  it('sends a photo to the model with the newest message only', async () => {
+    const model = new ScriptedModel([say('Eine Delle an der Tür.')]);
+    await built?.app.close();
+    built = await createTestApp({}, { chatModel: model });
+    await resetDatabase(built.services.db);
+    const photo = jpeg(1000, 750);
+    await new TestClient(built.app).post('/api/chat', {
+      messages: [
+        user('Und hier?\n\n[Foto]'),
+        { role: 'assistant', content: 'Ein Kratzer.' },
+        user('[Foto]'),
+      ],
+      photo,
+    });
+    const sent = model.requests[0]?.messages ?? [];
+    expect(sent[0]).toEqual({ role: 'user', text: 'Und hier?\n\n[Foto]' });
+    expect(sent[2]).toEqual({ role: 'user', text: '[Foto]', photo });
+    expect(model.requests[0]?.system.stable).toContain('Namen, Anschriften und Kennzeichen');
   });
 
   it('keeps phone numbers, e-mail addresses and IBANs from the model', async () => {

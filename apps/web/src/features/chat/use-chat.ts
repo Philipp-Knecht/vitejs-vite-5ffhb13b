@@ -1,6 +1,7 @@
-import { CHAT_LIMITS, type ChatStreamEvent, type ChatTurn } from '@kaufcheck/shared';
+import { CHAT_LIMITS, withPhotoNote, type ChatStreamEvent, type ChatTurn } from '@kaufcheck/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiRequestError } from '../../api/client';
+import type { PickedPhoto } from './chat-photo';
 import { streamChat } from './chat-stream';
 import {
   currentChatId,
@@ -203,9 +204,11 @@ export function useChat(plan: string | null) {
     }
   }, [chats, cleared, conversation.id, temporary, busy, show]);
 
+  /** Sends a message, with a photo or without; the conversation keeps only its mark. */
   const send = useCallback(
-    (text: string) => {
-      const content = text.trim();
+    (text: string, photo?: PickedPhoto) => {
+      const typed = text.trim();
+      const content = photo ? withPhotoNote(typed) : typed;
       if (!content || content.length > CHAT_LIMITS.messageChars || busy || sending.current) return;
       sending.current = true;
       const chatId = conversation.id;
@@ -215,7 +218,7 @@ export function useChat(plan: string | null) {
         ...current,
         items: [
           ...current.items,
-          { id: nextId(), role: 'user', text: content },
+          { id: nextId(), role: 'user', text: typed, ...(photo ? { photo: photo.thumb } : {}) },
           {
             id: assistantId,
             role: 'assistant',
@@ -297,7 +300,11 @@ export function useChat(plan: string | null) {
       controller.current?.abort();
       const current = new AbortController();
       controller.current = current;
-      streamChat(turns, { signal: current.signal, onEvent })
+      streamChat(turns, {
+        ...(photo ? { photo: { mediaType: 'image/jpeg' as const, data: photo.data } } : {}),
+        signal: current.signal,
+        onEvent,
+      })
         .catch((error: unknown) => {
           if (error instanceof ApiRequestError && error.code === 'REQUEST_ABORTED') return;
           const details = error instanceof ApiRequestError ? error.details : undefined;

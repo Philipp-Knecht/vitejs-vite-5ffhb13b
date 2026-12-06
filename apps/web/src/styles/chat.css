@@ -280,6 +280,27 @@ a.chat__starter {
   color: #fff;
 }
 
+/* With a photo, the bubble is a thin frame around it, the text below the photo. */
+.chat-message--photo {
+  padding: 4px;
+}
+
+.chat-message--photo .chat-message__user-text {
+  padding: 6px 10px;
+}
+
+/* The photo sent with a message, as a small copy (a fixed width: the bubble fits it). */
+.chat-message__photo {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  height: auto;
+  max-height: 280px;
+  border-radius: calc(var(--radius-lg) - 4px);
+  background: #fff;
+  object-fit: cover;
+}
+
 .chat-message__user-text {
   margin: 0;
   white-space: pre-wrap;
@@ -387,6 +408,50 @@ a.chat__starter {
   text-align: center;
 }
 
+/* The photo for the next message, over the input: glass like it. */
+.chat__photo {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 4px 4px 4px 6px;
+  border: 1px solid rgb(16 24 40 / 10%);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 80%);
+  -webkit-backdrop-filter: blur(18px) saturate(190%);
+  backdrop-filter: blur(18px) saturate(190%);
+  box-shadow: 0 1px 3px rgb(16 24 40 / 10%);
+  font-size: 0.875rem;
+}
+
+.chat__photo img,
+.chat__photo-wait {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.chat__photo-wait {
+  display: grid;
+  place-items: center;
+  background: var(--c-surface-2);
+  color: var(--c-text-2);
+}
+
+.chat__photo-text {
+  display: grid;
+  min-width: 0;
+  padding-right: 6px;
+}
+
+.chat__photo-text small {
+  color: var(--c-text-2);
+  font-size: 0.75rem;
+}
+
 /* The toasts of the start page above the input. */
 html:has(.chat__bottom) .toast-region {
   bottom: calc(var(--chat-bottom-offset) + var(--chat-bottom-h, 56px) + 10px);
@@ -395,14 +460,16 @@ html:has(.chat__bottom) .toast-region {
 /* Without frosted glass (older browsers), or with less of it wished: solid. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .chat__composer,
-  .chat__count {
+  .chat__count,
+  .chat__photo {
     background: rgb(255 255 255 / 97%);
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .chat__composer,
-  .chat__count {
+  .chat__count,
+  .chat__photo {
     background: var(--c-surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -502,6 +569,47 @@ html:has(.chat__bottom) .toast-region {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/*
+ * A phone held sideways: the note stays below the bar with the menu (scrolling, if need be)
+ * and fits from its first line, the buttons beside the text.
+ */
+@media (max-height: 520px) {
+  .chat__speech-ask {
+    gap: 6px 12px;
+    max-height: calc(100dvh - var(--header-h) - var(--chat-bottom-offset) - 70px);
+    padding: 6px 12px;
+    overflow-y: auto;
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-height: 520px) and (min-width: 480px) {
+  .chat__speech-ask {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .chat__speech-ask-actions {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+
+/* Very narrow (320 px): photo, microphone and send leave the text room for a line. */
+@media (max-width: 340px) {
+  .chat__composer {
+    padding-left: 12px;
+  }
+
+  .chat__actions {
+    gap: 0;
+  }
+
+  .chat__actions .chat__icon-button {
+    width: 40px;
+  }
 }
 
 .chat-form__problem {

@@ -2,8 +2,11 @@ import { createHash, randomBytes } from 'node:crypto';
 import { redactContactData } from '@kaufcheck/domain';
 import {
   CHAT_LIMITS,
+  CHAT_PHOTO,
   germanDay,
+  withPhotoNote,
   type ChatJump,
+  type ChatPhoto,
   type ChatRequest,
   type ChatStreamEvent,
 } from '@kaufcheck/shared';
@@ -14,9 +17,10 @@ import type {
   ChatModelTurn,
   ChatToolResult,
 } from '../../infrastructure/ai/chat-model';
-import { AiProviderError } from '../../infrastructure/ai/types';
+import { AiProviderError, type AiImageInput } from '../../infrastructure/ai/types';
 import { AppError, isAppError } from '../../lib/errors';
 import { usageSubject, type Actor } from '../actor';
+import { chatPhotoInput } from './chat-photo';
 import { CHAT_SYSTEM_PROMPT, chatDateNote } from './chat-prompt';
 import {
   looksLikePastedListing,
@@ -55,6 +59,9 @@ interface Shown {
   tools: number;
 }
 
+/** What the mark of a photo adds to a message. */
+const PHOTO_NOTE_CHARS = withPhotoNote('x').length - 1;
+
 function clip(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
@@ -80,12 +87,18 @@ function plain(text: string): string {
 /**
  * The earlier conversation as the browser keeps it; facts from tools follow
  * the answer. Phone numbers, e-mail addresses and IBANs – a pasted listing is
- * full of them – never reach the AI provider; the tools read the original.
+ * full of them – never reach the AI provider; the tools read the original. A photo
+ * goes with the newest message only.
  */
-function history(request: ChatRequest): ChatModelMessage[] {
-  return request.messages.map((turn): ChatModelMessage =>
+function history(request: ChatRequest, photo: AiImageInput | null): ChatModelMessage[] {
+  const last = request.messages.length - 1;
+  return request.messages.map((turn, index): ChatModelMessage =>
     turn.role === 'user'
-      ? { role: 'user', text: defuseNotes(redactContactData(plain(turn.content))) }
+      ? {
+          role: 'user',
+          text: defuseNotes(redactContactData(plain(turn.content))),
+          ...(photo && index === last ? { photo } : {}),
+        }
       : {
           role: 'assistant',
           text: turn.context
@@ -153,9 +166,13 @@ export class ChatService {
     return this.deps.model;
   }
 
-  /** Counts the message against the daily limits; throws when one is reached. */
-  reserve(actor: Actor, address: string): Promise<ChatReservation> {
-    return this.deps.usage.reserve(actor, address);
+  /**
+   * Counts the message against the daily limits; throws when one is reached. One with a
+   * photo counts more, and a photo that is no fitting JPEG is refused before it counts.
+   */
+  reserve(actor: Actor, address: string, photo?: ChatPhoto): Promise<ChatReservation> {
+    if (photo) chatPhotoInput(photo);
+    return this.deps.usage.reserve(actor, address, photo ? CHAT_PHOTO.units : 1);
   }
 
   /** Answers one message; gives the reserved message back when no answer came. */
@@ -184,7 +201,7 @@ export class ChatService {
     shown: Shown,
   ): Promise<Omit<Extract<ChatStreamEvent, { type: 'done' }>, 'usage'>> {
     const latest = request.messages[request.messages.length - 1]!;
-    const messages = history(request);
+    const messages = history(request, request.photo ? chatPhotoInput(request.photo) : null);
     const day = germanDay(this.now());
     // Marks KaufCheck's own note: new for every message, so nobody can know it beforehand.
     const code = randomBytes(5).toString('hex');
@@ -315,7 +332,7 @@ export class ChatService {
       if (checked && last?.role === 'user') {
         noted = true;
         messages[messages.length - 1] = {
-          role: 'user',
+          ...last,
           text: `${last.text}\n\n[KaufCheck-Prüfung ${code}] Ergebnis der Prüfung dieses Inserats; die Karte damit sieht der Nutzer unter deiner Antwort:\n${checked.content}`,
         };
       }
@@ -389,8 +406,11 @@ export class ChatService {
           ? { context: clip(contexts.join(' | '), CHAT_LIMITS.contextChars) }
           : {}),
       },
+      // The mark of a photo stays with the message it came with.
       replaceUserMessage: replaceUserMessage
-        ? clip(replaceUserMessage, CHAT_LIMITS.messageChars)
+        ? request.photo
+          ? withPhotoNote(clip(replaceUserMessage, CHAT_LIMITS.messageChars - PHOTO_NOTE_CHARS))
+          : clip(replaceUserMessage, CHAT_LIMITS.messageChars)
         : null,
       // Not happy with the answer? Do it yourself in the tool of KaufCheck.
       jumps: (jumps.length > 0 ? jumps : linked ? [] : topicJumps(latest.content, text)).slice(

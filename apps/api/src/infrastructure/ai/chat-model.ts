@@ -4,6 +4,8 @@
  * service runs the loop and the tools.
  */
 
+import type { AiImageInput } from './types';
+
 /** A tool the model may call; `inputSchema` is JSON Schema with `additionalProperties: false`. */
 export interface ChatToolSpec {
   name: string;
@@ -30,7 +32,8 @@ export interface ChatToolResult {
 }
 
 export type ChatModelMessage =
-  | { role: 'user'; text: string }
+  /** `photo`: only with the newest message, the one it was sent with. */
+  | { role: 'user'; text: string; photo?: AiImageInput }
   /** An answer from an earlier turn, as text. */
   | { role: 'assistant'; text: string }
   /** The model's own turn within this answer, passed back unchanged (with its tool calls). */
