@@ -1,5 +1,10 @@
 import { PassThrough } from 'node:stream';
-import { ChatRequestSchema, NDJSON_CONTENT_TYPE, type ChatStreamEvent } from '@kaufcheck/shared';
+import {
+  CHAT_PHOTO,
+  ChatRequestSchema,
+  NDJSON_CONTENT_TYPE,
+  type ChatStreamEvent,
+} from '@kaufcheck/shared';
 import type { FastifyInstance } from 'fastify';
 import type { Services } from '../../container';
 import { AppError, isAppError } from '../../lib/errors';
@@ -17,7 +22,8 @@ export function chatRoutes(app: FastifyInstance, services: Services): void {
   app.post(
     '/api/chat',
     {
-      bodyLimit: 256 * 1024,
+      // The conversation, and a photo as base64.
+      bodyLimit: 256 * 1024 + Math.ceil(CHAT_PHOTO.maxBytes / 3) * 4,
       config: {
         rateLimit: { max: config.chat.ratePerMinute, timeWindow: '1 minute' },
         compress: false,
@@ -35,6 +41,7 @@ export function chatRoutes(app: FastifyInstance, services: Services): void {
       const reservation = await chat.reserve(
         request.actor,
         clientAddress(request, config.clientIpHeader),
+        body.photo,
       );
 
       const controller = new AbortController();

@@ -50,7 +50,8 @@ PRs, **L** = mehrere Wochen.
 | neu | Link zur Fahrzeughistorie mit der FIN aus dem Inserat                                          | #61       |
 | neu | Tab-Leiste unten auf dem Handy (Liquid Glass): Chat, Finden, Prüfen, Gespeichert               | #62       |
 | neu | „Chat“ im offenen Chat: ans Ende, dort ein neuer Chat                                          | #63       |
-| neu | Eingabefeld und Tab-Leiste schweben über dem Gespräch, Pflichtlinks im leeren Chat und im Menü | dieser PR |
+| neu | Eingabefeld und Tab-Leiste schweben über dem Gespräch, Pflichtlinks im leeren Chat und im Menü | #64       |
+| neu | Fotos im Chat: Schäden, Fahrzeugschein oder Inserat zeigen                                     | dieser PR |
 
 ## Arbeitsweise je Feature
 

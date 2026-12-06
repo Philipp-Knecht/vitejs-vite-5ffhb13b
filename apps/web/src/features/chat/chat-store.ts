@@ -1,6 +1,8 @@
 import {
   CHAT_FORMS,
+  CHAT_PHOTO,
   germanDay,
+  withPhotoNote,
   type ChatCard,
   type ChatJump,
   type ChatTurn,
@@ -14,7 +16,8 @@ export interface ChatToolStep {
 }
 
 export type ChatItem =
-  | { id: string; role: 'user'; text: string }
+  /** `photo`: a small copy of the photo sent with it, as a JPEG data URL. */
+  | { id: string; role: 'user'; text: string; photo?: string }
   | {
       id: string;
       role: 'assistant';
@@ -69,6 +72,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+/** Only a small JPEG made by this page is shown as the photo of a message. */
+const isThumb = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.startsWith('data:image/jpeg;base64,') &&
+  value.length < 200_000;
 /** A card this version can show: a form of an older version (say, the listing form) is dropped. */
 const isCard = (value: unknown): value is ChatCard =>
   isRecord(value) &&
@@ -80,7 +88,7 @@ function isItem(value: unknown): value is ChatItem {
   if (!isRecord(value) || typeof value.id !== 'string') return false;
   switch (value.role) {
     case 'user':
-      return typeof value.text === 'string';
+      return typeof value.text === 'string' && (value.photo === undefined || isThumb(value.photo));
     case 'local':
       return isCard(value.card);
     case 'hint':
@@ -227,6 +235,7 @@ export function pruneStoredChats(): void {
 export function chatTitle(items: readonly ChatItem[]): string | null {
   const first = items.find((item) => item.role === 'user');
   if (!first) return null;
+  if (!first.text.trim() && first.photo) return 'Foto';
   const line =
     first.text
       .split(/\r?\n/)
@@ -256,8 +265,13 @@ export function saveChat(chat: Omit<StoredChat, 'title'>, keptBefore: boolean): 
   const items = chat.items
     .slice(-MAX_ITEMS)
     .map((item) => (item.role === 'user' ? { ...item, text: shorten(item.text) } : item));
+  // The mark of a photo stays at the end of a shortened message.
+  const shortenTurn = (content: string) =>
+    content.length > MAX_KEPT_TEXT && content.endsWith(CHAT_PHOTO.note)
+      ? withPhotoNote(shorten(content.slice(0, -CHAT_PHOTO.note.length).trimEnd()))
+      : shorten(content);
   const history = chat.history.map((turn) =>
-    turn.role === 'user' ? { ...turn, content: shorten(turn.content) } : turn,
+    turn.role === 'user' ? { ...turn, content: shortenTurn(turn.content) } : turn,
   );
   // Storage blocked or full: not kept – which is not the same as deleted.
   return writeStore({

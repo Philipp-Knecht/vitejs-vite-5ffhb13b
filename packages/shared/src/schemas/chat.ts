@@ -26,7 +26,39 @@ export const ChatTurnSchema = z.object({
 });
 export type ChatTurn = z.infer<typeof ChatTurnSchema>;
 
+/**
+ * A photo with the newest message (say, of a damage), as a JPEG the browser made: scaled
+ * down to the long edge Claude works with, without the camera's metadata (location).
+ * The conversation keeps only `note` in its place: the photo goes to the AI once.
+ */
+export const CHAT_PHOTO = {
+  maxEdge: 1568,
+  maxBytes: 1_500_000,
+  /** A message with a photo counts as this many messages of the day (it costs more). */
+  units: 2,
+  note: '[Foto]',
+} as const;
+
+/** The text of a message with a photo, as sent and kept: the photo's place is marked. */
+export function withPhotoNote(text: string): string {
+  return text ? `${text}\n\n${CHAT_PHOTO.note}` : CHAT_PHOTO.note;
+}
+
+export const ChatPhotoSchema = z.object({
+  mediaType: z.literal('image/jpeg'),
+  /** Base64, at most `maxBytes` decoded. */
+  data: z
+    .string()
+    .min(8)
+    .max(Math.ceil(CHAT_PHOTO.maxBytes / 3) * 4)
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, { message: 'Das Foto ist beschädigt.' })
+    .refine((value) => value.length % 4 === 0, { message: 'Das Foto ist beschädigt.' }),
+});
+export type ChatPhoto = z.infer<typeof ChatPhotoSchema>;
+
 export const ChatRequestSchema = z.object({
+  /** The photo of the newest message, if it has one. */
+  photo: ChatPhotoSchema.optional(),
   messages: z
     .array(ChatTurnSchema)
     .min(1)

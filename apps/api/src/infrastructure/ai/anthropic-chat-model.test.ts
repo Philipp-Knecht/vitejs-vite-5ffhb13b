@@ -140,6 +140,93 @@ describe('AnthropicChatModel', () => {
     ]);
   });
 
+  it('sends the photo of the newest message as an image before its text', async () => {
+    const { client, requests } = fakeClient([{ type: 'text', text: 'Eine Delle.' }], 'end_turn');
+    const model = new AnthropicChatModel({
+      apiKey: 'x',
+      model: 'claude-opus-5-5',
+      effort: 'low',
+      client,
+    });
+    await model.turn({
+      ...request(),
+      messages: [
+        {
+          role: 'user',
+          text: 'Was ist das?\n\n[Foto]',
+          photo: { mediaType: 'image/jpeg', data: 'AAAA' },
+        },
+      ],
+    });
+    expect(requests[0]?.messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'AAAA' } },
+          { type: 'text', text: 'Was ist das?\n\n[Foto]' },
+        ],
+      },
+    ]);
+  });
+
+  it('keeps the full request when the basic one is rejected too (say, a broken photo)', async () => {
+    let calls = 0;
+    const client = {
+      beta: {
+        messages: {
+          stream: () => {
+            calls += 1;
+            return {
+              on: () => undefined,
+              finalMessage: () =>
+                calls <= 2
+                  ? Promise.reject(
+                      new Anthropic.BadRequestError(
+                        400,
+                        {
+                          type: 'error',
+                          error: {
+                            type: 'invalid_request_error',
+                            message: 'Could not process image',
+                          },
+                        },
+                        'Could not process image',
+                        new Headers(),
+                      ),
+                    )
+                  : Promise.resolve({
+                      content: [{ type: 'text', text: 'Hallo' }],
+                      stop_reason: 'end_turn',
+                      usage: {},
+                    }),
+            };
+          },
+        },
+      },
+    } as unknown as Anthropic;
+    const bodies: Record<string, unknown>[] = [];
+    const recording = {
+      beta: {
+        messages: {
+          stream: (body: Record<string, unknown>) => {
+            bodies.push(body);
+            return client.beta.messages.stream(body as never);
+          },
+        },
+      },
+    } as unknown as Anthropic;
+    const model = new AnthropicChatModel({
+      apiKey: 'x',
+      model: 'claude-opus-5-5',
+      effort: 'low',
+      client: recording,
+    });
+    await expect(model.turn(request())).rejects.toThrow();
+    // The next message goes out in full again.
+    expect((await model.turn(request())).text).toBe('Hallo');
+    expect(bodies[2]).toMatchObject({ thinking: { type: 'adaptive' } });
+  });
+
   it('thinks adaptively only on models that can', async () => {
     expect(supportsAdaptiveThinking('claude-opus-5-5')).toBe(true);
     expect(supportsAdaptiveThinking('claude-sonnet-4-6')).toBe(true);

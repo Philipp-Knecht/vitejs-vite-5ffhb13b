@@ -2,6 +2,7 @@ import {
   NDJSON_CONTENT_TYPE,
   type ChatCard,
   type ChatJump,
+  type ChatPhoto,
   type ChatStreamEvent,
   type ChatTurn,
 } from '@kaufcheck/shared';
@@ -104,7 +105,12 @@ const brokenStream = () =>
  */
 export async function streamChat(
   messages: readonly ChatTurn[],
-  options: { signal: AbortSignal; onEvent: (event: ChatStreamEvent) => void },
+  options: {
+    /** The photo of the newest message. */
+    photo?: ChatPhoto;
+    signal: AbortSignal;
+    onEvent: (event: ChatStreamEvent) => void;
+  },
 ): Promise<void> {
   let response: Response;
   try {
@@ -112,7 +118,7 @@ export async function streamChat(
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json', accept: NDJSON_CONTENT_TYPE },
-      body: JSON.stringify({ messages }),
+      body: JSON.stringify(options.photo ? { messages, photo: options.photo } : { messages }),
       signal: options.signal,
     });
   } catch (error) {
