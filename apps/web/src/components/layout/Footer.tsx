@@ -15,12 +15,20 @@ import { ButtonLink } from '../ui/Button';
 import { Logo } from './Logo';
 
 /** Reopens Google's consent dialog (required while AdSense is active). */
-export function PrivacySettingsButton() {
+export function PrivacySettingsButton({ onOpen }: { onOpen?: () => void } = {}) {
   // The configuration only exists in the browser (never while prerendering).
   const ads = useConfig().data?.ads ?? null;
   if (!ads || privacySignal()) return null;
   return (
-    <button type="button" className="link-button" onClick={() => openPrivacySettings(ads.client)}>
+    <button
+      type="button"
+      className="link-button"
+      onClick={() => {
+        // E.g. closes the menu first: its modal dialog would cover the consent message.
+        onOpen?.();
+        openPrivacySettings(ads.client);
+      }}
+    >
       Datenschutz- und Cookie-Einstellungen
     </button>
   );

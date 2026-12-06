@@ -9,9 +9,9 @@ import { Link } from 'react-router';
 import { PrivacySettingsButton } from '../../components/layout/Footer';
 
 /**
- * The start page has no footer, but these stay one tap away on every page:
- * imprint and privacy (§ 5 DDG, Art. 13 GDPR), cancelling and withdrawing a
- * contract (§§ 312k, 356a BGB) and, while ads run, the consent settings.
+ * The start page has no footer: these show in its empty chat (and always at the
+ * top of the menu): imprint and privacy (§ 5 DDG, Art. 13 GDPR), cancelling and
+ * withdrawing a contract (§§ 312k, 356a BGB) and, while ads run, the consent settings.
  */
 export function LegalBar() {
   return (

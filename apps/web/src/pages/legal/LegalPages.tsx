@@ -68,7 +68,7 @@ export function ImprintPage() {
   );
 }
 
-const PRIVACY_POLICY_DATE = '24. Oktober 2026';
+const PRIVACY_POLICY_DATE = '6. Dezember 2026';
 // For customers in the EEA, Anthropic's contracting party is Anthropic Ireland, Limited
 // (https://www.anthropic.com/legal/commercial-terms).
 const ANTHROPIC = 'Anthropic (Anthropic Ireland, Limited)';
@@ -519,7 +519,8 @@ export function PrivacyPage() {
           </p>
           <p>
             Deine Einwilligung kannst du jederzeit mit Wirkung für die Zukunft ändern oder
-            widerrufen: über „Datenschutz- und Cookie-Einstellungen“ am Ende jeder Seite.
+            widerrufen: über „Datenschutz- und Cookie-Einstellungen“ im Menü oben links auf jeder
+            Seite.
           </p>
           <p>
             Google verarbeitet die Daten in eigener Verantwortung. Google LLC (USA) ist nach dem

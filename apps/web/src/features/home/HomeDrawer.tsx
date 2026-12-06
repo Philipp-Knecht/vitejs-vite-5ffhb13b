@@ -26,6 +26,7 @@ import {
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { Link, NavLink } from 'react-router';
 import { useMe } from '../../api/queries';
+import { PrivacySettingsButton } from '../../components/layout/Footer';
 import { OfflineChecksNav } from '../../components/layout/Layout';
 import { Logo } from '../../components/layout/Logo';
 import { cn } from '../../lib/format';
@@ -291,6 +292,27 @@ export function HomeDrawer({
             </button>
           </div>
           <div className="drawer__scroll">
+            {/* First: the start page shows them only while its chat is empty (§§ 312k, 356a BGB). */}
+            <nav className="drawer__section drawer__legal" aria-label="Rechtliches im Menü">
+              <Link to="/impressum" onClick={onClose}>
+                Impressum
+              </Link>
+              <Link to="/datenschutz" onClick={onClose}>
+                Datenschutz
+              </Link>
+              <Link to={TERMS_PATH} onClick={onClose}>
+                AGB
+              </Link>
+              <PrivacySettingsButton onOpen={onClose} />
+              <span className="drawer__contracts">
+                <Link to={CANCEL_PATH} className="drawer__contract" onClick={onClose}>
+                  {CANCEL_BUTTON_LABEL}
+                </Link>
+                <Link to={WITHDRAW_PATH} className="drawer__contract" onClick={onClose}>
+                  {WITHDRAW_BUTTON_LABEL}
+                </Link>
+              </span>
+            </nav>
             <nav className="drawer__section" aria-label="Funktionen und Seiten">
               <ul className="drawer__links">
                 {/* Back to the assistant from every other page, with the chat open there. */}
@@ -356,23 +378,6 @@ export function HomeDrawer({
                 })
               }
             />
-            <nav className="drawer__section drawer__legal" aria-label="Rechtliches im Menü">
-              <Link to="/impressum" onClick={onClose}>
-                Impressum
-              </Link>
-              <Link to="/datenschutz" onClick={onClose}>
-                Datenschutz
-              </Link>
-              <Link to={TERMS_PATH} onClick={onClose}>
-                AGB
-              </Link>
-              <Link to={CANCEL_PATH} onClick={onClose}>
-                {CANCEL_BUTTON_LABEL}
-              </Link>
-              <Link to={WITHDRAW_PATH} onClick={onClose}>
-                {WITHDRAW_BUTTON_LABEL}
-              </Link>
-            </nav>
           </div>
           <div className="drawer__bottom">
             {onNewChat && (

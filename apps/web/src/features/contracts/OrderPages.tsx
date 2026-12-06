@@ -161,10 +161,10 @@ export function OrderPage() {
           <h2 id="order-withdrawal">Widerrufsrecht und deine Zustimmung</h2>
           <p>
             Du kannst den Vertrag binnen 14 Tagen ab Vertragsschluss ohne Angabe von Gründen
-            widerrufen – auch online über die Schaltfläche „{WITHDRAW_BUTTON_LABEL}“ am Ende jeder
-            Seite. Verlangst du, dass KaufCheck Pro sofort beginnt, zahlst du bei einem Widerruf
-            einen anteiligen Betrag für die Zeit bis zum Widerruf. Einzelheiten und das
-            Muster-Widerrufsformular stehen in der{' '}
+            widerrufen – auch online über die Schaltfläche „{WITHDRAW_BUTTON_LABEL}“ im Menü oben
+            links auf jeder Seite. Verlangst du, dass KaufCheck Pro sofort beginnt, zahlst du bei
+            einem Widerruf einen anteiligen Betrag für die Zeit bis zum Widerruf. Einzelheiten und
+            das Muster-Widerrufsformular stehen in der{' '}
             <Link to={WITHDRAWAL_POLICY_PATH} target="_blank">
               Widerrufsbelehrung
             </Link>

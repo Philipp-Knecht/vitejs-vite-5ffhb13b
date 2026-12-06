@@ -198,7 +198,7 @@ describe('KaufCheck Pro contracts', () => {
       status: 'PENDING',
       userId: account.id,
       priceCents: 499,
-      termsVersion: '2026-10-01',
+      termsVersion: '2026-12-06',
       checkoutSessionId: 'cs_test_1',
     });
     expect(order.termsAcceptedAt).toBeInstanceOf(Date);

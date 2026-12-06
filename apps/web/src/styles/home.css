@@ -112,6 +112,24 @@ html:has(.app--home) body {
 @media (max-height: 520px) {
   html:has(.app--home) {
     overflow: visible;
+    scroll-padding-top: var(--header-h);
+  }
+
+  /* The menu, with the legal links, stays at hand at the top, as on every other page. */
+  .home > .home-bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgb(255 255 255 / 96%);
+    backdrop-filter: saturate(1.4) blur(8px);
+  }
+
+  /*
+   * The page scrolls: what gets the focus in the conversation stops above the input (and
+   * the tab bar). Only there: the input itself always sits in that zone, the page would jump.
+   */
+  html:has(.home .chat__log:focus-within) {
+    scroll-padding-bottom: calc(var(--chat-bottom-h, 56px) + var(--chat-bottom-offset) + 8px);
   }
 
   .app--home {
@@ -128,6 +146,12 @@ html:has(.app--home) body {
   .home .chat__log {
     flex: none;
     min-height: 180px;
+    padding-bottom: 12px;
+  }
+
+  /* The page scrolls behind the input instead, which stays at the bottom of the screen. */
+  .home .chat__bottom {
+    position: sticky;
   }
 }
 
@@ -485,11 +509,31 @@ html:has(.app--home) body {
   font-size: 0.85rem;
 }
 
-.drawer__legal a {
+.drawer__legal a,
+.drawer__legal .link-button {
   display: inline-flex;
   align-items: center;
   min-height: 28px;
   color: var(--c-text-2);
+  font-size: inherit;
+}
+
+.drawer__contracts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+/* The contract buttons set apart, as on the pages (§ 356a BGB: „hervorgehoben“). */
+.drawer__legal a.drawer__contract {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--c-primary);
+  border-radius: var(--radius-pill);
+  color: var(--c-primary);
+  font-weight: 650;
+  text-decoration: none;
 }
 
 .drawer__bottom {
