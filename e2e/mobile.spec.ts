@@ -175,3 +175,157 @@ test('the start page menu opens from the left with the functions and the chats',
   await expect(page).toHaveURL(/\/auto-ummelden$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Auto ummelden');
 });
+
+test('the tab bar at the bottom leads to the four main places, the rest is in the menu', async ({
+  page,
+}) => {
+  await page.goto('/inserat-pruefen');
+  const tabs = page.getByRole('navigation', { name: 'Hauptbereiche' });
+  await expect(tabs.getByRole('link')).toHaveText(['Chat', 'Finden', 'Prüfen', 'Gespeichert']);
+  await expect(tabs.getByRole('link', { name: 'Prüfen' })).toHaveAttribute('aria-current', 'page');
+  // Floating at the bottom of the screen.
+  const viewport = page.viewportSize();
+  const bar = await tabs.boundingBox();
+  expect(bar && viewport && viewport.height - (bar.y + bar.height)).toBeLessThanOrEqual(24);
+
+  // A check belongs to „Prüfen“; the tab leads back to its start.
+  await page.getByRole('button', { name: 'Fiktives Beispiel ansehen' }).click();
+  await expect(page).toHaveURL(/\/analyse\//);
+  await expect(tabs.getByRole('link', { name: 'Prüfen' })).toHaveAttribute('aria-current', 'true');
+  await tabs.getByRole('link', { name: 'Prüfen' }).tap();
+  await expect(page).toHaveURL(/\/inserat-pruefen$/);
+
+  // A tap opens a place, once (one new history entry); on it again, back to the top.
+  const entries = await page.evaluate(() => history.length);
+  await tabs.getByRole('link', { name: 'Finden' }).tap();
+  await expect(page).toHaveURL(/\/auto-finden$/);
+  await expect(tabs.getByRole('link', { name: 'Finden' })).toHaveAttribute('aria-current', 'page');
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => history.length)).toBe(entries + 1);
+  // The page ends above the bar: the end of the footer is not under it.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const end = document.querySelector('.footer__legal')?.getBoundingClientRect().bottom ?? 0;
+        const top = document.querySelector('.tab-bar')?.getBoundingClientRect().top ?? 0;
+        return end <= top;
+      }),
+    )
+    .toBe(true);
+  await tabs.getByRole('link', { name: 'Finden' }).tap();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+  // The finger slides the lens along the bar and opens the tab where it is lifted.
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    points: { x: number; y: number }[],
+  ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  const from = await tabs.getByRole('link', { name: 'Chat' }).boundingBox();
+  const to = await tabs.getByRole('link', { name: 'Gespeichert' }).boundingBox();
+  if (!from || !to) throw new Error('tabs not laid out');
+  const y = from.y + from.height / 2;
+  await touch('touchStart', [{ x: from.x + from.width / 2, y }]);
+  await expect(page.locator('.tab-bar__lens')).toHaveClass(/is-pressed/);
+  for (let step = 1; step <= 8; step += 1)
+    await touch('touchMove', [{ x: from.x + from.width / 2 + ((to.x - from.x) * step) / 8, y }]);
+  await touch('touchEnd', []);
+  await expect(page).toHaveURL(/\/meine-angebote$/);
+  await expect(page.locator('.tab-bar__lens')).not.toHaveClass(/is-pressed/);
+  await expect(tabs.getByRole('link', { name: 'Gespeichert' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  // A finger moved up from the bar scrolls or lets go: no tab opens.
+  await touch('touchStart', [{ x: from.x + from.width / 2, y }]);
+  for (let step = 1; step <= 8; step += 1)
+    await touch('touchMove', [{ x: from.x + from.width / 2, y: y - step * 35 }]);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/meine-angebote$/);
+  await expect(page.locator('.tab-bar__lens')).not.toHaveClass(/is-pressed/);
+  // From the keyboard, as any link.
+  await tabs.getByRole('link', { name: 'Prüfen' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/inserat-pruefen$/);
+
+  // In the menu only what is not in the bar.
+  await page.getByRole('button', { name: 'Menü öffnen' }).click();
+  const menu = page.getByRole('dialog', { name: /Menü/ });
+  await expect(menu.getByRole('link', { name: 'Mein Auto' })).toBeVisible();
+  for (const name of ['Chat', 'Auto finden', 'Inserat prüfen', 'Meine Angebote'])
+    await expect(menu.getByRole('link', { name, exact: true })).toBeHidden();
+  await page.keyboard.press('Escape');
+
+  // Under the on-screen keyboard the bar goes, as in an app; a focus alone keeps it.
+  await tabs.getByRole('link', { name: 'Chat' }).tap();
+  await expect(page).toHaveURL(/\/$/);
+  const input = page.getByLabel('Nachricht an den KI-Assistenten von KaufCheck');
+  await input.focus();
+  await expect(tabs).toBeVisible();
+  await page.evaluate(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    Object.defineProperty(viewport, 'height', { configurable: true, get: () => 300 });
+    viewport.dispatchEvent(new Event('resize'));
+  });
+  await expect(tabs).toBeHidden();
+  await input.blur();
+  await expect(tabs).toBeVisible();
+});
+
+test('on a low phone the guided start stays in view above the tab bar; below 320 px the menu has all places', async ({
+  page,
+}) => {
+  // As Safari with its toolbars on an iPhone SE: the welcome and its question show first.
+  await page.setViewportSize({ width: 375, height: 548 });
+  await page.goto('/');
+  const chat = page.getByRole('region', { name: 'KI-Assistent von KaufCheck' });
+  await expect(chat.getByText('Entwicklungsmodus: feste Regeln statt KI.')).toBeVisible();
+  await expect(chat.locator('.chat__welcome-title')).toBeInViewport();
+  const welcome = await chat.locator('.chat__welcome-title').boundingBox();
+  const area = await chat.locator('.chat__log').boundingBox();
+  expect(welcome && area && welcome.y).toBeGreaterThanOrEqual(area?.y ?? 0);
+
+  // As Safari with its toolbar on a 6.1-inch iPhone.
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto('/');
+  await chat.getByRole('button', { name: 'Ich weiß noch nicht, was ich will' }).click();
+  await expect(chat.getByText('Wie viel möchtest du höchstens ausgeben?')).toBeFocused();
+  // The way back and the question are not cut off at the top.
+  await expect(chat.getByRole('button', { name: 'Zurück' })).toBeInViewport();
+  const top = await chat.locator('.chat__guide-bar').boundingBox();
+  const log = await chat.locator('.chat__log').boundingBox();
+  expect(top && log && top.y).toBeGreaterThanOrEqual(log?.y ?? 0);
+
+  // Zoomed in far, no bar: the menu shows every place again.
+  await page.setViewportSize({ width: 280, height: 600 });
+  await expect(page.getByRole('navigation', { name: 'Hauptbereiche' })).toBeHidden();
+  await page.getByRole('button', { name: 'Menü öffnen' }).click();
+  const menu = page.getByRole('dialog', { name: /Menü/ });
+  for (const name of ['Chat', 'Auto finden', 'Inserat prüfen', 'Meine Angebote'])
+    await expect(menu.getByRole('link', { name, exact: true })).toBeVisible();
+});
+
+test('on a small phone a finished answer ends in view above the input and the tab bar', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 548 });
+  await page.goto('/');
+  const chat = page.getByRole('region', { name: 'KI-Assistent von KaufCheck' });
+  const input = chat.getByLabel('Nachricht an den KI-Assistenten von KaufCheck');
+  await input.fill('Such mir einen Golf');
+  // On the phone Enter is a new line; the button sends.
+  await chat.getByRole('button', { name: 'Senden' }).click();
+  // What comes with the end of the answer is scrolled to as well.
+  const jumps = chat.getByRole('group', { name: 'Selbst weitermachen' });
+  await expect(jumps).toBeInViewport({ ratio: 1 });
+
+  // Also when the answer fails: its error line and the ways on come into view.
+  await page.route('**/api/chat', (route) => route.abort());
+  await input.fill('Und einen Polo?');
+  await chat.getByRole('button', { name: 'Senden' }).click();
+  await expect(chat.getByRole('alert')).toBeVisible();
+  await expect(jumps.last()).toBeInViewport({ ratio: 1 });
+});

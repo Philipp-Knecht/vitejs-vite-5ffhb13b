@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { SiteBar } from '../../features/home/SiteBar';
+import { TabBar } from '../../features/home/TabBar';
+import { useChatOn } from '../../features/home/use-chat-on';
 import { useOfflineChecks, useOnline, type OfflineCheck } from '../../lib/offline';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Footer } from './Footer';
@@ -83,6 +85,12 @@ export function Layout({ children }: { children: ReactNode }) {
         <ErrorBoundary>{children}</ErrorBoundary>
       </main>
       <Footer />
+      <SiteTabBar />
     </div>
   );
+}
+
+/** On the phone, the tab bar at the bottom (the start page places its own). */
+function SiteTabBar() {
+  return <TabBar chat={useChatOn()} />;
 }

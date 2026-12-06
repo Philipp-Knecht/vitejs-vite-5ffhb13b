@@ -1,11 +1,11 @@
 import { useCallback, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useConfig } from '../../api/queries';
 import { useOfflineChecks } from '../../lib/offline';
 import { useHydrated } from '../../lib/use-hydrated';
 import type { StartRequest } from '../../pages/LandingPage';
 import { HomeBar } from './HomeBar';
 import { HomeDrawer } from './HomeDrawer';
+import { useChatOn } from './use-chat-on';
 
 /**
  * The bar and menu of the start page on every other page, so that KaufCheck looks the
@@ -19,14 +19,7 @@ export function SiteBar() {
   const hydrated = useHydrated();
   // Read only for the open menu: no page load waits on the cache for it.
   const offlineChecks = useOfflineChecks(hydrated && menuOpen);
-  // As on the start page: the assistant counts as there until the configuration says
-  // otherwise, or cannot be loaded (then the start page shows the tools instead).
-  const config = useConfig();
-  const chatOn =
-    !hydrated ||
-    (config.data
-      ? config.data.features.chat !== null
-      : config.isPending && config.fetchStatus !== 'paused');
+  const chatOn = useChatOn();
 
   const openMenu = useCallback(() => setMenuOpen(true), []);
   const closeMenu = useCallback(() => setMenuOpen(false), []);

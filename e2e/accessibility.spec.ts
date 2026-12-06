@@ -88,6 +88,20 @@ test('the assistant on the start page meets WCAG 2.1 AA checks with a form', asy
   await expectAccessible(page);
 });
 
+test('the tab bar of the phone meets WCAG 2.1 AA checks; wide screens have the menu alone', async ({
+  page,
+}) => {
+  await page.goto('/inserat-pruefen');
+  const tabs = page.getByRole('navigation', { name: 'Hauptbereiche' });
+  await expect(tabs).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(tabs).toBeVisible();
+  await expectAccessible(page);
+  await page.goto('/');
+  await expect(tabs.getByRole('link', { name: 'Chat' })).toHaveAttribute('aria-current', 'page');
+  await expectAccessible(page);
+});
+
 test('the analysis result meets WCAG 2.1 AA checks', async ({ page }) => {
   await analyzeFromHomepage(page, LISTINGS.audi);
   await expectAccessible(page);

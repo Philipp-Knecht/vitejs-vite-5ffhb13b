@@ -20,11 +20,18 @@
   outline-offset: -3px;
 }
 
-/* Empty: the welcome and the suggestions sit just above the input. */
+/*
+ * Empty: the welcome and the suggestions sit just above the input. Pushed down by a
+ * margin, not aligned to the end: on a low screen the area then scrolls from the top of
+ * the welcome, instead of cutting off what does not fit above.
+ */
 .chat__log--empty {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+}
+
+.chat__log--empty > :first-child {
+  margin-top: auto;
 }
 
 .chat__column {

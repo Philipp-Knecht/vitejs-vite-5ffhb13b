@@ -43,15 +43,17 @@ interface Entry {
   to: string;
   label: string;
   icon: LucideIcon;
+  /** On the phone it is in the tab bar at the bottom (TabBar), so not here as well. */
+  inTabBar?: boolean;
 }
 
 const FUNCTIONS: Entry[] = [
-  { to: '/auto-finden', label: 'Auto finden', icon: Search },
-  { to: '/inserat-pruefen', label: 'Inserat prüfen', icon: ClipboardCheck },
+  { to: '/auto-finden', label: 'Auto finden', icon: Search, inTabBar: true },
+  { to: '/inserat-pruefen', label: 'Inserat prüfen', icon: ClipboardCheck, inTabBar: true },
   ...(ADVISOR_AVAILABLE ? [{ to: '/auto-berater', label: 'Auto-Berater', icon: Compass }] : []),
   ...(MODEL_PAGES_AVAILABLE ? [{ to: '/modelle', label: 'Modelle', icon: Car }] : []),
   { to: '/kfz-steuer-rechner', label: 'Kfz-Steuer und Kosten', icon: Calculator },
-  { to: '/meine-angebote', label: 'Meine Angebote', icon: Bookmark },
+  { to: '/meine-angebote', label: 'Meine Angebote', icon: Bookmark, inTabBar: true },
   { to: '/mein-auto', label: 'Mein Auto', icon: CarFront },
 ];
 
@@ -292,14 +294,14 @@ export function HomeDrawer({
             <nav className="drawer__section" aria-label="Funktionen und Seiten">
               <ul className="drawer__links">
                 {/* Back to the assistant from every other page, with the chat open there. */}
-                <li>
+                <li className="drawer__in-tab-bar">
                   <NavLink to="/" end className="drawer__link" onClick={onClose}>
                     <MessagesSquare aria-hidden size={20} />
                     <span>{onNewChat ? 'Chat' : 'Startseite'}</span>
                   </NavLink>
                 </li>
                 {FUNCTIONS.map((entry) => (
-                  <li key={entry.to}>
+                  <li key={entry.to} className={entry.inTabBar ? 'drawer__in-tab-bar' : undefined}>
                     <NavLink to={entry.to} className="drawer__link" onClick={onClose}>
                       <entry.icon aria-hidden size={20} />
                       <span>{entry.label}</span>

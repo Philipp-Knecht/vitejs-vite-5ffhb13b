@@ -10,6 +10,7 @@ import { useChat } from '../features/chat/use-chat';
 import { HomeBar } from '../features/home/HomeBar';
 import { HomeDrawer } from '../features/home/HomeDrawer';
 import { LegalBar } from '../features/home/LegalBar';
+import { TabBar } from '../features/home/TabBar';
 import { track } from '../lib/analytics';
 import { useOfflineChecks, useOnline } from '../lib/offline';
 import { useHydrated } from '../lib/use-hydrated';
@@ -125,6 +126,7 @@ export function LandingPage() {
         )}
       </main>
       <LegalBar />
+      <TabBar chat={withChat} />
       <HomeDrawer
         id={menuId}
         open={menuOpen}

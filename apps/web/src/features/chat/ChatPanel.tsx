@@ -346,17 +346,20 @@ export function ChatPanel({
   }
   const lastLength =
     last?.role === 'assistant' ? last.text.length + last.cards.length + last.tools.length : 0;
+  // Finished, the answer gets its jumps or its error line: these scroll into view as well.
+  const lastStatus = last?.role === 'assistant' ? last.status : undefined;
   useEffect(() => {
     const element = log.current;
     if (!element) return;
-    element.scrollTop = element.scrollHeight;
+    // Empty: from the top, so the welcome and its question show first on a low screen.
+    element.scrollTop = items.length > 0 ? element.scrollHeight : 0;
     // On a low screen the page scrolls instead: it follows to the input, unless the
     // visitor scrolled up to read.
     const page = document.documentElement;
     const atEnd = page.scrollHeight - window.scrollY - window.innerHeight < 160;
     if (items.length > 0 && atEnd && window.matchMedia('(max-height: 520px)').matches)
       window.scrollTo({ top: page.scrollHeight });
-  }, [id, items.length, lastLength]);
+  }, [id, items.length, lastLength, lastStatus]);
 
   /**
    * Where the focus goes when the control that had it disappears: the input.
