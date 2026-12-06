@@ -90,7 +90,14 @@ function useKeyboardUp(): boolean {
  * lens; pressed, the lens swells and follows the finger to another tab, and lifting the finger
  * there opens it. Only on narrow screens (style sheet); larger ones have the menu alone.
  */
-export function TabBar({ chat }: { chat: boolean }) {
+export function TabBar({
+  chat,
+  onAgain,
+}: {
+  chat: boolean;
+  /** The current place chosen again; without it, the page goes back to its top. */
+  onAgain?: () => void;
+}) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const list = useRef<HTMLUListElement>(null);
@@ -109,6 +116,12 @@ export function TabBar({ chat }: { chat: boolean }) {
     if (!box || box.width === 0) return 0;
     const index = Math.floor(((x - box.left) / box.width) * tabs.length);
     return Math.min(tabs.length - 1, Math.max(0, index));
+  };
+
+  /** Already here: back to the top, as a tab does in an app, or what the page does instead. */
+  const again = () => {
+    if (onAgain) onAgain();
+    else window.scrollTo({ top: 0 });
   };
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
@@ -142,7 +155,7 @@ export function TabBar({ chat }: { chat: boolean }) {
     if (!tab) return;
     // Chosen on lifting the finger, as in an app, also after sliding to another tab; the lens
     // goes straight there instead of back to the old tab first.
-    if (tab.to === path) window.scrollTo({ top: 0 });
+    if (tab.to === path) again();
     else void navigate(tab.to);
   };
 
@@ -181,9 +194,8 @@ export function TabBar({ chat }: { chat: boolean }) {
                   if (event.timeStamp < ignoreClickUntil.current) {
                     event.preventDefault();
                   } else if (tab.to === path) {
-                    // Already here: back to the top, as a tab does in an app.
                     event.preventDefault();
-                    window.scrollTo({ top: 0 });
+                    again();
                   }
                 }}
               >

@@ -48,7 +48,8 @@ PRs, **L** = mehrere Wochen.
 | neu | Geführter Einstieg: Fragen mit festen Antworten, KI erst bei der Modellsuche              | #59       |
 | neu | Link zur Fahrzeughistorie (carVertical) auch für Pro                                      | #60       |
 | neu | Link zur Fahrzeughistorie mit der FIN aus dem Inserat                                     | #61       |
-| neu | Tab-Leiste unten auf dem Handy (Liquid Glass): Chat, Finden, Prüfen, Gespeichert          | dieser PR |
+| neu | Tab-Leiste unten auf dem Handy (Liquid Glass): Chat, Finden, Prüfen, Gespeichert          | #62       |
+| neu | „Chat“ im offenen Chat: ans Ende, dort ein neuer Chat                                     | dieser PR |
 
 ## Arbeitsweise je Feature
 

@@ -44,6 +44,7 @@ export function LandingPage() {
   const chat = useChat(me.data?.plan ?? null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [focusInput, setFocusInput] = useState(0);
+  const [chatAgain, setChatAgain] = useState(0);
   const menuId = useId();
   const menuButton = useRef<HTMLButtonElement>(null);
   const offlineChecks = useOfflineChecks(hydrated);
@@ -110,6 +111,8 @@ export function LandingPage() {
               isMock={chatConfig.isMock}
               dailyLimit={me.data?.plan === 'pro' ? chatConfig.dailyPro : chatConfig.dailyFree}
               focusInput={focusInput}
+              again={chatAgain}
+              onNewChat={newChat}
             />
           </ChatBoundary>
         ) : (
@@ -126,7 +129,10 @@ export function LandingPage() {
         )}
       </main>
       <LegalBar />
-      <TabBar chat={withChat} />
+      <TabBar
+        chat={withChat}
+        onAgain={chatReady ? () => setChatAgain((count) => count + 1) : undefined}
+      />
       <HomeDrawer
         id={menuId}
         open={menuOpen}

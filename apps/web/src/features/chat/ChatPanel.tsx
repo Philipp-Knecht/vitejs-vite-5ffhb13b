@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -52,6 +53,8 @@ const SPEECH_NOTE_KEY = 'kaufcheck:speech-note-seen';
 /** A long pasted listing scrolls inside its bubble; from here on it can be reached by keyboard. */
 const LONG_MESSAGE = 400;
 const MAX_INPUT_HEIGHT = 200;
+/** Closer than this to the end of the conversation counts as at its end (px). */
+const AT_END_PX = 24;
 
 /** On phones Enter adds a line, and the keyboard should not pop up unasked. */
 const touchScreen = () =>
@@ -300,6 +303,8 @@ export function ChatPanel({
   isMock,
   dailyLimit,
   focusInput,
+  again = 0,
+  onNewChat,
 }: {
   chat: Chat;
   isMock: boolean;
@@ -307,6 +312,10 @@ export function ChatPanel({
   dailyLimit: number;
   /** Counts up when the input should get the focus, e.g. after „Neuer Chat“. */
   focusInput: number;
+  /** Counts up when the Chat tab of the tab bar is tapped while this chat is open. */
+  again?: number;
+  /** Starts a new chat, as „Neuer Chat“ does. */
+  onNewChat?: () => void;
 }) {
   const { id, items, usage, notice, busy, send, showHint, temporary } = chat;
   const [input, setInput] = useState('');
@@ -379,6 +388,47 @@ export function ChatPanel({
     const frame = requestAnimationFrame(focusAfterSend);
     return () => cancelAnimationFrame(frame);
   }, [focusInput]);
+
+  // The Chat tab tapped again, as in a chat app: at the end of the conversation a new one
+  // starts; anywhere above it, the conversation scrolls to its end. An empty chat shows its
+  // welcome from the top.
+  const chooseAgain = useEffectEvent(() => {
+    const element = log.current;
+    if (!element) return;
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'auto'
+      : 'smooth';
+    if (items.length === 0) {
+      element.scrollTo({ top: 0, behavior });
+      return;
+    }
+    // On a low screen the page scrolls too (as above): the end is the end of both.
+    const page = document.documentElement;
+    const pageScrolls = window.matchMedia('(max-height: 520px)').matches;
+    const logLeft = element.scrollHeight - element.scrollTop - element.clientHeight;
+    const pageLeft = pageScrolls ? page.scrollHeight - window.scrollY - window.innerHeight : 0;
+    // Not while an answer is coming in, in a temporary chat or with a message typed: these are
+    // not kept in the menu, so the tab only shows the end.
+    const nothingLost = !busy && !temporary && !input.trim();
+    if (logLeft <= AT_END_PX && pageLeft <= AT_END_PX && nothingLost) {
+      onNewChat?.();
+      // The new chat from its top, with the welcome and its question.
+      if (pageScrolls) window.scrollTo({ top: 0 });
+      return;
+    }
+    element.scrollTo({ top: element.scrollHeight, behavior });
+    if (pageScrolls) window.scrollTo({ top: page.scrollHeight, behavior });
+    // Screen readers follow to the conversation, as after „Neuer Chat“ (after the tap has
+    // given the focus to the tab).
+    requestAnimationFrame(() => element.focus({ preventScroll: true }));
+  });
+  // Only when the tab was tapped since, not when the panel comes back with an old count.
+  const handledAgain = useRef(again);
+  useEffect(() => {
+    if (again === handledAgain.current) return;
+    handledAgain.current = again;
+    chooseAgain();
+  }, [again]);
 
   // Another conversation: the microphone stops listening for the last one.
   const cancelSpeech = speech.cancel;
