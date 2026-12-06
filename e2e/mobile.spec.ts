@@ -329,3 +329,108 @@ test('on a small phone a finished answer ends in view above the input and the ta
   await expect(chat.getByRole('alert')).toBeVisible();
   await expect(jumps.last()).toBeInViewport({ ratio: 1 });
 });
+
+test('the Chat tab in an open chat goes to its end, and at the end starts a new chat', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 548 });
+  await page.goto('/');
+  const chat = page.getByRole('region', { name: 'KI-Assistent von KaufCheck' });
+  const input = chat.getByLabel('Nachricht an den KI-Assistenten von KaufCheck');
+  const jumps = chat.getByRole('group', { name: 'Selbst weitermachen' });
+  for (const [index, message] of [
+    'Such mir einen Golf',
+    'Welche Schwachstellen hat der Golf?',
+  ].entries()) {
+    await input.fill(message);
+    await chat.getByRole('button', { name: 'Senden' }).click();
+    await expect(jumps).toHaveCount(index + 1);
+  }
+  const log = chat.locator('.chat__log');
+  const left = () =>
+    log.evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight);
+  const tab = page
+    .getByRole('navigation', { name: 'Hauptbereiche' })
+    .getByRole('link', { name: 'Chat' });
+
+  // Scrolled up to read: the tab brings the end of the conversation, the chat stays.
+  await log.evaluate((element) => (element.scrollTop = 0));
+  expect(await left()).toBeGreaterThan(100);
+  await tab.tap();
+  await expect.poll(left).toBeLessThanOrEqual(24);
+  await expect(chat.getByText('Such mir einen Golf', { exact: true })).toBeVisible();
+
+  // A message being typed is not lost: at the end, the tab leaves the chat as it is.
+  await input.fill('Und ein Polo?');
+  await tab.tap();
+  await expect(input).toHaveValue('Und ein Polo?');
+  await expect(chat.getByText('Such mir einen Golf', { exact: true })).toBeVisible();
+  await input.fill('');
+
+  // At the end: a new chat; the last one is kept in the menu.
+  await tab.tap();
+  await expect(chat.getByText('Wo stehst du gerade?')).toBeVisible();
+  await expect(chat.getByText('Such mir einen Golf', { exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole('button', { name: 'Menü öffnen' }).click();
+  const chats = page.getByRole('dialog', { name: /Menü/ }).getByRole('region', { name: 'Chats' });
+  await expect(
+    chats.getByRole('button', { name: 'Such mir einen Golf', exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // An empty chat stays as it is, the welcome in view.
+  await tab.tap();
+  await expect(chat.locator('.chat__welcome-title')).toBeInViewport();
+
+  // A temporary chat is not kept anywhere: the tab leaves it as it is.
+  await page.getByRole('button', { name: 'Temporärer Chat' }).click();
+  await input.fill('Such mir einen Golf');
+  await chat.getByRole('button', { name: 'Senden' }).click();
+  await expect(jumps).toHaveCount(1);
+  await tab.tap();
+  await page.waitForTimeout(500);
+  await expect(chat.locator('.chat__temporary')).toBeVisible();
+  await expect(chat.getByText('Such mir einen Golf', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Neuer Chat' }).click();
+
+  // While an answer is coming in, the tab does not throw it away.
+  await page.route('**/api/chat', () => {
+    // No answer yet: the message stays on its way.
+  });
+  await input.fill('Such mir einen Polo');
+  await chat.getByRole('button', { name: 'Senden' }).click();
+  await expect(chat.getByText('Such mir einen Polo', { exact: true })).toBeVisible();
+  await tab.tap();
+  await page.waitForTimeout(500);
+  await expect(chat.getByText('Such mir einen Polo', { exact: true })).toBeVisible();
+});
+
+test('on a phone held sideways the Chat tab goes to the end of the page, then to a new chat', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.goto('/');
+  const chat = page.getByRole('region', { name: 'KI-Assistent von KaufCheck' });
+  await chat
+    .getByLabel('Nachricht an den KI-Assistenten von KaufCheck')
+    .fill('Such mir einen Golf');
+  await chat.getByRole('button', { name: 'Senden' }).click();
+  await expect(chat.getByRole('group', { name: 'Selbst weitermachen' })).toBeVisible();
+  const tab = page
+    .getByRole('navigation', { name: 'Hauptbereiche' })
+    .getByRole('link', { name: 'Chat' });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await tab.tap();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollHeight - window.scrollY - window.innerHeight,
+      ),
+    )
+    .toBeLessThanOrEqual(24);
+  await tab.tap();
+  // The new chat from its top: the welcome and its question in view.
+  await expect(chat.getByText('Such mir einen Golf', { exact: true })).toHaveCount(0);
+  await expect(chat.locator('.chat__welcome-title')).toBeInViewport();
+});

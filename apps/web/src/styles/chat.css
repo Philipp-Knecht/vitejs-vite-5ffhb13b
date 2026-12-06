@@ -13,6 +13,8 @@
   padding: 8px var(--gutter) 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Hidden labels for screen readers stay inside it, not below the page, making it scroll. */
+  position: relative;
 }
 
 .chat__log:focus-visible {
