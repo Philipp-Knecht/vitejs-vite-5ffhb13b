@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MAX_LISTING_TEXT_LENGTH } from '../constants';
 import { PRICE_ADVICE_ACTIONS, PRICE_VERDICTS } from '../labels';
+import { isPlausibleVin } from '../vin';
 import { ApiErrorSchema } from './errors';
 
 /**
@@ -153,6 +154,18 @@ export const ChatCardSchema = z.discriminatedUnion('type', [
     title: z.string(),
     facts: z.array(z.object({ label: z.string(), value: z.string() })),
     warnings: z.array(z.string()),
+  }),
+  z.object({
+    type: z.literal('registration'),
+    /** Make and trade name as read from the vehicle registration, e.g. „VOLKSWAGEN Golf“. */
+    title: z.string().nullable(),
+    /** Each value with its field on the document, e.g. „Hubraum (P.1)“. */
+    facts: z.array(z.object({ label: z.string(), value: z.string() })),
+    /** The FIN (field E), upper case; null when none was read or it is not plausible. */
+    vin: z
+      .string()
+      .refine((value) => value === value.toUpperCase() && isPlausibleVin(value))
+      .nullable(),
   }),
   z.object({ type: z.literal('links'), links: z.array(LinkSchema) }),
   z.object({

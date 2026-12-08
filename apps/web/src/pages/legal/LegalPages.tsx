@@ -380,13 +380,18 @@ export function PrivacyPage() {
             {chat.isMock ? 'KaufCheck (Testbetrieb ohne KI)' : (aiProvider ?? ANTHROPIC)}, damit er
             es auswerten kann; auf unserem Server speichern wir es nicht. Im Chat auf deinem Gerät
             bleibt davon nur eine kleine Vorschau, im Gespräch nur der Vermerk, dass dort ein Foto
-            war. Deck auf einem Fahrzeugschein oder einem anderen Dokument bitte Name und Anschrift
-            ab; der Assistent ist angewiesen, Namen, Anschriften und Kennzeichen von Fotos nicht zu
-            wiederholen. Zeigt ein Foto Angaben zu anderen Menschen, etwa Name und Anschrift auf
-            einem fremden Fahrzeugschein, andere Menschen oder ein fremdes Kennzeichen, ist dafür
-            Rechtsgrundlage unser und dein berechtigtes Interesse, ein Auto vor dem Kauf zu prüfen
-            (Art. 6 Abs. 1 lit. f DSGVO); sonst wie oben die Bereitstellung des angefragten
-            Dienstes. Eine Nachricht mit Foto zählt wie {CHAT_PHOTO.units} Nachrichten.
+            war, und was der Assistent daraus übernommen hat. Deck auf einem Fahrzeugschein oder
+            einem anderen Dokument bitte Name und Anschrift ab; der Assistent ist angewiesen, Namen,
+            Anschriften und Kennzeichen von Fotos nicht zu wiederholen. Zeigt das Foto einen
+            Fahrzeugschein, übernimmt der Assistent die Werte, die er sicher lesen kann (etwa FIN,
+            Erstzulassung, Hubraum und Leistung), in eine Karte im Chat – Name, Anschrift und
+            Kennzeichen nicht. Diese Werte bleiben Teil des Chats auf deinem Gerät und gehen wie das
+            übrige Gespräch mit deinen nächsten Nachrichten an den KI-Anbieter. Zeigt ein Foto
+            Angaben zu anderen Menschen, etwa Name und Anschrift auf einem fremden Fahrzeugschein,
+            andere Menschen oder ein fremdes Kennzeichen, ist dafür Rechtsgrundlage unser und dein
+            berechtigtes Interesse, ein Auto vor dem Kauf zu prüfen (Art. 6 Abs. 1 lit. f DSGVO);
+            sonst wie oben die Bereitstellung des angefragten Dienstes. Eine Nachricht mit Foto
+            zählt wie {CHAT_PHOTO.units} Nachrichten.
           </p>
         </>
       )}
@@ -567,9 +572,11 @@ export function PrivacyPage() {
             )}
             {historyPartner && (
               <li>
-                in der Inseratsprüfung und im Ratgeber „Gebrauchtwagen-Checkliste“ einen Link zu
-                kostenpflichtigen Berichten über die Fahrzeughistorie bei {historyPartner.name}{' '}
-                (auch mit KaufCheck Pro)
+                in der Inseratsprüfung, im Ratgeber „Gebrauchtwagen-Checkliste“
+                {chat &&
+                  ' und im Assistenten unter einer Antwort mit den Werten aus einem Fahrzeugschein mit FIN'}{' '}
+                einen Link zu kostenpflichtigen Berichten über die Fahrzeughistorie bei{' '}
+                {historyPartner.name} (auch mit KaufCheck Pro)
               </li>
             )}
           </ul>
@@ -577,7 +584,7 @@ export function PrivacyPage() {
             Es sind einfache Links mit unserer Partnerkennung: Beim Aufruf unserer Seiten lädt dein
             Browser nichts vom Partner, und wir geben keine Daten über dich weiter.
             {historyPartner?.vinUrl
-              ? ` Über das Auto geben wir nur eines weiter: Nennt ein geprüftes Inserat eine Fahrzeug-Identifizierungsnummer (FIN), enthält der Link zu ${historyPartner.name} in der Prüfung diese FIN, damit du sie dort nicht abtippen musst; der Hinweis am Link sagt das. Sie geht erst mit deinem Klick an ${historyPartner.name}. Die FIN hat der Verkäufer im Inserat veröffentlicht; Rechtsgrundlage ist unser und dein berechtigtes Interesse, den Bericht für dieses Auto ohne Abtippen abzurufen (Art. 6 Abs. 1 lit. f DSGVO).`
+              ? ` Über das Auto geben wir nur eines weiter: Nennt ein geprüftes Inserat eine Fahrzeug-Identifizierungsnummer (FIN), enthält der Link zu ${historyPartner.name} in der Prüfung diese FIN, damit du sie dort nicht abtippen musst; der Hinweis am Link sagt das.${chat ? ' Ebenso enthält der Link im Assistenten die FIN, die der Assistent aus dem Foto eines Fahrzeugscheins gelesen hat.' : ''} Sie geht erst mit deinem Klick an ${historyPartner.name}. Die FIN hat der Verkäufer im Inserat veröffentlicht${chat ? ' oder du selbst mit dem Foto geschickt' : ''}; Rechtsgrundlage ist unser und dein berechtigtes Interesse, den Bericht für dieses Auto ohne Abtippen abzurufen (Art. 6 Abs. 1 lit. f DSGVO).`
               : ' Auch über das Auto geben wir nichts weiter.'}{' '}
             Erst wenn du einen solchen Link anklickst, öffnet sich die Seite des Partners. Wie bei
             jedem Seitenaufruf erhält der Partner dabei technisch deine IP-Adresse und erfährt, dass

@@ -285,6 +285,7 @@ export class ChatService {
           actor: ctx.actor,
           signal: ctx.signal,
           latestUserText: latest.content,
+          photo: request.photo !== undefined,
           now: this.now(),
         });
         ctx.emit({

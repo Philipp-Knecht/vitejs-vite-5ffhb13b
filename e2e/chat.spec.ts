@@ -540,7 +540,7 @@ test('a photo goes to the assistant after a note, made small, and counts as two 
   // Before the first photo: where it goes, and what to cover on a Fahrzeugschein.
   await chat.getByRole('button', { name: 'Foto anhängen' }).click();
   const note = chat.getByRole('group').filter({ hasText: 'Claude von Anthropic' });
-  await expect(note).toContainText('Deck auf einem Fahrzeugschein bitte Name und Anschrift ab.');
+  await expect(note).toContainText('Deck auf einem Fahrzeugschein Name und Anschrift ab.');
   await expect(note.getByRole('button', { name: 'Foto wählen' })).toBeFocused();
   const chooser = page.waitForEvent('filechooser');
   await note.getByRole('button', { name: 'Foto wählen' }).click();

@@ -740,7 +740,7 @@ describe('chat tools', () => {
   async function tool(
     name: string,
     input: unknown,
-    options: { env?: Record<string, string>; now?: () => Date } = {},
+    options: { env?: Record<string, string>; now?: () => Date; photo?: boolean } = {},
   ) {
     const model = new ScriptedModel([call(name, input), say('Fertig.')]);
     await built?.app.close();
@@ -750,11 +750,17 @@ describe('chat tools', () => {
     });
     await resetDatabase(built.services.db);
     const list = events(
-      await new TestClient(built.app).post('/api/chat', { messages: [user('Bitte')] }),
+      await new TestClient(built.app).post(
+        '/api/chat',
+        options.photo
+          ? { messages: [user('Bitte\n\n[Foto]')], photo: jpeg(1000, 750) }
+          : { messages: [user('Bitte')] },
+      ),
     );
     const last = model.requests[1]?.messages.at(-1);
     const result = last?.role === 'tool_results' ? last.results[0] : undefined;
-    return { card: cards(list)[0], result };
+    const jumps = list.flatMap((event) => (event.type === 'jump' ? [event.jump.href] : []));
+    return { card: cards(list)[0], result, tools: model.requests[0]?.tools ?? [], jumps };
   }
 
   it('takes displacement and CO₂ from the EU engine data for the tax', async () => {
@@ -854,6 +860,137 @@ describe('chat tools', () => {
       { env: { RDW_LOOKUP_MODE: 'fixtures' } },
     );
     expect(card).toMatchObject({ type: 'rdw', plate: 'QQ-999-Q' });
+  });
+
+  /** The model read these from the photo that came with the message. */
+  const registration = (input: Record<string, unknown>, now?: () => Date) =>
+    tool('read_registration', input, { photo: true, ...(now ? { now } : {}) });
+
+  it('shows what the model read from a vehicle registration and what to compute next', async () => {
+    const { card, result, tools } = await registration({
+      make: 'VOLKSWAGEN',
+      trade_name: 'Golf',
+      vin: 'wvwzzz1kzaw123456',
+      first_registration: '2016-03-01',
+      hsn: '0603',
+      tsn: 'abc',
+      displacement_ccm: 1395,
+      power_kw: 92,
+      fuel: 'Benzin',
+      co2_g_per_km: 119,
+    });
+    expect(card).toMatchObject({
+      type: 'registration',
+      title: 'VOLKSWAGEN Golf',
+      vin: 'WVWZZZ1KZAW123456',
+    });
+    if (card?.type === 'registration') {
+      expect(card.facts).toContainEqual({ label: 'Erstzulassung (B)', value: '01.03.2016' });
+      expect(card.facts).toContainEqual({ label: 'TSN (2.2)', value: 'ABC' });
+      expect(card.facts).toContainEqual({ label: 'Hubraum (P.1)', value: '1.395 cm³' });
+    }
+    expect(result?.content).toContain(
+      'vehicle_tax mit first_registration=2016-03-01, drive=petrol, displacement_ccm=1395, co2_g_per_km=119',
+    );
+    expect(result?.content).toContain('model_info mit make=VOLKSWAGEN, model=Golf, year=2016');
+    // The paid partner link is advertising: the assistant never points to it in its own words.
+    const spec = tools.find((item) => item.name === 'read_registration');
+    expect(`${result?.content} ${spec?.description}`).not.toMatch(/Fahrzeughistorie/);
+  });
+
+  it('takes values from a vehicle registration only with a photo in the message', async () => {
+    const { card, result } = await tool('read_registration', { vin: 'WVWZZZ1KZAW123456' });
+    expect(card).toBeUndefined();
+    expect(result?.isError).toBe(true);
+    expect(result?.content).toContain('Nur mit dem Foto eines Fahrzeugscheins');
+  });
+
+  it('takes the fields of a registration as printed, and leaves out what is unreadable', async () => {
+    const { card, result } = await registration({
+      vin: null,
+      trade_name: '',
+      first_registration: '01.03.2016',
+      hsn: '0603',
+      tsn: 'ABC 12345',
+      displacement_ccm: '1395',
+      fuel: 'Diesel',
+    });
+    expect(result?.isError).toBe(false);
+    expect(card).toMatchObject({ type: 'registration', title: null, vin: null });
+    if (card?.type === 'registration')
+      expect(card.facts).toEqual([
+        { label: 'Erstzulassung (B)', value: '01.03.2016' },
+        { label: 'HSN (2.1)', value: '0603' },
+        { label: 'TSN (2.2)', value: 'ABC' },
+        { label: 'Hubraum (P.1)', value: '1.395 cm³' },
+        { label: 'Kraftstoff (P.3)', value: 'Diesel' },
+      ]);
+    expect(result?.content).toContain(
+      'vehicle_tax mit first_registration=2016-03-01, drive=diesel, displacement_ccm=1395.',
+    );
+  });
+
+  it('leaves out a FIN or a date from the registration that cannot be right', async () => {
+    const { card, result } = await registration(
+      { vin: 'WVWZZZ1KZAW12345O', first_registration: '2026-10-16', fuel: 'Elektro' },
+      () => new Date('2026-10-15T10:00:00Z'),
+    );
+    expect(card).toMatchObject({ type: 'registration', vin: null });
+    if (card?.type === 'registration')
+      expect(card.facts).toEqual([{ label: 'Kraftstoff (P.3)', value: 'Elektro' }]);
+    expect(result?.content).toContain('Nicht übernommen: FIN (E)');
+    expect(result?.content).toContain('Erstzulassung (B): kein gültiges Datum');
+    expect(result?.content).toContain('Für die Kfz-Steuer fehlt die Erstzulassung (B).');
+    const nothing = await registration({ first_registration: '2016-02-30' });
+    expect(nothing.card).toBeUndefined();
+    expect(nothing.result?.isError).toBe(true);
+  });
+
+  it('takes the drive for the tax from field P.3', async () => {
+    const drives = {
+      Elektro: 'drive=electric, gross_weight_kg=2100.',
+      Wasserstoff: 'drive=electric, gross_weight_kg=2100.',
+      'Benzin/Elektro': 'drive=petrol',
+      'Hybr. Diesel/E': 'drive=diesel',
+      Erdgas: 'drive=petrol',
+    };
+    for (const [fuel, expected] of Object.entries(drives)) {
+      const { result } = await registration({
+        first_registration: '2021-05-10',
+        fuel,
+        gross_weight_kg: 2100,
+      });
+      expect(result?.content).toContain(
+        `vehicle_tax mit first_registration=2021-05-10, ${expected}`,
+      );
+    }
+    const unknown = await registration({ first_registration: '2021-05-10', fuel: 'Holzvergaser' });
+    expect(unknown.result?.content).toContain('der Antrieb aus P.3 unklar');
+  });
+
+  it('sends a car registered before July 2009 to the calculator for its emission class', async () => {
+    const { result, jumps } = await registration({
+      make: 'VOLKSWAGEN',
+      trade_name: 'Golf',
+      first_registration: '2005-04-01',
+      fuel: 'Benzin',
+      displacement_ccm: 1598,
+      emission_class: 'EURO 4',
+    });
+    expect(result?.content).toContain('Kein vehicle_tax: Vor dem 01.07.2009 zugelassen');
+    expect(result?.content).toContain('model_info mit make=VOLKSWAGEN, model=Golf, year=2005');
+    expect(jumps).toEqual(['/kfz-steuer-rechner?ez=2005-04-01&antrieb=benzin']);
+    // Without a readable P.3 as well: the calculator asks for the drive, too.
+    const unread = await registration({ first_registration: ' 2005-04-01 ' });
+    expect(unread.result?.content).toContain('Kein vehicle_tax');
+    expect(unread.jumps).toEqual(['/kfz-steuer-rechner?ez=2005-04-01']);
+    const veteran = await registration({
+      make: 'VOLKSWAGEN',
+      trade_name: 'Käfer',
+      first_registration: '1949-05-01',
+    });
+    // model_info knows years from 1950.
+    expect(veteran.result?.content).toContain('model_info mit make=VOLKSWAGEN, model=Käfer.');
   });
 
   it('shows only KaufCheck pages as buttons', async () => {

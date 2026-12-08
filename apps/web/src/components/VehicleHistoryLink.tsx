@@ -3,24 +3,28 @@ import { useConfig } from '../api/queries';
 import { track } from '../lib/analytics';
 import { useHydrated } from '../lib/use-hydrated';
 
-export type HistoryPlacement = 'result' | 'guide_checklist';
+export type HistoryPlacement = 'result' | 'guide_checklist' | 'chat_registration';
 
 /**
  * A partner link to vehicle history reports by VIN (affiliate), configured on the
  * server; Pro members see it too (it is a possibility, not an advertisement banner).
  * A plain link: nothing is loaded from the partner before the click. Only a FIN that
- * the listing names goes with the link, when the partner has a link for it; the note
- * says so. KaufCheck does not check the reports; the note says what they can miss.
- * Placed between sections, never inside the recall check, its steps or
- * warnings, so that it does not read as part of the free official checks.
+ * the listing names, or that the chat read from a photo of a vehicle registration,
+ * goes with the link, when the partner has a link for it; the note says so.
+ * KaufCheck does not check the reports; the note says what they can miss.
+ * Placed between sections or below the cards of a chat answer, never inside the
+ * recall check, its steps or warnings, or a card, so that it does not read as part
+ * of the free official checks.
  */
 export function VehicleHistoryLink({
   placement,
   vin = null,
+  vinSource = 'listing',
 }: {
   placement: HistoryPlacement;
-  /** The FIN named in the listing, if any. */
+  /** The FIN named in the listing or read from the vehicle registration, if any. */
   vin?: string | null;
+  vinSource?: 'listing' | 'registration';
 }) {
   const id = useId();
   // Not part of the prerendered page: it appears once the configuration is loaded.
@@ -55,8 +59,18 @@ export function VehicleHistoryLink({
         {withVin && (
           <>
             {' '}
-            Der Link gibt die FIN aus dem Inserat ({vin}) an {partner.name} weiter, damit du sie
-            dort nicht abtippen musst.
+            {vinSource === 'registration' ? (
+              <>
+                Der Link gibt die FIN von deinem Foto des Fahrzeugscheins ({vin}) an {partner.name}{' '}
+                weiter, damit du sie dort nicht abtippen musst. Vergleich sie vorher mit dem
+                Fahrzeugschein: Die KI kann sich verlesen.
+              </>
+            ) : (
+              <>
+                Der Link gibt die FIN aus dem Inserat ({vin}) an {partner.name} weiter, damit du sie
+                dort nicht abtippen musst.
+              </>
+            )}
           </>
         )}
       </p>
