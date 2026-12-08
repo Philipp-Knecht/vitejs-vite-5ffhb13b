@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { makePro, PASTED_LISTING, uniqueEmail } from './helpers';
+import { expectNoHorizontalScroll, makePro, PASTED_LISTING, uniqueEmail } from './helpers';
 
 test('the insurance comparison link is labelled, plain and gone with Pro', async ({
   page,
@@ -68,9 +68,15 @@ test('a configuration cached before affiliate links and own ads existed still re
     delete body.sponsors;
     await route.fulfill({ response, json: body });
   });
+  // Each page on only once its configuration came: leaving earlier disposes the request
+  // the handler still reads.
+  let config = page.waitForResponse('**/api/config');
   await page.goto('/datenschutz');
+  await config;
   await expect(page.getByRole('heading', { name: 'Grundsatz' })).toBeVisible();
+  config = page.waitForResponse('**/api/config');
   await page.goto('/autokosten-im-monat');
+  await config;
   await expect(page.getByRole('heading', { name: 'So sparst du' })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Werbung: Affiliate-Link' })).toHaveCount(0);
 });
@@ -159,6 +165,100 @@ test('the vehicle history link is labelled, plain, apart from the recall check, 
   await page.goto('/datenschutz');
   await expect(
     page.getByText(/Fahrzeughistorie bei Beispielhistorie \(auch mit KaufCheck Pro\)/),
+  ).toBeVisible();
+});
+
+test('a FIN read from a vehicle registration in the chat goes into the history link, and only a plausible one', async ({
+  page,
+}) => {
+  // What the model reads from a photo is the model's: the answer is stubbed here, the tool
+  // that turns it into this card is tested in the API.
+  const vin = 'WVWZZZ1KZAW123456';
+  const answer = 'Bitte vergleich die Werte mit dem Original.';
+  await page.route('**/api/chat', (route) =>
+    route.fulfill({
+      contentType: 'application/x-ndjson',
+      body: `${[
+        { type: 'tool', label: 'Übernehme die Werte aus dem Fahrzeugschein', status: 'started' },
+        { type: 'tool', label: 'Übernehme die Werte aus dem Fahrzeugschein', status: 'completed' },
+        {
+          type: 'card',
+          card: {
+            type: 'registration',
+            title: 'VOLKSWAGEN Golf',
+            facts: [
+              { label: 'Erstzulassung (B)', value: '01.03.2016' },
+              { label: 'FIN (E)', value: vin },
+            ],
+            vin,
+          },
+        },
+        { type: 'text', delta: answer },
+        {
+          type: 'done',
+          turn: { role: 'assistant', content: answer },
+          replaceUserMessage: null,
+          jumps: [],
+          usage: { used: 1, limit: 10, resetsOn: '2099-01-01' },
+          fallbackModel: false,
+        },
+      ]
+        .map((event) => JSON.stringify(event))
+        .join('\n')}\n`,
+    }),
+  );
+  await page.goto('/');
+  const chat = page.getByRole('region', { name: 'KI-Assistent von KaufCheck' });
+  await chat
+    .getByLabel('Nachricht an den KI-Assistenten von KaufCheck')
+    .fill('Was steht in meinem Fahrzeugschein?');
+  await chat.getByRole('button', { name: 'Senden' }).click();
+  const card = chat.locator('article.chat-card').filter({ hasText: 'Fahrzeugschein' });
+  await expect(card.getByRole('heading', { name: 'VOLKSWAGEN Golf' })).toBeVisible();
+  await expect(card.getByText('01.03.2016', { exact: true })).toBeVisible();
+  await expect(
+    card.getByText('Von der KI aus deinem Foto gelesen – bitte mit dem Original vergleichen.'),
+  ).toBeVisible();
+  // Advertising below the answer's cards, not inside KaufCheck's card.
+  await expect(card.locator('.affiliate')).toHaveCount(0);
+  const link = chat
+    .getByRole('complementary', { name: 'Werbung: Affiliate-Link' })
+    .getByRole('link', {
+      name: /^Kostenpflichtigen Bericht zur Fahrzeughistorie bei Beispielhistorie abrufen\*/,
+    });
+  await expect(link).toHaveAttribute('href', `https://history.example/check?aff=e2e&vin=${vin}`);
+  await expect(link).toHaveAttribute('rel', 'sponsored noopener');
+  await expect(link).toHaveAccessibleDescription(
+    /Der Link gibt die FIN von deinem Foto des Fahrzeugscheins \(WVWZZZ1KZAW123456\) an Beispielhistorie weiter.*Vergleich sie vorher mit dem Fahrzeugschein/,
+  );
+  await expectNoHorizontalScroll(page);
+  const results = await new AxeBuilder({ page })
+    .include('.chat-message--assistant')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(results.violations.map((violation) => violation.id)).toEqual([]);
+
+  // A card changed on the device puts nothing into the link.
+  let stored = vin;
+  for (const changed of [`${vin}&x=1`, vin.toLowerCase()]) {
+    await page.evaluate(
+      ([from, to]) => {
+        const chats = localStorage.getItem('kaufcheck:chats') ?? '';
+        localStorage.setItem('kaufcheck:chats', chats.replace(`"vin":"${from}"`, `"vin":"${to}"`));
+      },
+      [stored, changed],
+    );
+    stored = changed;
+    await page.reload();
+    await expect(card.getByRole('heading', { name: 'VOLKSWAGEN Golf' })).toBeVisible();
+    await expect(chat.getByRole('complementary', { name: 'Werbung: Affiliate-Link' })).toHaveCount(
+      0,
+    );
+  }
+
+  await page.goto('/datenschutz');
+  await expect(
+    page.getByText(/die der Assistent aus dem Foto eines Fahrzeugscheins gelesen hat/),
   ).toBeVisible();
 });
 

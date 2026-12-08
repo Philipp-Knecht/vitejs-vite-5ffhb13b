@@ -223,6 +223,24 @@ export function ChatCardView({
           </dl>
         </article>
       );
+    case 'registration':
+      return (
+        <article className="chat-card">
+          <p className="chat-card__eyebrow">Fahrzeugschein</p>
+          <h3 className="chat-card__title">{card.title ?? 'Gelesene Werte'}</h3>
+          <dl className="chat-card__facts">
+            {card.facts.map((fact) => (
+              <div key={fact.label}>
+                <dt>{fact.label}</dt>
+                <dd>{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="chat-card__hint">
+            Von der KI aus deinem Foto gelesen – bitte mit dem Original vergleichen.
+          </p>
+        </article>
+      );
     case 'links':
       return (
         <div className="chat-card chat-card--links">

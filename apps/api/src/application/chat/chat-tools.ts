@@ -37,6 +37,7 @@ import {
   financingProposal,
   formatDutchPlate,
   germanDay,
+  isPlausibleVin,
   normalizeDutchPlate,
   PRICE_VERDICT_LABELS,
   vehicleTax,
@@ -58,6 +59,8 @@ export interface ChatToolContext {
   signal: AbortSignal;
   /** The visitor's latest message: a pasted listing is analysed from here, not from tool input. */
   latestUserText: string;
+  /** A photo came with the latest message. */
+  photo: boolean;
   now: Date;
 }
 
@@ -841,6 +844,224 @@ const rdwCheck = (deps: ChatToolDeps) =>
   );
 
 // ---------------------------------------------------------------------------
+// Vehicle registration (photo)
+// ---------------------------------------------------------------------------
+
+/** An unreadable field may come as null or empty: it is left out like a missing one. */
+const blank = (value: unknown) =>
+  value === null || (typeof value === 'string' && value.trim() === '') ? undefined : value;
+const text = (max: number) => z.preprocess(blank, z.string().trim().min(1).max(max).optional());
+/** A number as printed, e.g. „1395“, also when it comes as text. */
+const whole = (min: number, max: number) =>
+  z.preprocess((value) => {
+    const given = blank(value);
+    return typeof given === 'string' && /^\s*\d+\s*$/.test(given) ? Number(given) : given;
+  }, z.number().int().min(min).max(max).optional());
+/** Letters and digits only, upper case: „0603“, or field 2.2 with its check digit. */
+const code = (value: unknown) => {
+  const given = blank(value);
+  return typeof given === 'string' ? given.replace(/[\s-]/g, '').toUpperCase() : given;
+};
+
+/**
+ * Fields of the Zulassungsbescheinigung Teil I as the model read them from a photo
+ * (codes: FZV Anlage 7, ADAC code sheet). Name, address (C.1) and plate (A) are
+ * never taken.
+ */
+const RegistrationInput = z.object({
+  make: text(40),
+  trade_name: text(60),
+  vin: z.preprocess(code, z.string().max(40).optional()),
+  // Field B is printed as DD.MM.YYYY.
+  first_registration: z.preprocess(
+    (value) => {
+      const given = blank(value);
+      if (typeof given !== 'string') return given;
+      const german = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(given.trim());
+      return german ? `${german[3]}-${german[2]}-${german[1]}` : given.trim();
+    },
+    z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+  ),
+  hsn: z.preprocess(
+    code,
+    z
+      .string()
+      .regex(/^\d{4}$/)
+      .optional(),
+  ),
+  // The TSN is the first three characters of field 2.2.
+  tsn: z.preprocess(
+    (value) => {
+      const given = code(value);
+      return typeof given === 'string' ? given.slice(0, 3) : given;
+    },
+    z
+      .string()
+      .regex(/^[A-Z0-9]{3}$/)
+      .optional(),
+  ),
+  displacement_ccm: whole(50, 10_000),
+  power_kw: whole(1, 2000),
+  fuel: text(40),
+  co2_g_per_km: whole(0, 999),
+  gross_weight_kg: whole(300, 10_000),
+  emission_class: text(40),
+});
+
+/** P.3 as the tax sees it: hybrids are taxed by their combustion engine. */
+function taxDriveOf(fuel: string): 'petrol' | 'diesel' | 'electric' | null {
+  const text = fuel.toLowerCase();
+  if (text.includes('diesel')) return 'diesel';
+  if (/benzin|super|otto|lpg|autogas|flüssiggas|erdgas|cng|ethanol/.test(text)) return 'petrol';
+  // A fuel cell drives an electric motor (§ 9 Abs. 2 KraftStG), as in the engine data.
+  if (/elektr|wasserstoff|brennstoffzelle/.test(text)) return 'electric';
+  return null;
+}
+
+/** A real calendar day, not after today. */
+function pastDay(day: string, today: string): boolean {
+  const date = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day && day <= today;
+}
+
+const readRegistration = tool(
+  {
+    name: 'read_registration',
+    strict: false,
+    description:
+      'Übernimmt die Werte, die du auf einem Foto der Zulassungsbescheinigung Teil I (Fahrzeugschein) eindeutig lesen kannst, und zeigt sie dem Nutzer als Karte. Nur Felder übergeben, die du sicher lesen kannst; nichts raten oder ergänzen. Nie Name, Anschrift (C.1) oder Kennzeichen (A). Danach mit den Werten vehicle_tax und model_info aufrufen, wie im Ergebnis beschrieben.',
+    inputSchema: objectSchema({
+      make: string('Marke (D.1)'),
+      trade_name: string('Handelsbezeichnung (D.3), z. B. „Golf“'),
+      vin: string('Fahrzeug-Identifizierungsnummer (E), 17 Zeichen'),
+      first_registration: string('Datum der Erstzulassung (B) als YYYY-MM-DD'),
+      hsn: string('Herstellerschlüsselnummer (2.1), vier Ziffern'),
+      tsn: string('Typschlüsselnummer: die ersten drei Zeichen aus Feld 2.2'),
+      displacement_ccm: integer('Hubraum in cm³ (P.1)'),
+      power_kw: integer('Nennleistung in kW (P.2)'),
+      fuel: string('Kraftstoffart oder Energiequelle (P.3), wie eingetragen'),
+      co2_g_per_km: integer('CO₂ kombiniert in g/km (V.7)'),
+      gross_weight_kg: integer('Zulässige Gesamtmasse in kg (F.2)'),
+      emission_class: string('Nationale Emissionsklasse (14), wie eingetragen'),
+    }),
+  },
+  'Übernehme die Werte aus dem Fahrzeugschein',
+  RegistrationInput,
+  (input, ctx) => {
+    // The card says „aus deinem Foto gelesen“: values typed or pasted go to the other tools.
+    if (!ctx.photo)
+      return Promise.resolve(
+        fail(
+          'Nur mit dem Foto eines Fahrzeugscheins in dieser Nachricht. Getippte Werte direkt an vehicle_tax oder model_info geben.',
+        ),
+      );
+    const today = germanDay(ctx.now);
+    const skipped: string[] = [];
+    const vinRead = input.vin;
+    const vin = vinRead && isPlausibleVin(vinRead) ? vinRead : null;
+    if (vinRead && !vin)
+      skipped.push(
+        'FIN (E): nicht plausibel (17 Zeichen ohne I, O und Q, die letzten vier sind Ziffern) – bitte den Nutzer, sie abzutippen',
+      );
+    const day =
+      input.first_registration && pastDay(input.first_registration, today)
+        ? input.first_registration
+        : null;
+    if (input.first_registration && !day)
+      skipped.push('Erstzulassung (B): kein gültiges Datum – frag den Nutzer danach');
+    const format = (value: number) => value.toLocaleString('de-DE');
+    const facts = [
+      input.make ? { label: 'Marke (D.1)', value: input.make } : null,
+      input.trade_name ? { label: 'Handelsbezeichnung (D.3)', value: input.trade_name } : null,
+      day ? { label: 'Erstzulassung (B)', value: germanDate(day) } : null,
+      vin ? { label: 'FIN (E)', value: vin } : null,
+      input.hsn ? { label: 'HSN (2.1)', value: input.hsn } : null,
+      input.tsn ? { label: 'TSN (2.2)', value: input.tsn } : null,
+      input.displacement_ccm !== undefined
+        ? { label: 'Hubraum (P.1)', value: `${format(input.displacement_ccm)} cm³` }
+        : null,
+      input.power_kw !== undefined
+        ? { label: 'Leistung (P.2)', value: `${format(input.power_kw)} kW` }
+        : null,
+      input.fuel ? { label: 'Kraftstoff (P.3)', value: input.fuel } : null,
+      input.co2_g_per_km !== undefined
+        ? { label: 'CO₂ (V.7)', value: `${format(input.co2_g_per_km)} g/km` }
+        : null,
+      input.gross_weight_kg !== undefined
+        ? { label: 'Zulässige Gesamtmasse (F.2)', value: `${format(input.gross_weight_kg)} kg` }
+        : null,
+      input.emission_class ? { label: 'Emissionsklasse (14)', value: input.emission_class } : null,
+    ].filter((fact) => fact !== null);
+    if (facts.length === 0)
+      return Promise.resolve(
+        fail(
+          `Keine Werte übernommen.${skipped.length > 0 ? ` ${skipped.join('; ')}.` : ''} Bitte den Nutzer um ein schärferes Foto oder darum, die Werte abzutippen.`,
+        ),
+      );
+
+    const drive = input.fuel ? taxDriveOf(input.fuel) : null;
+    // Before July 2009 the tax class follows the emission key, which field 14 names only roughly.
+    const byEmissionClass = day !== null && day < '2009-07-01' && drive !== 'electric';
+    const taxCall = !day
+      ? 'Für die Kfz-Steuer fehlt die Erstzulassung (B).'
+      : byEmissionClass
+        ? 'Kein vehicle_tax: Vor dem 01.07.2009 zugelassen, die Steuer hängt von der Schadstoffklasse ab, die der Nutzer im Kfz-Steuer-Rechner (Knopf unter der Antwort) aus der Liste wählt.'
+        : !drive
+          ? 'Für die Kfz-Steuer ist der Antrieb aus P.3 unklar – frag danach.'
+          : `vehicle_tax mit ${[
+              `first_registration=${day}`,
+              `drive=${drive}`,
+              ...(drive === 'electric'
+                ? input.gross_weight_kg !== undefined
+                  ? [`gross_weight_kg=${input.gross_weight_kg}`]
+                  : []
+                : [
+                    ...(input.displacement_ccm !== undefined
+                      ? [`displacement_ccm=${input.displacement_ccm}`]
+                      : []),
+                    ...(input.co2_g_per_km !== undefined
+                      ? [`co2_g_per_km=${input.co2_g_per_km}`]
+                      : []),
+                  ]),
+              ...(input.make ? [`make=${input.make}`] : []),
+              ...(input.trade_name ? [`model=${input.trade_name}`] : []),
+              ...(input.power_kw !== undefined ? [`power_kw=${input.power_kw}`] : []),
+            ].join(', ')}.`;
+    const modelCall =
+      input.make && input.trade_name
+        ? `model_info mit make=${input.make}, model=${input.trade_name}${day && day >= '1950' ? `, year=${day.slice(0, 4)}` : ''}.`
+        : 'Für das Modellwissen fehlen Marke (D.1) oder Handelsbezeichnung (D.3).';
+    const values = facts.map((fact) => `${fact.label}: ${fact.value}`).join('; ');
+    const title = [input.make, input.trade_name].filter(Boolean).join(' ') || null;
+    return Promise.resolve({
+      content: [
+        `Vom Foto übernommen (die Karte zeigt sie dem Nutzer): ${values}.`,
+        ...(skipped.length > 0 ? [`Nicht übernommen: ${skipped.join('; ')}.`] : []),
+        `Als Nächstes in dieser Antwort: ${taxCall} ${modelCall}`,
+        'Sag dem Nutzer, dass die Werte aus dem Foto gelesen sind, und bitte ihn, sie mit dem Original zu vergleichen. Einen gekennzeichneten Werbe-Link unter den Karten erwähnst du nicht.',
+      ].join('\n'),
+      card: { type: 'registration', title, facts, vin },
+      context: `Fahrzeugschein (vom Foto gelesen): ${values}`,
+      ...(byEmissionClass
+        ? {
+            jump: {
+              label: TAX_JUMP,
+              // The day from field B: in some months it decides the tax (§ 18 Abs. 4a KraftStG).
+              href: `/kfz-steuer-rechner?${new URLSearchParams({
+                ez: day,
+                ...(drive ? { antrieb: drive === 'diesel' ? 'diesel' : 'benzin' } : {}),
+              }).toString()}`,
+            },
+          }
+        : {}),
+    });
+  },
+);
+
+// ---------------------------------------------------------------------------
 // Input forms and app pages
 // ---------------------------------------------------------------------------
 
@@ -1076,6 +1297,7 @@ export function createChatTools(deps: ChatToolDeps): ChatTool[] {
     financing,
     carAdvisor,
     rdwCheck(deps),
+    readRegistration,
     showForm,
     showLinks,
   ];

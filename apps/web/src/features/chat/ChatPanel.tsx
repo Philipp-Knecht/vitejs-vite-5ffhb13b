@@ -33,9 +33,10 @@ import {
 import { Link } from 'react-router';
 import { cn } from '../../lib/format';
 import { isBoolean, readJson, writeJson } from '../../lib/storage';
+import { VehicleHistoryLink } from '../../components/VehicleHistoryLink';
 import { ChatCardView } from './ChatCards';
 import { ChatText } from './ChatText';
-import { spokenAnswer } from './chat-labels';
+import { registrationVin, spokenAnswer } from './chat-labels';
 import { PhotoError, preparePhoto, type PickedPhoto } from './chat-photo';
 import { safeHref } from './safe-href';
 import type { Chat, ChatItem } from './use-chat';
@@ -65,7 +66,7 @@ const SPEECH_NOTE =
   'Spracheingabe: Die Sprache erkennt dein Browser. Meist schickt er die Aufnahme dafür an einen Online-Dienst, bei Chrome an Google. Die Diktierfunktion deiner Tastatur geht auch.';
 /** Shown before the first use of the microphone; afterwards the button starts right away. */
 const SPEECH_NOTE_KEY = 'kaufcheck:speech-note-seen';
-const PHOTO_NOTE = `Fotos: Ein Foto geht zur Auswertung an die KI (Claude von Anthropic). KaufCheck speichert es nicht auf dem Server; nur eine kleine Vorschau bleibt im Chat auf deinem Gerät. Deck auf einem Fahrzeugschein bitte Name und Anschrift ab. Eine Nachricht mit Foto zählt wie ${CHAT_PHOTO.units} Nachrichten.`;
+const PHOTO_NOTE = `Fotos: Ein Foto geht an die KI (Claude von Anthropic); KaufCheck speichert es nicht. Im Chat auf deinem Gerät bleiben eine Vorschau und die gelesenen Werte. Deck auf einem Fahrzeugschein Name und Anschrift ab. Zählt wie ${CHAT_PHOTO.units} Nachrichten.`;
 /** Shown before the first photo; afterwards the button opens the choice right away. */
 const PHOTO_NOTE_KEY = 'kaufcheck:photo-note-seen';
 /** What the mark of the photo adds to a message. */
@@ -244,6 +245,7 @@ function AssistantMessage({
 }) {
   const working = item.status === 'streaming';
   const running = item.tools.filter((step) => step.status === 'started');
+  const vin = registrationVin(item.cards);
   return (
     <div className="chat-message chat-message--assistant">
       {item.text && (
@@ -275,6 +277,10 @@ function AssistantMessage({
       {/* A check that is done stays reachable, also when the answer to it failed. */}
       {item.status === 'error' && (
         <Jumps jumps={item.jumps && item.jumps.length > 0 ? item.jumps : FALLBACK_JUMPS} />
+      )}
+      {/* Advertising: last, below all of KaufCheck's own content, never inside a card. */}
+      {vin && (
+        <VehicleHistoryLink placement="chat_registration" vin={vin} vinSource="registration" />
       )}
     </div>
   );

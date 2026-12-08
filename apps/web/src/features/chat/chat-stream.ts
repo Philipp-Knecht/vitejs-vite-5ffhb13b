@@ -17,6 +17,7 @@ const CARD_TYPES: readonly ChatCard['type'][] = [
   'model',
   'advisor',
   'rdw',
+  'registration',
   'links',
   'form',
 ];

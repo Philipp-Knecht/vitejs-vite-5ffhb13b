@@ -720,6 +720,11 @@ html:has(.chat__bottom) .toast-region {
   color: var(--c-text-3);
 }
 
+/* The partner link below the cards of an answer with a vehicle registration. */
+.chat-message > .affiliate {
+  margin: 0;
+}
+
 .chat-card__facts {
   display: flex;
   flex-wrap: wrap;

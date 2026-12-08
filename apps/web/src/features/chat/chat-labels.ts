@@ -1,4 +1,4 @@
-import type { ChatCard, ChatForm, ChatJump } from '@kaufcheck/shared';
+import { isPlausibleVin, type ChatCard, type ChatForm, type ChatJump } from '@kaufcheck/shared';
 
 export const FORM_TITLES: Record<ChatForm, string> = {
   search: 'Auto suchen',
@@ -6,6 +6,19 @@ export const FORM_TITLES: Record<ChatForm, string> = {
   tax: 'Kfz-Steuer berechnen',
   rdw: 'Kennzeichen aus den Niederlanden prüfen',
 };
+
+/**
+ * The FIN for the partner link under an answer: from the first card of a vehicle
+ * registration. A stored card can be changed on the device, so only a plausible FIN.
+ */
+export function registrationVin(cards: readonly ChatCard[]): string | null {
+  for (const card of cards) {
+    if (card.type !== 'registration') continue;
+    const { vin } = card as { vin?: unknown };
+    if (typeof vin === 'string' && vin === vin.toUpperCase() && isPlausibleVin(vin)) return vin;
+  }
+  return null;
+}
 
 /** What a card shows, in a few words – read out with the finished answer. */
 export function cardSummary(card: ChatCard): string {
@@ -24,6 +37,8 @@ export function cardSummary(card: ChatCard): string {
       return 'Passende Modelle';
     case 'rdw':
       return `RDW: ${card.plate}`;
+    case 'registration':
+      return card.title ? `Fahrzeugschein: ${card.title}` : 'Werte aus dem Fahrzeugschein';
     case 'links':
       return `Links: ${card.links.map((link) => link.label).join(', ')}`;
     case 'form':
