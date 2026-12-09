@@ -367,6 +367,11 @@ listing check.
   fallback where the model supports it; the chat says when the fallback model answered. Tools with
   few optional fields use strict schemas; the API compiles at most 24 optional parameters across
   strict tools per request, which `chat-tools.test.ts` checks. Every tool validates its input.
+- Web search: `CHAT_WEB_SEARCH` (default `true`) gives Claude the `web_search` server tool for
+  questions the tools cannot answer, two searches per message at most across all steps (the
+  server passes the rest as `max_uses`), without the marketplaces (`WEB_SEARCH_BLOCKED_DOMAINS`
+  in `chat-web-search.ts`). The pages the answer cites come as a `sources` card below it; each
+  message with a search logs `chat web search` with the number of searches.
 - The server build bundles the catalog's JSON files (model knowledge, engine data) through an
   `import.meta.glob` plugin in `apps/api/scripts/build.mjs`.
 

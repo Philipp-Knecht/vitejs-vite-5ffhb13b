@@ -41,6 +41,8 @@ export function cardSummary(card: ChatCard): string {
       return card.title ? `Fahrzeugschein: ${card.title}` : 'Werte aus dem Fahrzeugschein';
     case 'links':
       return `Links: ${card.links.map((link) => link.label).join(', ')}`;
+    case 'sources':
+      return `Quellen der Websuche: ${card.sources.map((source) => source.title).join(', ')}`;
     case 'form':
       return `Formular: ${FORM_TITLES[card.form]}`;
   }

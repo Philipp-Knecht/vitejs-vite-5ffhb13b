@@ -15,7 +15,9 @@ import type {
   ChatModel,
   ChatModelMessage,
   ChatModelTurn,
+  ChatSource,
   ChatToolResult,
+  ChatWebSearch,
 } from '../../infrastructure/ai/chat-model';
 import { AiProviderError, type AiImageInput } from '../../infrastructure/ai/types';
 import { AppError, isAppError } from '../../lib/errors';
@@ -29,6 +31,12 @@ import {
   type ChatToolOutcome,
 } from './chat-tools';
 import type { ChatReservation, ChatUsageService } from './chat-usage';
+import {
+  MAX_WEB_SEARCHES,
+  sourcesCard,
+  sourcesContext,
+  WEB_SEARCH_BLOCKED_DOMAINS,
+} from './chat-web-search';
 
 /** Model calls per message: a tool or two, then the answer. */
 const MAX_STEPS = 5;
@@ -44,6 +52,8 @@ export interface ChatServiceDeps {
   tools: readonly ChatTool[];
   usage: ChatUsageService;
   logger: FastifyBaseLogger;
+  /** Claude may search the web, MAX_WEB_SEARCHES times per message. */
+  webSearch?: boolean;
   now?: () => Date;
 }
 
@@ -218,6 +228,12 @@ export class ChatService {
     const jumps: ChatJump[] = [];
     /** Buttons to pages are an answer of their own: no further pages under it. */
     let linked = false;
+    /** Web searches asked for in this message (each one costs), and the pages the text cites. */
+    let searches = 0;
+    const sources: ChatSource[] = [];
+    /** The search the last call offered, kept while a search of it still has to run. */
+    let offered: ChatWebSearch | null = null;
+    let searchGoesOn = false;
 
     /** Takes back what a step wrote: it is repeated or was declined. */
     const retract = (length: number, separateBefore: boolean) => {
@@ -342,12 +358,20 @@ export class ChatService {
     for (let step = 0; step < MAX_STEPS; step += 1) {
       const mark = text.length;
       const separateBefore = separate;
+      // A paused call, or a search asked for alongside other tools, goes on with the same tools.
+      const left = this.deps.webSearch ? MAX_WEB_SEARCHES - searches : 0;
+      offered = searchGoesOn
+        ? offered
+        : left > 0
+          ? { maxUses: left, blockedDomains: WEB_SEARCH_BLOCKED_DOMAINS }
+          : null;
       let turn: ChatModelTurn;
       try {
         turn = await this.deps.model.turn({
           system: { stable: CHAT_SYSTEM_PROMPT, dynamic: chatDateNote(day, noted ? code : null) },
           tools: [...this.byName.values()].map((tool) => tool.spec),
           messages,
+          webSearch: offered,
           signal: ctx.signal,
           onText,
         });
@@ -365,6 +389,8 @@ export class ChatService {
         throw error;
       }
       fallback ||= turn.fallback;
+      searches += turn.searches ?? 0;
+      searchGoesOn = turn.searchPending === true || turn.stop === 'pause';
 
       if (turn.stop === 'refusal') {
         // A declined step's partial text is not kept; a later step says that it stopped.
@@ -377,6 +403,12 @@ export class ChatService {
         );
         break;
       }
+      sources.push(...(turn.sources ?? []));
+      if (turn.stop === 'pause') {
+        // The provider paused its own tools (say, a long search): back unchanged, it goes on.
+        messages.push({ role: 'assistant_turn', turn });
+        continue;
+      }
       // A tool input cut off at max_tokens can look complete: never run it.
       if (turn.stop !== 'tool_use' || turn.toolCalls.length === 0) break;
 
@@ -386,6 +418,15 @@ export class ChatService {
         results.push((await runTool(call.id, call.name, call.input)).result);
       messages.push({ role: 'tool_results', results });
       separate = true;
+    }
+
+    if (searches > 0) this.deps.logger.info({ searches }, 'chat web search');
+    // The pages the answer cites, as the provider requires: below the other cards.
+    const cited = sourcesCard(sources);
+    if (cited) {
+      ctx.emit({ type: 'card', card: cited });
+      shownCards += 1;
+      contexts.push(sourcesContext(cited));
     }
 
     if (!text.trim()) {

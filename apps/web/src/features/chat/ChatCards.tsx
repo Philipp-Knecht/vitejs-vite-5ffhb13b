@@ -1,5 +1,5 @@
 import { ENGINE_SOURCE } from '@kaufcheck/catalog/engines';
-import { PRICE_VERDICT_LABELS, type ChatCard } from '@kaufcheck/shared';
+import { isWebSourceUrl, PRICE_VERDICT_LABELS, type ChatCard } from '@kaufcheck/shared';
 import { ExternalLink } from 'lucide-react';
 import { Link } from 'react-router';
 import { ButtonLink } from '../../components/ui/Button';
@@ -15,7 +15,15 @@ function InternalLink({ href, children }: { href: string; children: string }) {
   return safe ? <Link to={safe}>{children}</Link> : null;
 }
 
-/** One result of the assistant's tools, built by the server from KaufCheck's own data. */
+/** The site of a found page, or null for an address that may not be linked (say, a changed chat). */
+function webHost(url: string): string | null {
+  return isWebSourceUrl(url) ? new URL(url).hostname.replace(/^www\./, '') : null;
+}
+
+/**
+ * One result of the assistant's tools, built by the server from KaufCheck's
+ * own data; only the sources lead to pages the web search found.
+ */
 export function ChatCardView({
   card,
   busy,
@@ -241,6 +249,33 @@ export function ChatCardView({
           </p>
         </article>
       );
+    case 'sources': {
+      const sources = card.sources.flatMap((source) => {
+        const host = webHost(source.url);
+        return host ? [{ ...source, host }] : [];
+      });
+      if (sources.length === 0) return null;
+      return (
+        <article className="chat-card">
+          <p className="chat-card__eyebrow">Quellen der Websuche</p>
+          <ul className="chat-card__links chat-card__sources">
+            {sources.map((source) => (
+              <li key={source.url}>
+                <a href={source.url} target="_blank" rel="noopener noreferrer nofollow">
+                  {source.title}
+                  <ExternalLink aria-hidden size={14} />
+                  <span className="visually-hidden"> (öffnet in neuem Tab)</span>
+                </a>{' '}
+                <span className="chat-card__applied">{source.host}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="chat-card__hint">
+            Von der KI im Internet gefunden; KaufCheck hat diese Seiten nicht geprüft.
+          </p>
+        </article>
+      );
+    }
     case 'links':
       return (
         <div className="chat-card chat-card--links">

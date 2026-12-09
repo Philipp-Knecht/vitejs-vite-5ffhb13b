@@ -351,16 +351,25 @@ describe('chat with the scripted development model', () => {
     const config = (await new TestClient(built.app).get('/api/config')).json<{
       features: { chat: unknown };
     }>();
-    expect(config.features.chat).toEqual({ isMock: true, dailyFree: 3, dailyPro: 150 });
+    // The scripted model does not search the web.
+    expect(config.features.chat).toEqual({
+      isMock: true,
+      dailyFree: 3,
+      dailyPro: 150,
+      webSearch: false,
+    });
   });
 });
 
 /** A model that plays back fixed turns and records what it was sent. */
 class ScriptedModel implements ChatModel {
   readonly model = 'scripted';
-  readonly isMock = true;
   readonly requests: ChatModelRequest[] = [];
-  constructor(private readonly script: ((request: ChatModelRequest) => ChatModelTurn)[]) {}
+  constructor(
+    private readonly script: ((request: ChatModelRequest) => ChatModelTurn)[],
+    /** False stands in for Claude, e.g. in the configuration. */
+    readonly isMock = true,
+  ) {}
   turn(request: ChatModelRequest): Promise<ChatModelTurn> {
     this.requests.push({ ...request, messages: [...request.messages] });
     const next = this.script.shift();
@@ -428,6 +437,83 @@ describe('chat tool loop', () => {
     expect(model.requests[0]?.system.dynamic).toMatch(/^Heute ist der \d{2}\.\d{2}\.\d{4}\. /);
     expect(model.requests[0]?.tools.map((tool) => tool.name)).toContain('analyze_listing');
     expect(done(list)?.fallbackModel).toBe(true);
+  });
+
+  it('searches the web twice per message at most and shows the pages the answer cites', async () => {
+    const model = new ScriptedModel([
+      () => ({ ...call('search_cars', { make: 'Mazda', model: 'MX-5' })(), searches: 1 }),
+      (request) => {
+        request.onText('Zum Beispiel der Mazda MX-5.');
+        return {
+          text: 'Zum Beispiel der Mazda MX-5.',
+          toolCalls: [],
+          stop: 'end',
+          fallback: false,
+          raw: [],
+          searches: 1,
+          sources: [
+            { url: 'https://a.example/sportlich', title: '  Sportliche\n Autos ' },
+            { url: 'https://a.example/sportlich', title: 'Noch einmal' },
+            { url: 'javascript:alert(1)', title: 'Böse' },
+            { url: 'https://b.example/', title: '' },
+          ],
+        };
+      },
+    ]);
+    const list = await run(model);
+    expect(model.requests[0]?.webSearch?.maxUses).toBe(2);
+    expect(model.requests[0]?.webSearch?.blockedDomains).toEqual(
+      expect.arrayContaining(['mobile.de', 'kleinanzeigen.de', 'autoscout24.de', 'ebay.de']),
+    );
+    expect(model.requests[1]?.webSearch?.maxUses).toBe(1);
+    expect(cards(list).at(-1)).toEqual({
+      type: 'sources',
+      sources: [
+        { title: 'Sportliche Autos', url: 'https://a.example/sportlich' },
+        { title: 'b.example', url: 'https://b.example/' },
+      ],
+    });
+    expect(done(list)?.turn.context).toContain(
+      'Websuche, Quellen: Sportliche Autos (a.example); b.example (b.example)',
+    );
+  });
+
+  it('keeps the search while one asked for still has to run, then offers none', async () => {
+    const model = new ScriptedModel([
+      () => ({ ...call('search_cars', {})(), searches: 2, searchPending: true }),
+      () => call('financing', { price_eur: 10_000 })(),
+      say('Fertig.'),
+    ]);
+    await run(model);
+    expect(model.requests[1]?.webSearch).toEqual(model.requests[0]?.webSearch);
+    expect(model.requests[2]?.webSearch).toBeNull();
+  });
+
+  it('goes on after a paused turn with the same search', async () => {
+    const model = new ScriptedModel([
+      (request) => {
+        request.onText('Ich suche ');
+        return { text: 'Ich suche ', toolCalls: [], stop: 'pause', fallback: false, raw: [] };
+      },
+      say('weiter.'),
+    ]);
+    const list = await run(model);
+    expect(model.requests[1]?.messages.at(-1)?.role).toBe('assistant_turn');
+    expect(model.requests[1]?.webSearch).toEqual(model.requests[0]?.webSearch);
+    expect(text(list)).toBe('Ich suche weiter.');
+  });
+
+  it('offers no web search when it is switched off, and says so in the configuration', async () => {
+    const searchesOf = async () =>
+      (await new TestClient(built!.app).get('/api/config')).json<{
+        features: { chat: { webSearch: boolean } };
+      }>().features.chat.webSearch;
+    await run(new ScriptedModel([say('Gern.')], false));
+    expect(await searchesOf()).toBe(true);
+    const model = new ScriptedModel([say('Gern.')], false);
+    await run(model, { CHAT_WEB_SEARCH: 'false' });
+    expect(model.requests[0]?.webSearch).toBeNull();
+    expect(await searchesOf()).toBe(false);
   });
 
   it('sends a photo to the model with the newest message only', async () => {

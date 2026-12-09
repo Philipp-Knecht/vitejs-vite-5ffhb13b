@@ -393,6 +393,19 @@ export function PrivacyPage() {
             sonst wie oben die Bereitstellung des angefragten Dienstes. Eine Nachricht mit Foto
             zählt wie {CHAT_PHOTO.units} Nachrichten.
           </p>
+          {chat.webSearch && (
+            <p>
+              <strong>Websuche:</strong> Fragen, die KaufCheck mit eigenen Daten nicht beantworten
+              kann (etwa welche Modelle sportlich aussehen), darf der Assistent im Internet
+              nachschlagen. Die Suchbegriffe bildet die KI aus dem Gespräch; die Suche läuft über
+              den KI-Anbieter {aiProvider ?? ANTHROPIC}, und wir bekommen nur die gefundenen Seiten
+              zurück. Auch deshalb: Schreib nichts über dich, was der Assistent nicht braucht. Die
+              Seiten, auf die sich eine Antwort stützt, stehen als Links unter der Antwort; erst
+              wenn du einen öffnest, ruft dein Browser die fremde Seite auf, und es gelten deren
+              Datenschutzhinweise. Rechtsgrundlage ist wie oben die Bereitstellung des angefragten
+              Dienstes (Art. 6 Abs. 1 lit. b DSGVO).
+            </p>
+          )}
         </>
       )}
 

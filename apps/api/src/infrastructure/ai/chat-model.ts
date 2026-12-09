@@ -25,6 +25,21 @@ export interface ChatToolCall {
   input: unknown;
 }
 
+/** A page the web search found and the answer cites. */
+export interface ChatSource {
+  url: string;
+  /** As the search returned it; may be empty. */
+  title: string;
+}
+
+/** Claude's web search for one model call. */
+export interface ChatWebSearch {
+  /** Searches this call may run (at least 1). */
+  maxUses: number;
+  /** Never searched (subdomains included). */
+  blockedDomains: readonly string[];
+}
+
 export interface ChatToolResult {
   toolUseId: string;
   content: string;
@@ -43,12 +58,21 @@ export type ChatModelMessage =
 export interface ChatModelTurn {
   text: string;
   toolCalls: ChatToolCall[];
-  /** `end`: answered; `tool_use`: wants tools; the rest end the answer early. */
-  stop: 'end' | 'tool_use' | 'max_tokens' | 'refusal' | 'other';
+  /**
+   * `end`: answered; `tool_use`: wants tools; `pause`: the provider paused a long
+   * turn of its own tools (send it back unchanged to go on); the rest end the answer early.
+   */
+  stop: 'end' | 'tool_use' | 'pause' | 'max_tokens' | 'refusal' | 'other';
   /** True when another model answered because the first one declined. */
   fallback: boolean;
   /** The provider's own content blocks, to send back unchanged. */
   raw: unknown;
+  /** Pages of the web search the text cites, in order, each once. */
+  sources?: ChatSource[];
+  /** Web searches this turn asked for (run or still to run). */
+  searches?: number;
+  /** A web search asked for alongside other tools: it runs with the next call. */
+  searchPending?: boolean;
 }
 
 export interface ChatModelRequest {
@@ -56,6 +80,8 @@ export interface ChatModelRequest {
   system: { stable: string; dynamic: string };
   tools: readonly ChatToolSpec[];
   messages: readonly ChatModelMessage[];
+  /** Claude's web search, or null for none. */
+  webSearch: ChatWebSearch | null;
   signal: AbortSignal;
   onText: (delta: string) => void;
 }

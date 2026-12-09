@@ -81,10 +81,26 @@ export const CHAT_FORMS = ['search', 'financing', 'tax', 'rdw'] as const;
 export type ChatForm = (typeof CHAT_FORMS)[number];
 
 const LinkSchema = z.object({ label: z.string(), href: z.string() });
+
+/** A page of another site that may be linked: http(s), no login in the address. */
+export function isWebSourceUrl(value: string): boolean {
+  if (value.length > 2048) return false;
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password
+    );
+  } catch {
+    return false;
+  }
+}
 /** A page of KaufCheck: a button under an answer or in a card. */
 export type ChatJump = z.infer<typeof LinkSchema>;
 
-/** Results of the tools, shown as cards; built by the server from KaufCheck's own data only. */
+/**
+ * Results of the tools, shown as cards; built by the server from KaufCheck's
+ * own data, except the pages the web search found (`sources`).
+ */
 export const ChatCardSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('analysis'),
@@ -168,6 +184,13 @@ export const ChatCardSchema = z.discriminatedUnion('type', [
       .nullable(),
   }),
   z.object({ type: z.literal('links'), links: z.array(LinkSchema) }),
+  z.object({
+    type: z.literal('sources'),
+    /** Pages of the web search the answer cites; KaufCheck has not checked them. */
+    sources: z
+      .array(z.object({ title: z.string(), url: z.string().refine(isWebSourceUrl) }))
+      .min(1),
+  }),
   z.object({
     type: z.literal('form'),
     form: z.enum(CHAT_FORMS),

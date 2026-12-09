@@ -182,6 +182,8 @@ const EnvSchema = z
     /** Defaults to ANTHROPIC_MODEL. */
     CHAT_MODEL: optionalString,
     CHAT_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('low'),
+    /** Claude's web search in the chat (two searches per message at most). */
+    CHAT_WEB_SEARCH: booleanString.default(true),
     /** Messages per day without an account and with a free account. */
     CHAT_DAILY_FREE: z.coerce.number().int().min(0).max(10_000).default(15),
     CHAT_DAILY_PRO: z.coerce.number().int().min(0).max(10_000).default(150),
@@ -406,6 +408,7 @@ export interface AppConfig {
     enabled: boolean;
     model: string;
     effort: Env['CHAT_EFFORT'];
+    webSearch: boolean;
     dailyFree: number;
     dailyPro: number;
     dailyTotal: number;
@@ -566,6 +569,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
       enabled: env.CHAT_ENABLED,
       model: env.CHAT_MODEL ?? env.ANTHROPIC_MODEL,
       effort: env.CHAT_EFFORT,
+      webSearch: env.CHAT_WEB_SEARCH,
       dailyFree: env.CHAT_DAILY_FREE,
       dailyPro: env.CHAT_DAILY_PRO,
       dailyTotal: env.CHAT_DAILY_TOTAL,
