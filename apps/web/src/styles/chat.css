@@ -714,6 +714,20 @@ html:has(.chat__bottom) .toast-region {
   font-weight: 600;
 }
 
+/* Titles and sites of found pages can be long: they wrap, even within a word. */
+.chat-card__sources li {
+  overflow-wrap: anywhere;
+}
+
+.chat-card__sources a {
+  display: inline;
+}
+
+.chat-card__sources a svg {
+  margin-left: 4px;
+  vertical-align: -2px;
+}
+
 .chat-card__applied,
 .chat-card__hint {
   font-size: 0.85rem;

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { ADVISOR_AVAILABLE, expectNoHorizontalScroll, PASTED_LISTING } from './helpers';
 
@@ -595,6 +596,8 @@ test('a photo goes to the assistant after a note, made small, and counts as two 
   next = page.waitForEvent('filechooser');
   await chat.getByRole('button', { name: 'Foto anhängen' }).click();
   await (await next).setFiles({ name: 'schaden.png', mimeType: 'image/png', buffer: picture });
+  // Sending waits for the photo to be made.
+  await expect(chip.locator('img')).toBeVisible();
   await input.fill('Ist das Rost?');
   const second = page.waitForRequest('/api/chat');
   await input.press('Enter');
@@ -640,4 +643,102 @@ test('a file that is no picture, or a photo with one message left, is refused wi
     'Dieses Bild kann dein Browser nicht öffnen. Versuch es mit einem JPEG oder PNG.',
   );
   await expect(chat.getByRole('button', { name: 'Senden' })).toBeDisabled();
+});
+
+test('the pages a web search found are cited below the answer, and only web addresses are links', async ({
+  page,
+}) => {
+  // What the model searches is the model's: the answer is stubbed here, the card is built
+  // and tested in the API.
+  const answer = 'Laut auto motor und sport sieht der Mazda MX-5 besonders sportlich aus.';
+  const long = `Sportliche Gebrauchtwagen unter 10.000 Euro: ${'Kaufberatung'.repeat(6)}`;
+  await page.route('**/api/chat', (route) =>
+    route.fulfill({
+      contentType: 'application/x-ndjson',
+      body: `${[
+        { type: 'text', delta: answer },
+        {
+          type: 'card',
+          card: {
+            type: 'sources',
+            sources: [
+              { title: long, url: 'https://www.auto-motor-und-sport.de/sportlich/' },
+              { title: 'ADAC Autotest', url: 'https://www.adac.de/autotest/' },
+            ],
+          },
+        },
+        {
+          type: 'done',
+          turn: { role: 'assistant', content: answer, context: 'Websuche, Quellen: …' },
+          replaceUserMessage: null,
+          jumps: [],
+          usage: { used: 1, limit: 10, resetsOn: '2099-01-01' },
+          fallbackModel: false,
+        },
+      ]
+        .map((event) => JSON.stringify(event))
+        .join('\n')}\n`,
+    }),
+  );
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  const chat = page.getByRole('region', { name: 'KI-Assistent von KaufCheck' });
+  await chat
+    .getByLabel('Nachricht an den KI-Assistenten von KaufCheck')
+    .fill('Was sind sportlich aussehende Autos unter 10.000 €?');
+  await chat.getByRole('button', { name: 'Senden' }).click();
+  await expect(chat.getByText(answer, { exact: true })).toBeVisible();
+  const card = chat.locator('article.chat-card').filter({ hasText: 'Quellen der Websuche' });
+  const found = card.getByRole('link', { name: /^Sportliche Gebrauchtwagen unter 10\.000 Euro/ });
+  await expect(found).toHaveAttribute('href', 'https://www.auto-motor-und-sport.de/sportlich/');
+  await expect(found).toHaveAttribute('target', '_blank');
+  await expect(found).toHaveAttribute('rel', 'noopener noreferrer nofollow');
+  await expect(card.getByText('auto-motor-und-sport.de', { exact: true })).toBeVisible();
+  await expect(card.getByRole('link', { name: /^ADAC Autotest/ })).toBeVisible();
+  await expect(
+    card.getByText('Von der KI im Internet gefunden; KaufCheck hat diese Seiten nicht geprüft.'),
+  ).toBeVisible();
+  // A long title wraps instead of pushing the page sideways.
+  await expectNoHorizontalScroll(page);
+  const results = await new AxeBuilder({ page })
+    .include('.chat-message--assistant')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(results.violations.map((violation) => violation.id)).toEqual([]);
+
+  // An address changed on the device is no link; with none left, the card is gone.
+  for (const [from, to, left] of [
+    ['https://www.adac.de/autotest/', 'javascript:alert(1)', 1],
+    ['https://www.auto-motor-und-sport.de/sportlich/', 'data:text/html,x', 0],
+  ] as const) {
+    await page.evaluate(
+      ([before, after]) => {
+        const chats = localStorage.getItem('kaufcheck:chats') ?? '';
+        localStorage.setItem(
+          'kaufcheck:chats',
+          chats.replace(`"url":"${before}"`, `"url":"${after}"`),
+        );
+      },
+      [from, to],
+    );
+    await page.reload();
+    await expect(chat.getByText(answer, { exact: true })).toBeVisible();
+    await expect(card.getByRole('link')).toHaveCount(left);
+    await expect(chat.locator('a[href^="javascript:"], a[href^="data:"]')).toHaveCount(0);
+  }
+  await expect(card).toHaveCount(0);
+
+  // The privacy policy names the web search only while it is on.
+  await page.goto('/datenschutz');
+  await expect(page.getByText(/^Websuche:/)).toHaveCount(0);
+  await page.route('**/api/config', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { features: { chat: Record<string, unknown> } };
+    body.features.chat.webSearch = true;
+    await route.fulfill({ response, json: body });
+  });
+  await page.reload();
+  await expect(
+    page.getByText(/Die Suche führt Anthropic \(Anthropic Ireland, Limited\) aus und nutzt dafür/),
+  ).toBeVisible();
 });

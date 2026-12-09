@@ -41,6 +41,8 @@ export function systemRoutes(app: FastifyInstance, services: Services): void {
               isMock: services.chat.model.isMock,
               dailyFree: config.chat.dailyFree,
               dailyPro: config.chat.dailyPro,
+              // The scripted model does not search.
+              webSearch: config.chat.webSearch && !services.chat.model.isMock,
             }
           : null,
       },

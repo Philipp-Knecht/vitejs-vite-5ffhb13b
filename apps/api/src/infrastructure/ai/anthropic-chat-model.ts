@@ -1,6 +1,12 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { claudeModelFeatures, mapAnthropicError } from './anthropic-provider';
-import type { ChatModel, ChatModelMessage, ChatModelRequest, ChatModelTurn } from './chat-model';
+import type {
+  ChatModel,
+  ChatModelMessage,
+  ChatModelRequest,
+  ChatModelTurn,
+  ChatSource,
+} from './chat-model';
 import { AiProviderError } from './types';
 
 export interface AnthropicChatModelOptions {
@@ -42,6 +48,7 @@ const STOP: Record<string, ChatModelTurn['stop']> = {
   end_turn: 'end',
   stop_sequence: 'end',
   tool_use: 'tool_use',
+  pause_turn: 'pause',
   max_tokens: 'max_tokens',
   refusal: 'refusal',
 };
@@ -137,12 +144,31 @@ export class AnthropicChatModel implements ChatModel {
             },
             { type: 'text' as const, text: request.system.dynamic },
           ],
-      tools: request.tools.map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        input_schema: tool.inputSchema as Anthropic.Beta.BetaTool.InputSchema,
-        ...(basic ? {} : { strict: tool.strict, eager_input_streaming: true }),
-      })),
+      tools: [
+        ...request.tools.map((tool): Anthropic.Beta.BetaToolUnion => ({
+          name: tool.name,
+          description: tool.description,
+          input_schema: tool.inputSchema as Anthropic.Beta.BetaTool.InputSchema,
+          ...(basic ? {} : { strict: tool.strict, eager_input_streaming: true }),
+        })),
+        ...(request.webSearch && !basic
+          ? [
+              {
+                type: 'web_search_20260318' as const,
+                name: 'web_search' as const,
+                max_uses: request.webSearch.maxUses,
+                blocked_domains: [...request.webSearch.blockedDomains],
+                user_location: {
+                  type: 'approximate' as const,
+                  country: 'DE',
+                  timezone: 'Europe/Berlin',
+                },
+                // Called directly, not from code: every result comes back with citations.
+                allowed_callers: ['direct' as const],
+              },
+            ]
+          : []),
+      ],
       messages: request.messages.map(toParam),
     };
   }
@@ -156,6 +182,14 @@ export class AnthropicChatModel implements ChatModel {
       timeout: 90_000,
     });
     stream.on('text', (delta) => request.onText(delta));
+    stream.on('streamEvent', (event) => {
+      if (
+        event.type === 'content_block_start' &&
+        event.content_block.type === 'server_tool_use' &&
+        event.content_block.name === 'web_search'
+      )
+        request.onSearch?.();
+    });
     return stream.finalMessage();
   }
 
@@ -180,12 +214,15 @@ export class AnthropicChatModel implements ChatModel {
     }
 
     // After a fallback mid-answer, the declined model's thinking and tool calls
-    // before the last `fallback` block are neither run nor sent back; its text stays.
+    // before the last `fallback` block are neither run nor sent back; its text stays,
+    // without citations of searches that are not sent back.
     const boundary = message.content.findLastIndex((block) => block.type === 'fallback');
-    const content = message.content.filter(
-      (block, index) => index > boundary || (block.type === 'text' && boundary !== -1),
-    );
+    const content = message.content.flatMap((block, index): Anthropic.Beta.BetaContentBlock[] => {
+      if (index > boundary) return [block];
+      return block.type === 'text' && boundary !== -1 ? [{ ...block, citations: null }] : [];
+    });
     const text = content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('');
+
     const toolCalls = content.flatMap((block) =>
       block.type === 'tool_use' ? [{ id: block.id, name: block.name, input: block.input }] : [],
     );
@@ -199,6 +236,20 @@ export class AnthropicChatModel implements ChatModel {
       stop,
       fallback: (message.usage.iterations ?? []).some((entry) => entry.type === 'fallback_message'),
       raw: content,
+      sources: citedSources(message.content),
     };
   }
+}
+
+/** The pages of the web search the text cites, in order, each once. */
+function citedSources(content: readonly Anthropic.Beta.BetaContentBlock[]): ChatSource[] {
+  const sources = new Map<string, ChatSource>();
+  for (const block of content) {
+    if (block.type !== 'text') continue;
+    for (const citation of block.citations ?? []) {
+      if (citation.type !== 'web_search_result_location' || sources.has(citation.url)) continue;
+      sources.set(citation.url, { url: citation.url, title: citation.title ?? '' });
+    }
+  }
+  return [...sources.values()];
 }

@@ -351,16 +351,25 @@ describe('chat with the scripted development model', () => {
     const config = (await new TestClient(built.app).get('/api/config')).json<{
       features: { chat: unknown };
     }>();
-    expect(config.features.chat).toEqual({ isMock: true, dailyFree: 3, dailyPro: 150 });
+    // The scripted model does not search the web.
+    expect(config.features.chat).toEqual({
+      isMock: true,
+      dailyFree: 3,
+      dailyPro: 150,
+      webSearch: false,
+    });
   });
 });
 
 /** A model that plays back fixed turns and records what it was sent. */
 class ScriptedModel implements ChatModel {
   readonly model = 'scripted';
-  readonly isMock = true;
   readonly requests: ChatModelRequest[] = [];
-  constructor(private readonly script: ((request: ChatModelRequest) => ChatModelTurn)[]) {}
+  constructor(
+    private readonly script: ((request: ChatModelRequest) => ChatModelTurn)[],
+    /** False stands in for Claude, e.g. in the configuration. */
+    readonly isMock = true,
+  ) {}
   turn(request: ChatModelRequest): Promise<ChatModelTurn> {
     this.requests.push({ ...request, messages: [...request.messages] });
     const next = this.script.shift();
@@ -428,6 +437,147 @@ describe('chat tool loop', () => {
     expect(model.requests[0]?.system.dynamic).toMatch(/^Heute ist der \d{2}\.\d{2}\.\d{4}\. /);
     expect(model.requests[0]?.tools.map((tool) => tool.name)).toContain('analyze_listing');
     expect(done(list)?.fallbackModel).toBe(true);
+  });
+
+  it('searches the web twice per answer at most and shows the pages the answer cites', async () => {
+    const model = new ScriptedModel([
+      (request) => {
+        request.onSearch?.();
+        request.onSearch?.();
+        return call('search_cars', { make: 'Mazda', model: 'MX-5' })();
+      },
+      (request) => {
+        request.onText('Zum Beispiel der Mazda MX-5.');
+        return {
+          text: 'Zum Beispiel der Mazda MX-5.',
+          toolCalls: [],
+          stop: 'end',
+          fallback: false,
+          raw: [],
+          sources: [
+            { url: 'https://a.example/sportlich', title: '  Sportliche\n Autos ' },
+            { url: 'https://a.example/sportlich', title: 'Noch einmal' },
+            { url: 'javascript:alert(1)', title: 'Böse' },
+            { url: 'https://b.example/', title: '' },
+          ],
+        };
+      },
+    ]);
+    const list = await run(model);
+    expect(model.requests[0]?.webSearch?.maxUses).toBe(2);
+    expect(model.requests[0]?.system.stable).toContain(
+      'In Suchbegriffe kommen nie Namen von Menschen, Anschriften, Telefonnummern, FIN, Kennzeichen',
+    );
+    expect(model.requests[0]?.webSearch?.blockedDomains).toEqual(
+      expect.arrayContaining(['mobile.de', 'kleinanzeigen.de', 'autoscout24.de', 'ebay.de']),
+    );
+    // The same for every step: the API counts the searches over the whole answer.
+    expect(model.requests[1]?.webSearch).toEqual(model.requests[0]?.webSearch);
+    // A step that searches says so while it runs.
+    expect(
+      list.filter((event) => event.type === 'tool' && event.label === 'Suche im Internet'),
+    ).toEqual([
+      { type: 'tool', label: 'Suche im Internet', status: 'started' },
+      { type: 'tool', label: 'Suche im Internet', status: 'completed' },
+    ]);
+    expect(cards(list).at(-1)).toEqual({
+      type: 'sources',
+      sources: [
+        { title: 'Sportliche Autos', url: 'https://a.example/sportlich' },
+        { title: 'b.example', url: 'https://b.example/' },
+      ],
+    });
+    expect(done(list)?.turn.context).toContain(
+      'Websuche, Quellen: Sportliche Autos (a.example); b.example (b.example)',
+    );
+  });
+
+  it('shows the cited pages and counts the message when a later step fails', async () => {
+    const model = new ScriptedModel([
+      (request) => {
+        request.onSearch?.();
+        request.onText('Laut adac.de sportlich: ');
+        return {
+          ...call('search_cars', {})(),
+          text: 'Laut adac.de sportlich: ',
+          sources: [{ url: 'https://www.adac.de/autotest/', title: 'ADAC Autotest' }],
+        };
+      },
+      () => {
+        throw new AiProviderError('unavailable', 'down');
+      },
+    ]);
+    const list = await run(model);
+    expect(cards(list).at(-1)).toEqual({
+      type: 'sources',
+      sources: [{ title: 'ADAC Autotest', url: 'https://www.adac.de/autotest/' }],
+    });
+    expect(list.at(-1)?.type).toBe('error');
+  });
+
+  it('counts a message that failed after a web search: the search costs even without an answer', async () => {
+    const failing = () => {
+      throw new AiProviderError('unavailable', 'Overloaded');
+    };
+    const model = new ScriptedModel([
+      failing,
+      // Fails in the step that searched.
+      (request) => {
+        request.onSearch?.();
+        return failing();
+      },
+      // Answers nothing after a search.
+      (request) => {
+        request.onSearch?.();
+        return { text: '', toolCalls: [], stop: 'end', fallback: false, raw: [] };
+      },
+    ]);
+    await built?.app.close();
+    built = await createTestApp({ CHAT_DAILY_FREE: '2' }, { chatModel: model });
+    await resetDatabase(built.services.db);
+    const client = new TestClient(built.app);
+    const send = async () =>
+      events(await client.post('/api/chat', { messages: [user('Sportliche Autos?')] }));
+    // Without a search a failed message is given back; after one it counts.
+    expect((await send()).at(-1)).toMatchObject({ type: 'error' });
+    const failed = await send();
+    expect(failed.filter((event) => event.type === 'tool')).toEqual([
+      { type: 'tool', label: 'Suche im Internet', status: 'started' },
+      { type: 'tool', label: 'Suche im Internet', status: 'failed' },
+    ]);
+    expect(failed.at(-1)).toMatchObject({ type: 'error' });
+    expect((await send()).at(-1)).toMatchObject({ type: 'error' });
+    expect(model.requests).toHaveLength(3);
+    const limit = await client.post('/api/chat', { messages: [user('Hallo')] });
+    expect(limit.statusCode).toBe(429);
+  });
+
+  it('goes on after a paused turn with the same search', async () => {
+    const model = new ScriptedModel([
+      (request) => {
+        request.onText('Ich suche ');
+        return { text: 'Ich suche ', toolCalls: [], stop: 'pause', fallback: false, raw: [] };
+      },
+      say('weiter.'),
+    ]);
+    const list = await run(model);
+    expect(model.requests[1]?.messages.at(-1)?.role).toBe('assistant_turn');
+    expect(model.requests[1]?.webSearch).toEqual(model.requests[0]?.webSearch);
+    expect(text(list)).toBe('Ich suche weiter.');
+  });
+
+  it('offers no web search when it is switched off, and says so in the prompt and configuration', async () => {
+    const searchesOf = async () =>
+      (await new TestClient(built!.app).get('/api/config')).json<{
+        features: { chat: { webSearch: boolean } };
+      }>().features.chat.webSearch;
+    await run(new ScriptedModel([say('Gern.')], false));
+    expect(await searchesOf()).toBe(true);
+    const model = new ScriptedModel([say('Gern.')], false);
+    await run(model, { CHAT_WEB_SEARCH: 'false' });
+    expect(model.requests[0]?.webSearch).toBeNull();
+    expect(model.requests[0]?.system.stable).not.toMatch(/web_search|Websuche|Suchbegriffe/);
+    expect(await searchesOf()).toBe(false);
   });
 
   it('sends a photo to the model with the newest message only', async () => {

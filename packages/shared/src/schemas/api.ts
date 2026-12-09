@@ -482,6 +482,8 @@ export const PublicConfigSchema = z.object({
         /** Messages per day without an account or with a free one, and with Pro. */
         dailyFree: z.number().int().nonnegative(),
         dailyPro: z.number().int().nonnegative(),
+        /** The assistant may search the web; missing in configurations cached before it existed. */
+        webSearch: z.boolean().optional(),
       })
       .nullable()
       .optional(),

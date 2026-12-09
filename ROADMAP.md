@@ -52,7 +52,8 @@ PRs, **L** = mehrere Wochen.
 | neu | „Chat“ im offenen Chat: ans Ende, dort ein neuer Chat                                          | #63       |
 | neu | Eingabefeld und Tab-Leiste schweben über dem Gespräch, Pflichtlinks im leeren Chat und im Menü | #64       |
 | neu | Fotos im Chat: Schäden, Fahrzeugschein oder Inserat zeigen                                     | #65       |
-| neu | Fahrzeugschein-Foto: Werte als Karte, Kfz-Steuer, Modellwissen, Fahrzeughistorie mit FIN       | dieser PR |
+| neu | Fahrzeugschein-Foto: Werte als Karte, Kfz-Steuer, Modellwissen, Fahrzeughistorie mit FIN       | #66       |
+| neu | Websuche im Assistenten: höchstens 2 Suchen, Quellen unter der Antwort, ohne Börsen            | dieser PR |
 
 ## Arbeitsweise je Feature
 
