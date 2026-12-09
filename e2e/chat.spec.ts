@@ -596,6 +596,8 @@ test('a photo goes to the assistant after a note, made small, and counts as two 
   next = page.waitForEvent('filechooser');
   await chat.getByRole('button', { name: 'Foto anhängen' }).click();
   await (await next).setFiles({ name: 'schaden.png', mimeType: 'image/png', buffer: picture });
+  // Sending waits for the photo to be made.
+  await expect(chip.locator('img')).toBeVisible();
   await input.fill('Ist das Rost?');
   const second = page.waitForRequest('/api/chat');
   await input.press('Enter');
