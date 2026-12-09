@@ -32,9 +32,12 @@ export interface ChatSource {
   title: string;
 }
 
-/** Claude's web search for one model call. */
+/**
+ * Claude's web search, the same for every call of one answer: the API counts
+ * the searches over the whole answer, and changed tools would break it.
+ */
 export interface ChatWebSearch {
-  /** Searches this call may run (at least 1). */
+  /** Searches in the whole answer. */
   maxUses: number;
   /** Never searched (subdomains included). */
   blockedDomains: readonly string[];
@@ -69,10 +72,8 @@ export interface ChatModelTurn {
   raw: unknown;
   /** Pages of the web search the text cites, in order, each once. */
   sources?: ChatSource[];
-  /** Web searches this turn asked for (run or still to run). */
+  /** Web searches this turn asked for (each one costs). */
   searches?: number;
-  /** A web search asked for alongside other tools: it runs with the next call. */
-  searchPending?: boolean;
 }
 
 export interface ChatModelRequest {
@@ -84,6 +85,8 @@ export interface ChatModelRequest {
   webSearch: ChatWebSearch | null;
   signal: AbortSignal;
   onText: (delta: string) => void;
+  /** A web search starts. */
+  onSearch?: () => void;
 }
 
 export interface ChatModel {

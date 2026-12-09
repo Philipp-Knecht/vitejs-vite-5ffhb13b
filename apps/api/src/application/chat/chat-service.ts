@@ -23,7 +23,7 @@ import { AiProviderError, type AiImageInput } from '../../infrastructure/ai/type
 import { AppError, isAppError } from '../../lib/errors';
 import { usageSubject, type Actor } from '../actor';
 import { chatPhotoInput } from './chat-photo';
-import { CHAT_SYSTEM_PROMPT, chatDateNote } from './chat-prompt';
+import { chatDateNote, chatSystemPrompt } from './chat-prompt';
 import {
   looksLikePastedListing,
   topicJumps,
@@ -41,6 +41,8 @@ import {
 /** Model calls per message: a tool or two, then the answer. */
 const MAX_STEPS = 5;
 const LISTING_TOOL = 'analyze_listing';
+/** Shown while Claude searches the web. */
+const SEARCH_LABEL = 'Suche im Internet';
 /** Pages to go on yourself under one answer. */
 const MAX_JUMPS = 3;
 /** A listing sent again (say, after an error) is not checked twice within this time. */
@@ -63,10 +65,14 @@ export interface ChatRunContext {
   emit: (event: ChatStreamEvent) => void;
 }
 
-/** What the visitor has seen of the answer so far: text not taken back, tools that worked. */
+/**
+ * What the visitor has seen of the answer so far: text not taken back, tools that
+ * worked; and the web searches, which cost even when nothing came of them.
+ */
 interface Shown {
   text: string;
   tools: number;
+  searches: number;
 }
 
 /** What the mark of a photo adds to a message. */
@@ -150,9 +156,17 @@ export class ChatService {
   /** Listing checks of the last minutes, by visitor and text. */
   private readonly recentChecks = new Map<string, { outcome: ChatToolOutcome; until: number }>();
 
+  private readonly system: string;
+  /** The same for every step of a message: the API counts its searches over the whole answer. */
+  private readonly webSearch: ChatWebSearch | null;
+
   constructor(private readonly deps: ChatServiceDeps) {
     this.now = deps.now ?? (() => new Date());
     this.byName = new Map(deps.tools.map((tool) => [tool.spec.name, tool]));
+    this.system = chatSystemPrompt(deps.webSearch === true);
+    this.webSearch = deps.webSearch
+      ? { maxUses: MAX_WEB_SEARCHES, blockedDomains: WEB_SEARCH_BLOCKED_DOMAINS }
+      : null;
   }
 
   private recentCheckKey(actor: Actor, text: string): string | null {
@@ -191,15 +205,16 @@ export class ChatService {
     reservation: ChatReservation,
     ctx: ChatRunContext,
   ): Promise<void> {
-    const shown: Shown = { text: '', tools: 0 };
+    const shown: Shown = { text: '', tools: 0, searches: 0 };
     try {
       await this.answer(request, ctx, shown).then((done) =>
         ctx.emit({ ...done, usage: reservation.usage }),
       );
     } catch (error) {
       // Nothing the visitor can use (text taken back, no tool ran): the message does not count.
+      // A web search costs anyway, so a message stopped after one does.
       const empty = isAppError(error) && error.internalReason === 'chat_empty_answer';
-      if (empty || (!shown.text.trim() && shown.tools === 0))
+      if (empty || (!shown.text.trim() && shown.tools === 0 && shown.searches === 0))
         await reservation.release().catch(() => undefined);
       throw providerError(error);
     }
@@ -228,12 +243,30 @@ export class ChatService {
     const jumps: ChatJump[] = [];
     /** Buttons to pages are an answer of their own: no further pages under it. */
     let linked = false;
-    /** Web searches asked for in this message (each one costs), and the pages the text cites. */
-    let searches = 0;
+    /** The pages the text cites, shown below the answer – also when a later step fails. */
     const sources: ChatSource[] = [];
-    /** The search the last call offered, kept while a search of it still has to run. */
-    let offered: ChatWebSearch | null = null;
-    let searchGoesOn = false;
+    let cited = false;
+    const cite = () => {
+      if (cited) return;
+      cited = true;
+      const card = sourcesCard(sources);
+      if (!card) return;
+      ctx.emit({ type: 'card', card });
+      shownCards += 1;
+      contexts.push(sourcesContext(card));
+    };
+    /** A step that searches the web shows so, until the step is done. */
+    let searching = false;
+    const onSearch = () => {
+      if (searching) return;
+      searching = true;
+      ctx.emit({ type: 'tool', label: SEARCH_LABEL, status: 'started' });
+    };
+    const searched = () => {
+      if (!searching) return;
+      searching = false;
+      ctx.emit({ type: 'tool', label: SEARCH_LABEL, status: 'completed' });
+    };
 
     /** Takes back what a step wrote: it is repeated or was declined. */
     const retract = (length: number, separateBefore: boolean) => {
@@ -355,78 +388,72 @@ export class ChatService {
       }
     }
 
-    for (let step = 0; step < MAX_STEPS; step += 1) {
-      const mark = text.length;
-      const separateBefore = separate;
-      // A paused call, or a search asked for alongside other tools, goes on with the same tools.
-      const left = this.deps.webSearch ? MAX_WEB_SEARCHES - searches : 0;
-      offered = searchGoesOn
-        ? offered
-        : left > 0
-          ? { maxUses: left, blockedDomains: WEB_SEARCH_BLOCKED_DOMAINS }
-          : null;
-      let turn: ChatModelTurn;
-      try {
-        turn = await this.deps.model.turn({
-          system: { stable: CHAT_SYSTEM_PROMPT, dynamic: chatDateNote(day, noted ? code : null) },
-          tools: [...this.byName.values()].map((tool) => tool.spec),
-          messages,
-          webSearch: offered,
-          signal: ctx.signal,
-          onText,
-        });
-      } catch (error) {
-        // A tool input that is no JSON at all: ask the model once more, never twice.
-        if (
-          error instanceof AiProviderError &&
-          error.reason === 'invalid_output' &&
-          invalidRetries < 1
-        ) {
-          invalidRetries += 1;
+    try {
+      for (let step = 0; step < MAX_STEPS; step += 1) {
+        const mark = text.length;
+        const separateBefore = separate;
+        let turn: ChatModelTurn;
+        try {
+          turn = await this.deps.model.turn({
+            system: { stable: this.system, dynamic: chatDateNote(day, noted ? code : null) },
+            tools: [...this.byName.values()].map((tool) => tool.spec),
+            messages,
+            webSearch: this.webSearch,
+            signal: ctx.signal,
+            onText,
+            onSearch,
+          });
+        } catch (error) {
+          // A tool input that is no JSON at all: ask the model once more, never twice.
+          if (
+            error instanceof AiProviderError &&
+            error.reason === 'invalid_output' &&
+            invalidRetries < 1
+          ) {
+            invalidRetries += 1;
+            retract(mark, separateBefore);
+            continue;
+          }
+          throw error;
+        } finally {
+          searched();
+        }
+        fallback ||= turn.fallback;
+        shown.searches += turn.searches ?? 0;
+
+        if (turn.stop === 'refusal') {
+          // A declined step's partial text is not kept; a later step says that it stopped.
           retract(mark, separateBefore);
+          separate = true;
+          onText(
+            text
+              ? 'Weiter kann ich dabei leider nicht helfen.'
+              : 'Dabei kann ich leider nicht helfen. Frag mich gern etwas rund ums Auto.',
+          );
+          break;
+        }
+        sources.push(...(turn.sources ?? []));
+        if (turn.stop === 'pause') {
+          // The provider paused its own tools (say, a long search): back unchanged, it goes on.
+          messages.push({ role: 'assistant_turn', turn });
           continue;
         }
-        throw error;
-      }
-      fallback ||= turn.fallback;
-      searches += turn.searches ?? 0;
-      searchGoesOn = turn.searchPending === true || turn.stop === 'pause';
+        // A tool input cut off at max_tokens can look complete: never run it.
+        if (turn.stop !== 'tool_use' || turn.toolCalls.length === 0) break;
 
-      if (turn.stop === 'refusal') {
-        // A declined step's partial text is not kept; a later step says that it stopped.
-        retract(mark, separateBefore);
-        separate = true;
-        onText(
-          text
-            ? 'Weiter kann ich dabei leider nicht helfen.'
-            : 'Dabei kann ich leider nicht helfen. Frag mich gern etwas rund ums Auto.',
-        );
-        break;
-      }
-      sources.push(...(turn.sources ?? []));
-      if (turn.stop === 'pause') {
-        // The provider paused its own tools (say, a long search): back unchanged, it goes on.
         messages.push({ role: 'assistant_turn', turn });
-        continue;
+        const results: ChatToolResult[] = [];
+        for (const call of turn.toolCalls)
+          results.push((await runTool(call.id, call.name, call.input)).result);
+        messages.push({ role: 'tool_results', results });
+        separate = true;
       }
-      // A tool input cut off at max_tokens can look complete: never run it.
-      if (turn.stop !== 'tool_use' || turn.toolCalls.length === 0) break;
-
-      messages.push({ role: 'assistant_turn', turn });
-      const results: ChatToolResult[] = [];
-      for (const call of turn.toolCalls)
-        results.push((await runTool(call.id, call.name, call.input)).result);
-      messages.push({ role: 'tool_results', results });
-      separate = true;
-    }
-
-    if (searches > 0) this.deps.logger.info({ searches }, 'chat web search');
-    // The pages the answer cites, as the provider requires: below the other cards.
-    const cited = sourcesCard(sources);
-    if (cited) {
-      ctx.emit({ type: 'card', card: cited });
-      shownCards += 1;
-      contexts.push(sourcesContext(cited));
+    } finally {
+      if (shown.searches > 0)
+        this.deps.logger.info({ searches: shown.searches }, 'chat web search');
+      // The pages the answer cites, as the provider requires: below the other cards, and
+      // with the text already shown should a later step fail.
+      cite();
     }
 
     if (!text.trim()) {

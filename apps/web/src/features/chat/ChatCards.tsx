@@ -1,9 +1,10 @@
 import { ENGINE_SOURCE } from '@kaufcheck/catalog/engines';
-import { isWebSourceUrl, PRICE_VERDICT_LABELS, type ChatCard } from '@kaufcheck/shared';
+import { PRICE_VERDICT_LABELS, type ChatCard } from '@kaufcheck/shared';
 import { ExternalLink } from 'lucide-react';
 import { Link } from 'react-router';
 import { ButtonLink } from '../../components/ui/Button';
 import { formatEuro } from '../../lib/format';
+import { sourceHost } from './chat-labels';
 import { ChatForm } from './ChatForm';
 import { safeHref } from './safe-href';
 
@@ -13,11 +14,6 @@ const euroCents = (value: number) =>
 function InternalLink({ href, children }: { href: string; children: string }) {
   const safe = safeHref(href);
   return safe ? <Link to={safe}>{children}</Link> : null;
-}
-
-/** The site of a found page, or null for an address that may not be linked (say, a changed chat). */
-function webHost(url: string): string | null {
-  return isWebSourceUrl(url) ? new URL(url).hostname.replace(/^www\./, '') : null;
 }
 
 /**
@@ -251,7 +247,7 @@ export function ChatCardView({
       );
     case 'sources': {
       const sources = card.sources.flatMap((source) => {
-        const host = webHost(source.url);
+        const host = sourceHost(source.url);
         return host ? [{ ...source, host }] : [];
       });
       if (sources.length === 0) return null;

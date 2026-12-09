@@ -12,7 +12,13 @@ function fakeClient(content: unknown[], stopReason = 'tool_use') {
         stream: (body: Record<string, unknown>) => {
           requests.push(body);
           return {
-            on: () => undefined,
+            // Streams the start of every block, as the API does.
+            on: (name: string, handler: (event: unknown) => void) => {
+              if (name === 'streamEvent')
+                content.forEach((block, index) =>
+                  handler({ type: 'content_block_start', index, content_block: block }),
+                );
+            },
             finalMessage: () =>
               Promise.resolve({
                 content,
@@ -111,7 +117,7 @@ describe('AnthropicChatModel', () => {
     expect(requests[1]?.tools).toHaveLength(2);
   });
 
-  it('tells the cited pages once each, the searches and a search still to run', async () => {
+  it('tells the cited pages once each, the searches, and when a search starts', async () => {
     const { client } = fakeClient([
       { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'sportlich' } },
       { type: 'web_search_tool_result', tool_use_id: 's1', content: [] },
@@ -134,14 +140,23 @@ describe('AnthropicChatModel', () => {
       effort: 'low',
       client,
     });
-    const turn = await model.turn(request({ webSearch }));
+    let started = 0;
+    const turn = await model.turn(
+      request({
+        webSearch,
+        onSearch: () => {
+          started += 1;
+        },
+      }),
+    );
+    // Each search says it starts.
+    expect(started).toBe(2);
     expect(turn.text).toBe('Zum Beispiel der Mazda MX-5 und der Golf GTI.');
     expect(turn.sources).toEqual([
       { url: 'https://a.example/x', title: 'Sportliche Autos' },
       { url: 'https://b.example/', title: '' },
     ]);
     expect(turn.searches).toBe(2);
-    expect(turn.searchPending).toBe(true);
     expect(turn.toolCalls.map((call) => call.id)).toEqual(['c1']);
   });
 
@@ -170,7 +185,6 @@ describe('AnthropicChatModel', () => {
     ]);
     // The declined model's search was run and costs; its text is shown with its source.
     expect(turn.searches).toBe(1);
-    expect(turn.searchPending).toBe(false);
     expect(turn.sources).toEqual([{ url: 'https://a.example/', title: 'A' }]);
   });
 

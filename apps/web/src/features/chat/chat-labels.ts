@@ -1,4 +1,10 @@
-import { isPlausibleVin, type ChatCard, type ChatForm, type ChatJump } from '@kaufcheck/shared';
+import {
+  isPlausibleVin,
+  isWebSourceUrl,
+  type ChatCard,
+  type ChatForm,
+  type ChatJump,
+} from '@kaufcheck/shared';
 
 export const FORM_TITLES: Record<ChatForm, string> = {
   search: 'Auto suchen',
@@ -18,6 +24,16 @@ export function registrationVin(cards: readonly ChatCard[]): string | null {
     if (typeof vin === 'string' && vin === vin.toUpperCase() && isPlausibleVin(vin)) return vin;
   }
   return null;
+}
+
+/**
+ * The site of a page the web search found, or null for an address that may not be
+ * linked: a stored card can be changed on the device.
+ */
+export function sourceHost(url: unknown): string | null {
+  return typeof url === 'string' && isWebSourceUrl(url)
+    ? new URL(url).hostname.replace(/^www\./, '')
+    : null;
 }
 
 /** What a card shows, in a few words – read out with the finished answer. */
@@ -41,8 +57,11 @@ export function cardSummary(card: ChatCard): string {
       return card.title ? `Fahrzeugschein: ${card.title}` : 'Werte aus dem Fahrzeugschein';
     case 'links':
       return `Links: ${card.links.map((link) => link.label).join(', ')}`;
-    case 'sources':
-      return `Quellen der Websuche: ${card.sources.map((source) => source.title).join(', ')}`;
+    case 'sources': {
+      // The sites, each once: page titles of other sites would be long to listen to.
+      const sites = [...new Set(card.sources.map((source) => sourceHost(source.url)))];
+      return `Quellen der Websuche: ${sites.filter((site) => site !== null).join(', ')}`;
+    }
     case 'form':
       return `Formular: ${FORM_TITLES[card.form]}`;
   }

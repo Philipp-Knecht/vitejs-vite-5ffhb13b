@@ -397,13 +397,21 @@ export function PrivacyPage() {
             <p>
               <strong>Websuche:</strong> Fragen, die KaufCheck mit eigenen Daten nicht beantworten
               kann (etwa welche Modelle sportlich aussehen), darf der Assistent im Internet
-              nachschlagen. Die Suchbegriffe bildet die KI aus dem Gespräch; die Suche läuft über
-              den KI-Anbieter {aiProvider ?? ANTHROPIC}, und wir bekommen nur die gefundenen Seiten
-              zurück. Auch deshalb: Schreib nichts über dich, was der Assistent nicht braucht. Die
-              Seiten, auf die sich eine Antwort stützt, stehen als Links unter der Antwort; erst
-              wenn du einen öffnest, ruft dein Browser die fremde Seite auf, und es gelten deren
-              Datenschutzhinweise. Rechtsgrundlage ist wie oben die Bereitstellung des angefragten
-              Dienstes (Art. 6 Abs. 1 lit. b DSGVO).
+              nachschlagen. Die Suchbegriffe bildet die KI aus dem Gespräch; sie ist angewiesen,
+              keine Namen, Anschriften, Telefonnummern, FIN oder Kennzeichen hineinzuschreiben und
+              nicht nach Personen zu suchen. Die Suche führt {ANTHROPIC} aus und nutzt dafür
+              Suchdienste in den USA (laut seiner{' '}
+              <a href="https://trust.anthropic.com/subprocessors">
+                Liste der Unterauftragsverarbeiter
+              </a>{' '}
+              Brave Search, TurboPuffer und Parallel Web Systems); für die Übermittlung gilt
+              dasselbe wie oben für den KI-Anbieter. Unser Server reicht Suchbegriffe und Ergebnisse
+              nur durch und speichert sie nicht; ins Protokoll schreibt er nur, wie viele Suchen es
+              gab. Im Chat auf deinem Gerät bleiben Titel und Links der Seiten, auf die sich eine
+              Antwort stützt; Titel und Website gehen wie das übrige Gespräch mit deinen nächsten
+              Nachrichten an den KI-Anbieter. Erst wenn du einen Link öffnest, ruft dein Browser die
+              fremde Seite auf, und es gelten deren Datenschutzhinweise. Rechtsgrundlage ist wie
+              oben die Bereitstellung des angefragten Dienstes (Art. 6 Abs. 1 lit. b DSGVO).
             </p>
           )}
         </>

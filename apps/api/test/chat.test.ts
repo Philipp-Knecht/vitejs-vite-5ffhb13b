@@ -439,9 +439,13 @@ describe('chat tool loop', () => {
     expect(done(list)?.fallbackModel).toBe(true);
   });
 
-  it('searches the web twice per message at most and shows the pages the answer cites', async () => {
+  it('searches the web twice per answer at most and shows the pages the answer cites', async () => {
     const model = new ScriptedModel([
-      () => ({ ...call('search_cars', { make: 'Mazda', model: 'MX-5' })(), searches: 1 }),
+      (request) => {
+        request.onSearch?.();
+        request.onSearch?.();
+        return { ...call('search_cars', { make: 'Mazda', model: 'MX-5' })(), searches: 1 };
+      },
       (request) => {
         request.onText('Zum Beispiel der Mazda MX-5.');
         return {
@@ -462,10 +466,21 @@ describe('chat tool loop', () => {
     ]);
     const list = await run(model);
     expect(model.requests[0]?.webSearch?.maxUses).toBe(2);
+    expect(model.requests[0]?.system.stable).toContain(
+      'In Suchbegriffe kommen nie Namen, Anschriften, Telefonnummern, FIN, Kennzeichen',
+    );
     expect(model.requests[0]?.webSearch?.blockedDomains).toEqual(
       expect.arrayContaining(['mobile.de', 'kleinanzeigen.de', 'autoscout24.de', 'ebay.de']),
     );
-    expect(model.requests[1]?.webSearch?.maxUses).toBe(1);
+    // The same for every step: the API counts the searches over the whole answer.
+    expect(model.requests[1]?.webSearch).toEqual(model.requests[0]?.webSearch);
+    // A step that searches says so while it runs.
+    expect(
+      list.filter((event) => event.type === 'tool' && event.label === 'Suche im Internet'),
+    ).toEqual([
+      { type: 'tool', label: 'Suche im Internet', status: 'started' },
+      { type: 'tool', label: 'Suche im Internet', status: 'completed' },
+    ]);
     expect(cards(list).at(-1)).toEqual({
       type: 'sources',
       sources: [
@@ -478,15 +493,50 @@ describe('chat tool loop', () => {
     );
   });
 
-  it('keeps the search while one asked for still has to run, then offers none', async () => {
+  it('shows the cited pages and counts the message when a later step fails', async () => {
     const model = new ScriptedModel([
-      () => ({ ...call('search_cars', {})(), searches: 2, searchPending: true }),
-      () => call('financing', { price_eur: 10_000 })(),
-      say('Fertig.'),
+      (request) => {
+        request.onText('Laut adac.de sportlich: ');
+        return {
+          ...call('search_cars', {})(),
+          text: 'Laut adac.de sportlich: ',
+          searches: 2,
+          sources: [{ url: 'https://www.adac.de/autotest/', title: 'ADAC Autotest' }],
+        };
+      },
+      () => {
+        throw new AiProviderError('unavailable', 'down');
+      },
     ]);
-    await run(model);
-    expect(model.requests[1]?.webSearch).toEqual(model.requests[0]?.webSearch);
-    expect(model.requests[2]?.webSearch).toBeNull();
+    const list = await run(model);
+    expect(cards(list).at(-1)).toEqual({
+      type: 'sources',
+      sources: [{ title: 'ADAC Autotest', url: 'https://www.adac.de/autotest/' }],
+    });
+    expect(list.at(-1)?.type).toBe('error');
+  });
+
+  it('counts a message that failed after a web search: the search costs even without an answer', async () => {
+    const failing = () => {
+      throw new AiProviderError('unavailable', 'Overloaded');
+    };
+    const model = new ScriptedModel([
+      failing,
+      () => ({ text: '', toolCalls: [], stop: 'pause', fallback: false, raw: [], searches: 1 }),
+      failing,
+    ]);
+    await built?.app.close();
+    built = await createTestApp({ CHAT_DAILY_FREE: '1' }, { chatModel: model });
+    await resetDatabase(built.services.db);
+    const client = new TestClient(built.app);
+    const send = async () =>
+      events(await client.post('/api/chat', { messages: [user('Sportliche Autos?')] }));
+    // Without a search a failed message is given back; after one it counts.
+    expect((await send()).at(-1)).toMatchObject({ type: 'error' });
+    expect((await send()).at(-1)).toMatchObject({ type: 'error' });
+    expect(model.requests).toHaveLength(3);
+    const limit = await client.post('/api/chat', { messages: [user('Hallo')] });
+    expect(limit.statusCode).toBe(429);
   });
 
   it('goes on after a paused turn with the same search', async () => {
@@ -503,7 +553,7 @@ describe('chat tool loop', () => {
     expect(text(list)).toBe('Ich suche weiter.');
   });
 
-  it('offers no web search when it is switched off, and says so in the configuration', async () => {
+  it('offers no web search when it is switched off, and says so in the prompt and configuration', async () => {
     const searchesOf = async () =>
       (await new TestClient(built!.app).get('/api/config')).json<{
         features: { chat: { webSearch: boolean } };
@@ -513,6 +563,7 @@ describe('chat tool loop', () => {
     const model = new ScriptedModel([say('Gern.')], false);
     await run(model, { CHAT_WEB_SEARCH: 'false' });
     expect(model.requests[0]?.webSearch).toBeNull();
+    expect(model.requests[0]?.system.stable).not.toMatch(/web_search|Websuche|Suchbegriffe/);
     expect(await searchesOf()).toBe(false);
   });
 

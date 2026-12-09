@@ -737,6 +737,6 @@ test('the pages a web search found are cited below the answer, and only web addr
   });
   await page.reload();
   await expect(
-    page.getByText(/Die Suchbegriffe bildet die KI aus dem Gespräch; die Suche läuft über den/),
+    page.getByText(/Die Suche führt Anthropic \(Anthropic Ireland, Limited\) aus und nutzt dafür/),
   ).toBeVisible();
 });

@@ -182,6 +182,14 @@ export class AnthropicChatModel implements ChatModel {
       timeout: 90_000,
     });
     stream.on('text', (delta) => request.onText(delta));
+    stream.on('streamEvent', (event) => {
+      if (
+        event.type === 'content_block_start' &&
+        event.content_block.type === 'server_tool_use' &&
+        event.content_block.name === 'web_search'
+      )
+        request.onSearch?.();
+    });
     return stream.finalMessage();
   }
 
@@ -218,11 +226,7 @@ export class AnthropicChatModel implements ChatModel {
     const searches = message.content.filter(
       (block) => block.type === 'server_tool_use' && block.name === 'web_search',
     );
-    const answered = new Set(
-      content.flatMap((block) =>
-        block.type === 'web_search_tool_result' ? [block.tool_use_id] : [],
-      ),
-    );
+
     const toolCalls = content.flatMap((block) =>
       block.type === 'tool_use' ? [{ id: block.id, name: block.name, input: block.input }] : [],
     );
@@ -238,12 +242,6 @@ export class AnthropicChatModel implements ChatModel {
       raw: content,
       sources: citedSources(message.content),
       searches: searches.length,
-      searchPending: content.some(
-        (block) =>
-          block.type === 'server_tool_use' &&
-          block.name === 'web_search' &&
-          !answered.has(block.id),
-      ),
     };
   }
 }
