@@ -72,8 +72,6 @@ export interface ChatModelTurn {
   raw: unknown;
   /** Pages of the web search the text cites, in order, each once. */
   sources?: ChatSource[];
-  /** Web searches this turn asked for (each one costs). */
-  searches?: number;
 }
 
 export interface ChatModelRequest {
@@ -85,7 +83,7 @@ export interface ChatModelRequest {
   webSearch: ChatWebSearch | null;
   signal: AbortSignal;
   onText: (delta: string) => void;
-  /** A web search starts. */
+  /** A web search starts: once for each, also the declined model's (each one costs). */
   onSearch?: () => void;
 }
 

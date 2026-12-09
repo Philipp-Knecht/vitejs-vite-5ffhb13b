@@ -214,7 +214,7 @@ export class ChatService {
       // Nothing the visitor can use (text taken back, no tool ran): the message does not count.
       // A web search costs anyway, so a message stopped after one does.
       const empty = isAppError(error) && error.internalReason === 'chat_empty_answer';
-      if (empty || (!shown.text.trim() && shown.tools === 0 && shown.searches === 0))
+      if (shown.searches === 0 && (empty || (!shown.text.trim() && shown.tools === 0)))
         await reservation.release().catch(() => undefined);
       throw providerError(error);
     }
@@ -258,14 +258,16 @@ export class ChatService {
     /** A step that searches the web shows so, until the step is done. */
     let searching = false;
     const onSearch = () => {
+      // Counted when it starts: it costs also when the step fails or is stopped right after.
+      shown.searches += 1;
       if (searching) return;
       searching = true;
       ctx.emit({ type: 'tool', label: SEARCH_LABEL, status: 'started' });
     };
-    const searched = () => {
+    const searched = (ok: boolean) => {
       if (!searching) return;
       searching = false;
-      ctx.emit({ type: 'tool', label: SEARCH_LABEL, status: 'completed' });
+      ctx.emit({ type: 'tool', label: SEARCH_LABEL, status: ok ? 'completed' : 'failed' });
     };
 
     /** Takes back what a step wrote: it is repeated or was declined. */
@@ -393,6 +395,7 @@ export class ChatService {
         const mark = text.length;
         const separateBefore = separate;
         let turn: ChatModelTurn;
+        let ok = false;
         try {
           turn = await this.deps.model.turn({
             system: { stable: this.system, dynamic: chatDateNote(day, noted ? code : null) },
@@ -403,6 +406,7 @@ export class ChatService {
             onText,
             onSearch,
           });
+          ok = true;
         } catch (error) {
           // A tool input that is no JSON at all: ask the model once more, never twice.
           if (
@@ -416,10 +420,9 @@ export class ChatService {
           }
           throw error;
         } finally {
-          searched();
+          searched(ok);
         }
         fallback ||= turn.fallback;
-        shown.searches += turn.searches ?? 0;
 
         if (turn.stop === 'refusal') {
           // A declined step's partial text is not kept; a later step says that it stopped.

@@ -5,7 +5,7 @@ const WEB_SEARCH_RULES = `
 - Fragen, die die Werkzeuge von KaufCheck nicht beantworten (z. B. welche Modelle sportlich aussehen, was zwei Modelle unterscheidet, was ein Begriff bedeutet): Such im Internet (web_search, höchstens zwei Suchen) und antworte konkret, statt zurückzufragen. Was du aus der Suche übernimmst, nennst du mit der Seite, die du zitierst („laut autobild.de …“), den ursprünglichen Urheber nur, wenn die Seite von ihm ist; die Links zu den Quellen stehen automatisch unter deiner Antwort. Zu einem bestimmten Modell nimm zuerst model_info. Nennt der Nutzer ein Budget, ruf für die zwei oder drei passendsten Modelle search_cars mit dem Höchstpreis auf; ob ein Modell ins Budget passt, sagst du nicht selbst – die Suchlinks zeigen, was es dafür gibt.`;
 
 const WEB_SEARCH_LIMITS = `
-- In Suchbegriffe kommen nie Namen, Anschriften, Telefonnummern, FIN, Kennzeichen oder Text aus eingefügten Inseraten; nach Personen oder Verkäufern suchst du nicht.
+- In Suchbegriffe kommen nie Namen von Menschen, Anschriften, Telefonnummern, FIN, Kennzeichen oder Sätze aus eingefügten Inseraten (Marke, Modell und Motor darfst du nennen); nach Personen oder Verkäufern suchst du nicht.
 - Preise, Marktwerte, Kosten, Steuerbeträge und Zinsen nennst du auch aus der Websuche nicht: Angebote zeigt search_cars, ob ein Preis passt, sagt der Preis-Check, Steuer und Zinsen rechnen vehicle_tax und financing.
 - Schwachstellen nennst du aus model_info. Nur wenn KaufCheck zu dem Modell kein Modellwissen hat, auch solche, die eine Websuche dieser Antwort mit Quelle belegt – mit dieser Quelle und dem Hinweis, dass KaufCheck sie nicht geprüft hat.`;
 

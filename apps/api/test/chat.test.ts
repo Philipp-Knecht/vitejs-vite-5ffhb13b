@@ -444,7 +444,7 @@ describe('chat tool loop', () => {
       (request) => {
         request.onSearch?.();
         request.onSearch?.();
-        return { ...call('search_cars', { make: 'Mazda', model: 'MX-5' })(), searches: 1 };
+        return call('search_cars', { make: 'Mazda', model: 'MX-5' })();
       },
       (request) => {
         request.onText('Zum Beispiel der Mazda MX-5.');
@@ -454,7 +454,6 @@ describe('chat tool loop', () => {
           stop: 'end',
           fallback: false,
           raw: [],
-          searches: 1,
           sources: [
             { url: 'https://a.example/sportlich', title: '  Sportliche\n Autos ' },
             { url: 'https://a.example/sportlich', title: 'Noch einmal' },
@@ -467,7 +466,7 @@ describe('chat tool loop', () => {
     const list = await run(model);
     expect(model.requests[0]?.webSearch?.maxUses).toBe(2);
     expect(model.requests[0]?.system.stable).toContain(
-      'In Suchbegriffe kommen nie Namen, Anschriften, Telefonnummern, FIN, Kennzeichen',
+      'In Suchbegriffe kommen nie Namen von Menschen, Anschriften, Telefonnummern, FIN, Kennzeichen',
     );
     expect(model.requests[0]?.webSearch?.blockedDomains).toEqual(
       expect.arrayContaining(['mobile.de', 'kleinanzeigen.de', 'autoscout24.de', 'ebay.de']),
@@ -496,11 +495,11 @@ describe('chat tool loop', () => {
   it('shows the cited pages and counts the message when a later step fails', async () => {
     const model = new ScriptedModel([
       (request) => {
+        request.onSearch?.();
         request.onText('Laut adac.de sportlich: ');
         return {
           ...call('search_cars', {})(),
           text: 'Laut adac.de sportlich: ',
-          searches: 2,
           sources: [{ url: 'https://www.adac.de/autotest/', title: 'ADAC Autotest' }],
         };
       },
@@ -522,17 +521,31 @@ describe('chat tool loop', () => {
     };
     const model = new ScriptedModel([
       failing,
-      () => ({ text: '', toolCalls: [], stop: 'pause', fallback: false, raw: [], searches: 1 }),
-      failing,
+      // Fails in the step that searched.
+      (request) => {
+        request.onSearch?.();
+        return failing();
+      },
+      // Answers nothing after a search.
+      (request) => {
+        request.onSearch?.();
+        return { text: '', toolCalls: [], stop: 'end', fallback: false, raw: [] };
+      },
     ]);
     await built?.app.close();
-    built = await createTestApp({ CHAT_DAILY_FREE: '1' }, { chatModel: model });
+    built = await createTestApp({ CHAT_DAILY_FREE: '2' }, { chatModel: model });
     await resetDatabase(built.services.db);
     const client = new TestClient(built.app);
     const send = async () =>
       events(await client.post('/api/chat', { messages: [user('Sportliche Autos?')] }));
     // Without a search a failed message is given back; after one it counts.
     expect((await send()).at(-1)).toMatchObject({ type: 'error' });
+    const failed = await send();
+    expect(failed.filter((event) => event.type === 'tool')).toEqual([
+      { type: 'tool', label: 'Suche im Internet', status: 'started' },
+      { type: 'tool', label: 'Suche im Internet', status: 'failed' },
+    ]);
+    expect(failed.at(-1)).toMatchObject({ type: 'error' });
     expect((await send()).at(-1)).toMatchObject({ type: 'error' });
     expect(model.requests).toHaveLength(3);
     const limit = await client.post('/api/chat', { messages: [user('Hallo')] });

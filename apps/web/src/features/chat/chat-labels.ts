@@ -60,7 +60,9 @@ export function cardSummary(card: ChatCard): string {
     case 'sources': {
       // The sites, each once: page titles of other sites would be long to listen to.
       const sites = [...new Set(card.sources.map((source) => sourceHost(source.url)))];
-      return `Quellen der Websuche: ${sites.filter((site) => site !== null).join(', ')}`;
+      const shown = sites.filter((site) => site !== null);
+      // A card changed on the device may have none left: it is not shown, nor read out.
+      return shown.length > 0 ? `Quellen der Websuche: ${shown.join(', ')}` : '';
     }
     case 'form':
       return `Formular: ${FORM_TITLES[card.form]}`;
@@ -79,7 +81,8 @@ export function spokenAnswer(
     .replace(/^\s*(?:[-*•]|\d+\.)\s+/gm, '')
     .replace(/\s+/g, ' ')
     .trim();
-  const below = cards.length > 0 ? ` Darunter: ${cards.map(cardSummary).join('; ')}.` : '';
+  const summaries = cards.map(cardSummary).filter((summary) => summary !== '');
+  const below = summaries.length > 0 ? ` Darunter: ${summaries.join('; ')}.` : '';
   const self =
     jumps.length > 0 ? ` Selbst weitermachen: ${jumps.map((jump) => jump.label).join('; ')}.` : '';
   return `${plain}${below}${self}`.trim();

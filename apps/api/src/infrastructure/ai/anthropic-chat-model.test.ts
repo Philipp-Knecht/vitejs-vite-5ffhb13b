@@ -117,7 +117,7 @@ describe('AnthropicChatModel', () => {
     expect(requests[1]?.tools).toHaveLength(2);
   });
 
-  it('tells the cited pages once each, the searches, and when a search starts', async () => {
+  it('tells the cited pages once each, and when each search starts', async () => {
     const { client } = fakeClient([
       { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'sportlich' } },
       { type: 'web_search_tool_result', tool_use_id: 's1', content: [] },
@@ -156,7 +156,6 @@ describe('AnthropicChatModel', () => {
       { url: 'https://a.example/x', title: 'Sportliche Autos' },
       { url: 'https://b.example/', title: '' },
     ]);
-    expect(turn.searches).toBe(2);
     expect(turn.toolCalls.map((call) => call.id)).toEqual(['c1']);
   });
 
@@ -177,14 +176,22 @@ describe('AnthropicChatModel', () => {
       effort: 'low',
       client,
     });
-    const turn = await model.turn(request({ webSearch }));
+    let started = 0;
+    const turn = await model.turn(
+      request({
+        webSearch,
+        onSearch: () => {
+          started += 1;
+        },
+      }),
+    );
     expect(turn.stop).toBe('pause');
     expect(turn.raw).toEqual([
       { type: 'text', text: 'Laut Test ', citations: null },
       { type: 'text', text: 'passt das.' },
     ]);
     // The declined model's search was run and costs; its text is shown with its source.
-    expect(turn.searches).toBe(1);
+    expect(started).toBe(1);
     expect(turn.sources).toEqual([{ url: 'https://a.example/', title: 'A' }]);
   });
 

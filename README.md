@@ -373,7 +373,11 @@ listing check.
   (`WEB_SEARCH_BLOCKED_DOMAINS` in `chat-web-search.ts`). Its prompt rules are only there while
   it is on. The pages the answer cites come as a `sources` card below it, also when a later step
   fails; each message with a search logs `chat web search` with the number of searches and counts
-  even when its answer fails.
+  even when its answer fails or stays empty (a search counts when it starts). Known limits: after
+  the basic fallback (an API 400 on the full request) the process offers no search until it
+  restarts, while the prompt and privacy policy still name it; a search the model leaves pending
+  (next to a client tool or at a pause) shows as done before it runs in the next step; the log
+  counts searches that started.
 - The server build bundles the catalog's JSON files (model knowledge, engine data) through an
   `import.meta.glob` plugin in `apps/api/scripts/build.mjs`.
 

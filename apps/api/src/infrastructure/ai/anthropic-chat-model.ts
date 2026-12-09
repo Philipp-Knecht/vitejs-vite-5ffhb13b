@@ -222,10 +222,6 @@ export class AnthropicChatModel implements ChatModel {
       return block.type === 'text' && boundary !== -1 ? [{ ...block, citations: null }] : [];
     });
     const text = content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('');
-    // Every search the model asked for, also the declined model's: each one costs.
-    const searches = message.content.filter(
-      (block) => block.type === 'server_tool_use' && block.name === 'web_search',
-    );
 
     const toolCalls = content.flatMap((block) =>
       block.type === 'tool_use' ? [{ id: block.id, name: block.name, input: block.input }] : [],
@@ -241,7 +237,6 @@ export class AnthropicChatModel implements ChatModel {
       fallback: (message.usage.iterations ?? []).some((entry) => entry.type === 'fallback_message'),
       raw: content,
       sources: citedSources(message.content),
-      searches: searches.length,
     };
   }
 }
