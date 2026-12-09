@@ -439,3 +439,26 @@ model ChatUsage {
 
   @@id([subjectType, subjectId, day])
 }
+
+/// Models visitors asked about that KaufCheck has no researched knowledge of: the operator's
+/// list of models to research next. Counts only – nothing about who asked, nothing of the
+/// conversation or listing.
+model ModelDemand {
+  /// "<make id>|<catalog model id>", or "<make id>|~<folded model text>" for a model the
+  /// catalog does not know.
+  key       String  @id
+  makeId    String
+  /// The catalog model, when the catalog knows it.
+  modelId   String?
+  /// The model as the catalog names it, or as first asked for (cleaned, a few words).
+  model     String
+  /// Asked about in the chat (model_info).
+  asked     Int     @default(0)
+  /// Searched for in the chat (search_cars).
+  searched  Int     @default(0)
+  /// In a listing that was checked.
+  analysed  Int     @default(0)
+  /// YYYY-MM-DD in German time.
+  firstDay  String
+  lastDay   String
+}

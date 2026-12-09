@@ -12,6 +12,7 @@ import { OwnedCarService } from './application/owned-car-service';
 import { CarLogService } from './application/car-log-service';
 import { ReminderService } from './application/reminder-service';
 import { SavedSearchService } from './application/saved-search-service';
+import { ModelDemandService } from './application/model-demand-service';
 import { UsageService } from './application/usage-service';
 import { SponsorAdService } from './application/sponsor-ad-service';
 import { RdwService, type RdwFetch } from './application/rdw-service';
@@ -53,6 +54,7 @@ export interface Services {
   enricher: AiEnricher | null;
   usage: UsageService;
   analytics: AnalyticsService;
+  modelDemand: ModelDemandService;
   analyses: AnalysisService;
   auth: AuthService;
   savedListings: SavedListingService;
@@ -164,12 +166,14 @@ export function createServices(
   const retriever = overrides.retriever ?? createRetriever(config);
   const usage = new UsageService(db, now);
   const analytics = new AnalyticsService(db, config.analyticsEnabled, logger);
+  const modelDemand = new ModelDemandService(db, now, logger);
   const analyses = new AnalysisService({
     db,
     retriever,
     enricher,
     usage,
     analytics,
+    modelDemand,
     logger,
     now,
     valuation: overrides.valuation ?? null,
@@ -224,6 +228,7 @@ export function createServices(
     enricher,
     usage,
     analytics,
+    modelDemand,
     analyses,
     auth,
     savedListings,
@@ -241,7 +246,7 @@ export function createServices(
     chat: chatModel
       ? new ChatService({
           model: chatModel,
-          tools: createChatTools({ analyses, rdw }),
+          tools: createChatTools({ analyses, rdw, modelDemand }),
           usage: new ChatUsageService(db, config.chat, config.cookieSecret, now),
           logger,
           webSearch: config.chat.webSearch,

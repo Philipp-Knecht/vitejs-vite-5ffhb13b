@@ -303,6 +303,18 @@ export function PrivacyPage() {
         </>
       )}
 
+      <h2>Modell-Wunschliste</h2>
+      <p>
+        Fragst du nach einem Modell, zu dem KaufCheck noch kein recherchiertes Modellwissen hat (im
+        Assistenten oder mit einem geprüften Inserat), zählt unser Server das Modell. Gespeichert
+        werden nur Marke und Modell, wie oft danach gefragt, gesucht oder ein Inserat geprüft wurde,
+        und der erste und letzte Tag – ohne Kennungen, IP-Adressen, Cookies und ohne Inhalte von
+        Gesprächen oder Inseraten. Wer gefragt hat, lässt sich daraus nicht ablesen. So sehen wir,
+        welche Modelle wir als Nächstes recherchieren. Rechtsgrundlage ist, soweit überhaupt
+        personenbezogene Daten betroffen sind, unser berechtigtes Interesse an einem vollständigen
+        Angebot (Art. 6 Abs. 1 lit. f DSGVO).
+      </p>
+
       {features?.urlRetrieval === true && features.listingPhotos && (
         <>
           <h2>Fotos aus Inseraten</h2>

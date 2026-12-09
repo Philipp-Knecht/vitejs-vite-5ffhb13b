@@ -5,6 +5,7 @@ import type {
   ComparisonDto,
   ContractNoticeReceipt,
   MeDto,
+  ModelDemandResponse,
   OrderCreated,
   OrderDto,
   OrderRequest,
@@ -51,6 +52,7 @@ export const queryKeys = {
   history: ['history'] as const,
   comparison: (ids: readonly string[]) => ['comparison', ...ids] as const,
   order: (number: string) => ['order', number] as const,
+  modelDemand: ['model-demand'] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -275,6 +277,24 @@ export function useDeleteSavedSearch() {
   return useMutation({
     mutationFn: (id: string) => api.delete(`/api/saved-searches/${encodeURIComponent(id)}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.savedSearches }),
+  });
+}
+
+/** The operator's list of models asked for without researched knowledge. */
+export function useModelDemand(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.modelDemand,
+    queryFn: ({ signal }) => api.get<ModelDemandResponse>('/api/operator/model-demand', signal),
+    enabled,
+  });
+}
+
+export function useDeleteModelDemand() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) =>
+      api.delete(`/api/operator/model-demand/${encodeURIComponent(key)}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.modelDemand }),
   });
 }
 

@@ -10,6 +10,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Services } from '../../container';
 import { AppError } from '../../lib/errors';
 import { parseInput } from '../errors';
+import { isOperator } from './operator-routes';
 import { clearSessionCookie, setSessionCookie } from '../request-context';
 
 export function accountRoutes(app: FastifyInstance, services: Services): void {
@@ -39,6 +40,7 @@ export function accountRoutes(app: FastifyInstance, services: Services): void {
       usage: currentUsage,
       subscription,
       contract,
+      operator: isOperator(actor, config.operatorEmails),
     };
   });
 

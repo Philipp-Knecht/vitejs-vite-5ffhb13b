@@ -268,6 +268,17 @@ const EnvSchema = z
     SPONSOR_ADS: SponsorAdsSchema,
 
     ANALYTICS_ENABLED: booleanString.default(true),
+    /** The operator's accounts (comma separated e-mail addresses): they may open the operator pages. */
+    OPERATOR_EMAILS: z
+      .string()
+      .default('')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((email) => email.trim().toLowerCase())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.email())),
     SERVE_WEB: booleanString.optional(),
     WEB_DIST_DIR: optionalString,
     ANON_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
@@ -447,6 +458,8 @@ export interface AppConfig {
   /** `vinUrl` holds `{vin}` where a listing's FIN goes. */
   affiliateVehicleHistory: { url: string; name: string; vinUrl: string | null } | null;
   analyticsEnabled: boolean;
+  /** Accounts that may open the operator pages (lower case). */
+  operatorEmails: string[];
   serveWeb: boolean;
   webDistDir: string;
   anonRetentionDays: number;
@@ -622,6 +635,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
           }
         : null,
     analyticsEnabled: env.ANALYTICS_ENABLED,
+    operatorEmails: env.OPERATOR_EMAILS,
     serveWeb: env.SERVE_WEB ?? production,
     webDistDir: env.WEB_DIST_DIR ?? path.resolve(apiRoot, '../web/dist'),
     anonRetentionDays: env.ANON_RETENTION_DAYS,

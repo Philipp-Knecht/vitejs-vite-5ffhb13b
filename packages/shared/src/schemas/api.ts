@@ -438,8 +438,37 @@ export const MeDtoSchema = z.object({
       withdrawalEndsAt: z.string(),
     })
     .nullable(),
+  /** The account is one of the operator's (`OPERATOR_EMAILS`): it may open the operator pages. */
+  operator: z.boolean().optional(),
 });
 export type MeDto = z.infer<typeof MeDtoSchema>;
+
+/** A model asked for without researched knowledge, for the operator's list. */
+export const ModelDemandDtoSchema = z.object({
+  key: z.string(),
+  make: z.string(),
+  model: z.string(),
+  /** Asked about in the chat. */
+  asked: z.number().int().nonnegative(),
+  /** Searched for in the chat. */
+  searched: z.number().int().nonnegative(),
+  /** In a checked listing. */
+  analysed: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+  /** YYYY-MM-DD in German time. */
+  firstDay: z.string(),
+  lastDay: z.string(),
+  /** KaufCheck has researched knowledge of it by now. */
+  knowledge: z.boolean(),
+});
+export type ModelDemandDto = z.infer<typeof ModelDemandDtoSchema>;
+
+export const ModelDemandResponseSchema = z.object({
+  items: z.array(ModelDemandDtoSchema),
+  /** Rows at most; once full, only the models listed still count. */
+  maxRows: z.number().int().positive(),
+});
+export type ModelDemandResponse = z.infer<typeof ModelDemandResponseSchema>;
 
 export const SponsorAdDtoSchema = z.object({
   id: z.string(),

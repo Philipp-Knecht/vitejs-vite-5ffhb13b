@@ -28,6 +28,7 @@ import { listingFingerprint } from '../repositories/listing-mapper';
 import type { Actor } from './actor';
 import type { AiEnricher } from './ai-enricher';
 import type { AnalyticsService } from './analytics-service';
+import type { ModelDemandService } from './model-demand-service';
 import type { UsageReservation, UsageService } from './usage-service';
 
 export type AnalysisInput =
@@ -48,6 +49,8 @@ export interface AnalysisServiceDeps {
   enricher: AiEnricher | null;
   usage: UsageService;
   analytics: AnalyticsService;
+  /** Counts listings of models without researched knowledge, for the operator's list. */
+  modelDemand?: ModelDemandService;
   logger: FastifyBaseLogger;
   now?: () => Date;
   /** A contracted valuation service; without one, own comparable offers only. */
@@ -275,6 +278,8 @@ export class AnalysisService {
       ensureNotAborted(ctx.signal);
       const owner = { userId: actor.userId, anonymousId: actor.anonymousId };
       const stored = await this.repository.create({ listing, fingerprint, result, owner });
+      if (input.kind === 'url' || input.kind === 'text')
+        this.deps.modelDemand?.record(listing.vehicle?.make, listing.vehicle?.model, 'analysed');
       const saved = actor.userId
         ? await this.deps.db.savedListing.findUnique({
             where: { userId_fingerprint: { userId: actor.userId, fingerprint } },
