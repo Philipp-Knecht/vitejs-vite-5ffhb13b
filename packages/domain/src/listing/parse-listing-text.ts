@@ -7,6 +7,7 @@ import {
   normalizeLabel,
   type AttributeKey,
 } from './attribute-keys';
+import { namesPartsCategory } from './detect-category';
 import { emptyParsedListing, stripTitleMarkers, type ParsedListing } from './parsed-listing';
 
 /**
@@ -422,6 +423,11 @@ export function parseListingText(input: string): ParsedListing {
     }
   }
   result.attributes = uniqueBy(attributes, (attribute) => normalizeLabel(attribute.label));
+  // A copied Kleinanzeigen listing in a parts category says so ("Kategorie: Autoteile & Reifen").
+  for (const attribute of result.attributes) {
+    if (normalizeLabel(attribute.label) === 'kategorie' && namesPartsCategory(attribute.value))
+      result.categoryHints.push(attribute.value);
+  }
   result.equipment = uniqueBy(equipment, (item) => item.toLowerCase()).slice(0, 80);
 
   // 3. Price, location and date lines.

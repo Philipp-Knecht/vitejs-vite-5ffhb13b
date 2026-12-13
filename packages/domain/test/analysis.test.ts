@@ -465,6 +465,82 @@ describe('prepareListing', () => {
     expect(prepared).toMatchObject({ ok: false, reason: 'unsupported_category' });
   });
 
+  it('analyses a whole car the seller filed under car parts', async () => {
+    // Pasted from a real Kleinanzeigen listing in "Autoteile & Reifen".
+    const text = [
+      'Porsche Cayman S 2006',
+      '14.500 €',
+      '+ Versand ab 5,90 €',
+      ' 40212 Stadtmitte',
+      '07.11.2026 276  ',
+      'Details',
+      '',
+      'Kategorie',
+      'Autoteile & Reifen',
+      'Art',
+      'Ersatz- & Reparaturteile',
+      'Beschreibung',
+      '',
+      'Cayman 2006 mit fehler. DE zuhlassung. 158tkm',
+    ].join('\n');
+    const prepared = prepareListing({
+      parsed: parseListingText(text),
+      source: source(),
+      urlCategoryId: null,
+    });
+    expect(prepared).toMatchObject({ ok: true, detection: { vehicleKind: 'car' } });
+    if (!prepared.ok) return;
+    expect(prepared.listing.vehicle).toMatchObject({
+      make: 'Porsche',
+      model: 'Cayman',
+      mileageKm: 158_000,
+      bodyType: null,
+    });
+    expect(prepared.listing.vehicle?.fieldSources.mileageKm?.source).toBe('description');
+    const result = await analyze(prepared.listing);
+    expect(ids(result.observations)).toEqual(
+      expect.arrayContaining(['filed_under_parts', 'sold_as_defective']),
+    );
+    expect(result.observations.find((o) => o.id === 'filed_under_parts')?.title).toBe(
+      'In der Kategorie „Autoteile & Reifen“ eingestellt',
+    );
+  });
+
+  it('keeps analysing pasted cars whose category is not a parts category', () => {
+    const text = pasted(
+      { Kategorie: 'Nutzfahrzeuge & Anhänger', Kilometerstand: '98.000 km', Erstzulassung: '2018' },
+      'VW T6 Transporter, gepflegt.',
+      'VW T6 Transporter 2.0 TDI',
+    );
+    const prepared = prepareListing({
+      parsed: parseListingText(text),
+      source: source(),
+      urlCategoryId: null,
+    });
+    expect(prepared).toMatchObject({ ok: true });
+  });
+
+  it('keeps refusing a pasted part ad from the parts category', () => {
+    const text = [
+      'Porsche Cayman S Motor 3.4 2006',
+      '4.500 €',
+      '40212 Stadtmitte',
+      'Details',
+      'Kategorie',
+      'Autoteile & Reifen',
+      'Art',
+      'Ersatz- & Reparaturteile',
+      'Beschreibung',
+      'Motor aus einem Cayman S, läuft einwandfrei. 158tkm',
+    ].join('\n');
+    const prepared = prepareListing({
+      parsed: parseListingText(text),
+      source: source(),
+      urlCategoryId: null,
+    });
+    expect(prepared).toMatchObject({ ok: false, reason: 'unsupported_vehicle_kind' });
+  });
+
   it('rejects empty input', () => {
     const prepared = prepareListing({
       parsed: parseListingText('   '),
