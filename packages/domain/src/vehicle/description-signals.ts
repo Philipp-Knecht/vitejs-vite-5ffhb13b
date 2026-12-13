@@ -9,7 +9,7 @@ import { findVin } from '@kaufcheck/shared';
 import { parseYearMonth } from '../text/dates';
 import { parseMileageKm, parsePower } from '../text/numbers';
 import { snippetAround } from '../text/text';
-import { DIESEL_TOKEN, PETROL_TOKEN } from './vocabulary';
+import { DIESEL_TOKEN, findMakeInText, PETROL_TOKEN } from './vocabulary';
 
 /**
  * Statements a seller makes in the title or free-text description.
@@ -406,6 +406,12 @@ const DAMAGE_TERMS: readonly {
     severity: 'notice',
   },
   { pattern: /\bdefekt(?:e|en|er|es)?\b/i, category: 'general', severity: 'notice' },
+  // "Motor mit Fehler." – a fault the seller names without saying what it is.
+  {
+    pattern: /\b[\p{L}-]+\s+mit\s+(?:einem\s+)?fehlern?\b(?=\s*(?:[.!;,\n]|$))/iu,
+    category: 'general',
+    severity: 'notice',
+  },
 ];
 
 /** Serious findings first, so a mild one next to it cannot hide it. */
@@ -429,6 +435,60 @@ const SOLD_AS: readonly { kind: 'bastler' | 'export' | 'defect'; pattern: RegExp
   { kind: 'export', pattern: /\b(?:nur\s+)?export\b/i },
   { kind: 'defect', pattern: /\bteileträger\b|\bschlachtfahrzeug\b|\bzum\s+ausschlachten\b/i },
 ];
+
+/** "mit Fehler" at the end of a clause ("Cayman 2006 mit Fehler."), not "mit Fehler im Airbag". */
+const WITH_FAULT = /\bmit\s+(?:einem\s+)?fehlern?\b(?=\s*(?:[.!;,\n]|$))/i;
+/** Words that may stand before it besides the car's name and year. */
+const CAR_SUBJECT_WORDS =
+  /^(?:auto|fahrzeug|wagen|pkw|verkaufe|verkaufen|verkauft|biete|mein|meine|meinen|unser|unseren|das|der|den|ein|einen|hier|wird|ist)$/i;
+const CAR_NOUNS = /^(?:auto|fahrzeug|wagen|pkw)$/i;
+
+function lowerWords(value: string): string[] {
+  return value
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 0);
+}
+
+/** The make and the model from the title: "Porsche Cayman S", "VW Golf 7". */
+function carNameWords(title: string): Set<string> {
+  const make = findMakeInText(title);
+  const afterMake = make ? lowerWords(title.slice(make.index + make.length)) : [];
+  const second = afterMake[1];
+  return new Set([
+    ...(make ? lowerWords(title.slice(make.index, make.index + make.length)) : []),
+    ...afterMake.slice(0, 1),
+    ...(second && (/\d/.test(second) || second.length === 1) ? [second] : []),
+  ]);
+}
+
+/**
+ * "mit Fehler" said of the whole car: the clause before it names the car
+ * (its make or model, or "Auto", "Fahrzeug" …) and nothing else but a year or
+ * "Verkaufe meinen …". A fault in one part ("Klimaanlage mit Fehler",
+ * "Klimaanlage: mit Fehler", "Klima mit Fehler" with "Klima" in the title)
+ * is not a defect car.
+ */
+function carWithFault(text: string, title: string): Match | null {
+  const carName = carNameWords(title);
+  for (const match of allMatches(WITH_FAULT, text)) {
+    if (isNegated(text, match.index, match.text.length)) continue;
+    const clause =
+      text
+        .slice(0, match.index)
+        .split(/[.!?;:,\n]/)
+        .pop() ?? '';
+    const subject = lowerWords(clause);
+    if (
+      subject.some((word) => carName.has(word) || CAR_NOUNS.test(word)) &&
+      subject.every(
+        (word) => carName.has(word) || /^(?:19|20)\d\d$/.test(word) || CAR_SUBJECT_WORDS.test(word),
+      )
+    )
+      return match;
+  }
+  return null;
+}
 
 const COMMERCIAL: readonly RegExp[] = [
   /\bfinanzierung\s+(?:ist\s+)?(?:möglich|auf\s+anfrage)\b/i,
@@ -697,6 +757,56 @@ function extractMileage(text: string): DescriptionSignals['mileageMentions'] {
   return mentions;
 }
 
+/** A bare odometer figure ("158tkm", "158.000 km"), without "Kilometerstand" or "gelaufen". */
+const BARE_MILEAGE =
+  /(?<![\d.,])(\d{1,3}(?:[.,]\d)?\s*(?:tkm|tsd\.?\s*km)|\d{1,3}(?:\.\d{3})+\s*km)\b/gi;
+/**
+ * Words that make a figure in the same sentence something other than the odometer: a service
+ * or repair, a replaced part, a warranty, a trip or a range ("Zahnriemenwechsel bei ca. 120tkm").
+ * They match as word endings, so compounds count too.
+ */
+const NOT_ODOMETER_SENTENCE =
+  /\bgew\.|(?:wechsel|gewechselt|erneuert|getauscht|überholt|eingebaut|austausch|zahnriemen|steuerkette|kupplung|getriebe|motor|inspektion|service|wartung|garantie|gewährleistung|reichweite|reisen?|urlaub|strecke|intervall|entfernt|entfernung)\b/i;
+/** Short words that only count within the same part of a list ("TÜV neu, 158tkm" is fine). */
+const NOT_ODOMETER_NEARBY = /\b(?:bei|nach|alle|ab|seit|vor|bis|um)\b|(?:neu|fahrt)\b/i;
+/** Ends a clause; the dot after an abbreviation ("ca.", "gew.") does not. */
+const CLAUSE_END =
+  /[!?;\n]|(?<!\b(?:ca|gew|bzw|inkl|evtl|ggf|bj|ez|tsd|mind|zzgl|nr|usw|etc))\.(?=\s|$)/gi;
+
+/**
+ * The odometer reading from a bare figure, for listings without a mileage
+ * field or a "Kilometerstand …" sentence (e.g. a car filed under parts).
+ * Counts only when the listing gives exactly one such value.
+ */
+export function bareMileageMention(
+  description: string | null,
+  title: string | null,
+): (Quoted & { km: number; source: 'title' | 'description' }) | null {
+  const found = (
+    [
+      ['title', title ?? ''],
+      ['description', description ?? ''],
+    ] as const
+  ).flatMap(([source, text]) => {
+    const ends = [...text.matchAll(CLAUSE_END)].map((end) => end.index);
+    return allMatches(BARE_MILEAGE, text).flatMap((match) => {
+      const end = match.index + match.text.length;
+      const clauseStart = Math.max(-1, ...ends.filter((index) => index < match.index)) + 1;
+      const clauseEnd = ends.find((index) => index >= end) ?? text.length;
+      const before = text.slice(clauseStart, match.index);
+      const after = text.slice(end, clauseEnd);
+      if (testPattern(NOT_ODOMETER_SENTENCE, `${before} ${after}`)) return [];
+      const nearby = `${before.split(',').pop() ?? ''} ${after.split(',')[0] ?? ''}`;
+      if (testPattern(NOT_ODOMETER_NEARBY, nearby)) return [];
+      if (PER_YEAR.test(text.slice(end, end + 25))) return [];
+      const km = match.groups[0] ? parseMileageKm(match.groups[0]) : null;
+      // Below 10.000 km a bare figure is far more often a trip than a used car's odometer.
+      return km === null || km < 10_000 ? [] : [{ km, source, quote: quote(text, match) }];
+    });
+  });
+  return new Set(found.map((mention) => mention.km)).size === 1 ? (found[0] ?? null) : null;
+}
+
 function extractPower(
   text: string,
   source: 'title' | 'description',
@@ -873,6 +983,18 @@ export function extractDescriptionSignals(
     const match = firstUnnegated(pattern, combined);
     return match ? [{ kind, quote: quote(combined, match) }] : [];
   });
+  const fault = soldAs.some((item) => item.kind === 'defect')
+    ? null
+    : carWithFault(combined, titleText);
+  if (fault) soldAs.push({ kind: 'defect', quote: quote(combined, fault) });
+  // "Golf mit Fehler" already shows as a defect car, so it is not listed as damage too.
+  const carName = carNameWords(titleText);
+  const reportedDamage = fault
+    ? damageMentions.filter((mention) => {
+        const subject = /^([\p{L}-]+)\s+mit\s/iu.exec(mention.term)?.[1]?.toLowerCase();
+        return !subject || !(carName.has(subject) || CAR_NOUNS.test(subject));
+      })
+    : damageMentions;
 
   const commercialIndicators = COMMERCIAL.map((pattern) => firstUnnegated(pattern, text))
     .filter((match): match is Match => match !== null)
@@ -921,7 +1043,7 @@ export function extractDescriptionSignals(
     owners,
     huNew: huNewMatch ? { quote: quote(combined, huNewMatch) } : null,
     huMention,
-    damageMentions,
+    damageMentions: reportedDamage,
     severeDamage,
     tuningMentions,
     emissionTampering: tampering,

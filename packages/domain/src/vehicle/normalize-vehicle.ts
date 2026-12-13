@@ -8,11 +8,12 @@ import type {
   VehicleField,
 } from '@kaufcheck/shared';
 import { attributeKeyForLabel, type AttributeKey } from '../listing/attribute-keys';
+import { namesPartsCategory, titleNamesPart } from '../listing/detect-category';
 import type { ParsedListing } from '../listing/parsed-listing';
 import { parseYearMonth } from '../text/dates';
 import { parseMileageKm, parsePower } from '../text/numbers';
 import { cleanInline, foldGerman, snippetAround, truncate, uniqueBy } from '../text/text';
-import type { DescriptionSignals } from './description-signals';
+import { bareMileageMention, type DescriptionSignals } from './description-signals';
 import {
   AWD_TOKEN,
   canonicalMake,
@@ -160,6 +161,14 @@ export function normalizeVehicle(
   if (mileageKm === null && signals.mileageMentions[0]) {
     mileageKm = signals.mileageMentions[0].km;
     provenance('mileageKm', 'description', signals.mileageMentions[0].quote);
+  }
+  // A part's ad ("Getriebe … 140tkm") gives the part's mileage, not a car's.
+  if (mileageKm === null && !mileageDetail && !titleNamesPart(title)) {
+    const bare = bareMileageMention(parsed.description, title);
+    if (bare) {
+      mileageKm = bare.km;
+      provenance('mileageKm', bare.source, bare.quote);
+    }
   }
 
   // First registration
@@ -364,7 +373,10 @@ export function normalizeVehicle(
     serviceHistory,
     accidentHistory,
     condition,
-    bodyType: simple('bodyType', 'bodyType'),
+    // "Kategorie: Autoteile & Reifen" names the marketplace category, not the body type.
+    bodyType: namesPartsCategory(detail('bodyType')?.value ?? '')
+      ? null
+      : simple('bodyType', 'bodyType'),
     color: simple('color', 'color'),
     doors: simple('doors', 'doors'),
     emissionClass: simple('emissionClass', 'emissionClass'),
