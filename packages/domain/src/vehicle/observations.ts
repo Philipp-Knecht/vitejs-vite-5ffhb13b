@@ -5,8 +5,11 @@ import {
   type Observation,
 } from '@kaufcheck/shared';
 import { formatEuro, formatKm, formatNumber, formatYearMonth, joinGerman, plural } from '../format';
+import { normalizeLabel } from '../listing/attribute-keys';
+import { namesPartsCategory } from '../listing/detect-category';
 import { compareYearMonth } from '../text/dates';
 import { parsePower } from '../text/numbers';
+import { cleanInline, truncate } from '../text/text';
 import type { DamageCategory, DamageMention, ScamSignalKind } from './description-signals';
 import type { VehicleRuleContext } from './rule-context';
 import { DIESEL_TOKEN, PETROL_TOKEN } from './vocabulary';
@@ -532,6 +535,25 @@ function damageRules(ctx: VehicleRuleContext): Observation[] {
 function offerRules(ctx: VehicleRuleContext): Observation[] {
   const { signals, listing } = ctx;
   const result: Observation[] = [];
+
+  const partsCategory = listing.attributes.find(
+    (attribute) =>
+      normalizeLabel(attribute.label) === 'kategorie' && namesPartsCategory(attribute.value),
+  );
+  if (partsCategory) {
+    const category = truncate(cleanInline(partsCategory.value), 40);
+    result.push(
+      observation(
+        'filed_under_parts',
+        `In der Kategorie „${category}“ eingestellt`,
+        'Das Inserat beschreibt ein ganzes Auto, steht aber in einer Kategorie für Teile. Frag nach, ob das ganze Auto verkauft wird, warum es dort steht und ob es zugelassen und fahrbereit ist.',
+        'notice',
+        'listing_fact',
+        [],
+        [`${cleanInline(partsCategory.label)}: ${category}`],
+      ),
+    );
+  }
 
   const bastler = signals.soldAs.find((item) => item.kind === 'bastler' || item.kind === 'defect');
   if (bastler) {
