@@ -1,6 +1,6 @@
 import type { MeDto, ModelDemandResponse } from '@kaufcheck/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MODEL_DEMAND_MAX_ROWS } from '../src/application/model-demand-service';
+import { MODEL_DEMAND_MAX_FREE_TEXT_ROWS } from '../src/application/model-demand-service';
 import type { BuiltApp } from '../src/app';
 import { createTestApp, PASTED_LISTING, resetDatabase, TestClient } from './helpers';
 
@@ -85,12 +85,14 @@ describe('model wish list', () => {
     expect((await client.get('/api/me')).json<MeDto>().operator).toBe(true);
     const response = await client.get('/api/operator/model-demand');
     expect(response.headers['cache-control']).toBe('private, no-store');
-    expect(response.json<ModelDemandResponse>().maxRows).toBe(MODEL_DEMAND_MAX_ROWS);
+    expect(response.json<ModelDemandResponse>().maxFreeText).toBe(MODEL_DEMAND_MAX_FREE_TEXT_ROWS);
     const items = response.json<ModelDemandResponse>().items;
-    expect(items.map((item) => [item.make, item.model, item.total, item.knowledge])).toEqual([
-      ['Volkswagen', 'Arteon', 3, false],
-      ['Dacia', 'Bigster', 1, false],
-      ['Volkswagen', 'Golf', 1, true],
+    expect(
+      items.map((item) => [item.make, item.model, item.total, item.knowledge, item.freeText]),
+    ).toEqual([
+      ['Volkswagen', 'Arteon', 3, false, false],
+      ['Dacia', 'Bigster', 1, false, true],
+      ['Volkswagen', 'Golf', 1, true, false],
     ]);
     expect(items[0]).toMatchObject({ asked: 1, searched: 1, analysed: 1 });
 
@@ -102,17 +104,19 @@ describe('model wish list', () => {
     ]);
   });
 
-  it('adds no models once the list is full; those listed count on', async () => {
+  it('adds no free text once its share is full; catalog models and those listed count on', async () => {
     await built.services.db.modelDemand.createMany({
-      data: Array.from({ length: MODEL_DEMAND_MAX_ROWS }, (_, index) => ({
+      data: Array.from({ length: MODEL_DEMAND_MAX_FREE_TEXT_ROWS }, (_, index) => ({
         key: `vw|~test ${index}`,
         makeId: 'vw',
         model: `Test ${index}`,
+        asked: index < 5 ? 1 : 2,
         firstDay: '2026-12-01',
         lastDay: '2026-12-01',
       })),
     });
     const demand = built.services.modelDemand;
+    await demand.count({ key: 'vw|~neu', makeId: 'vw', modelId: null, model: 'Neu' }, 'asked');
     await demand.count(
       { key: 'vw|vw-arteon', makeId: 'vw', modelId: 'vw-arteon', model: 'Arteon' },
       'asked',
@@ -121,10 +125,38 @@ describe('model wish list', () => {
       { key: 'vw|~test 7', makeId: 'vw', modelId: null, model: 'Test 7' },
       'asked',
     );
-    expect(await built.services.db.modelDemand.count()).toBe(MODEL_DEMAND_MAX_ROWS);
+    // Asked for twice, researched since.
+    for (const source of ['asked', 'searched'] as const)
+      await demand.count(
+        { key: 'vw|vw-golf', makeId: 'vw', modelId: 'vw-golf', model: 'Golf' },
+        source,
+      );
+    expect(await built.services.db.modelDemand.count()).toBe(MODEL_DEMAND_MAX_FREE_TEXT_ROWS + 2);
+    expect(
+      await built.services.db.modelDemand.findUnique({ where: { key: 'vw|~neu' } }),
+    ).toBeNull();
     expect(
       await built.services.db.modelDemand.findUnique({ where: { key: 'vw|~test 7' } }),
-    ).toMatchObject({ asked: 1 });
+    ).toMatchObject({ asked: 3 });
+
+    // The operator deletes the models researched since and the free text named only once;
+    // other catalog models stay.
+    const client = await operator();
+    const pruned = await client.post('/api/operator/model-demand/prune', {});
+    expect(pruned.statusCode).toBe(200);
+    expect(pruned.json<{ removed: number }>().removed).toBe(6);
+    expect(await built.services.db.modelDemand.count()).toBe(
+      MODEL_DEMAND_MAX_FREE_TEXT_ROWS + 2 - 6,
+    );
+    expect(
+      await built.services.db.modelDemand.findUnique({ where: { key: 'vw|vw-golf' } }),
+    ).toBeNull();
+    expect(
+      await built.services.db.modelDemand.findUnique({ where: { key: 'vw|vw-arteon' } }),
+    ).not.toBeNull();
+    expect(
+      (await new TestClient(built.app).post('/api/operator/model-demand/prune', {})).statusCode,
+    ).toBe(404);
   });
 
   it('counts the model of a checked listing, not of the example', async () => {

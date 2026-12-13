@@ -1,7 +1,7 @@
-import type { ModelDemandResponse } from '@kaufcheck/shared';
+import type { ModelDemandPruneResponse, ModelDemandResponse } from '@kaufcheck/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Actor } from '../../application/actor';
-import { MODEL_DEMAND_MAX_ROWS } from '../../application/model-demand-service';
+import { MODEL_DEMAND_MAX_FREE_TEXT_ROWS } from '../../application/model-demand-service';
 import type { Services } from '../../container';
 import { AppError } from '../../lib/errors';
 
@@ -23,8 +23,15 @@ export function operatorRoutes(app: FastifyInstance, services: Services): void {
     { preHandler: operatorOnly },
     async (_request, reply): Promise<ModelDemandResponse> => {
       reply.header('cache-control', 'private, no-store');
-      return { items: await modelDemand.list(), maxRows: MODEL_DEMAND_MAX_ROWS };
+      return { items: await modelDemand.list(), maxFreeText: MODEL_DEMAND_MAX_FREE_TEXT_ROWS };
     },
+  );
+
+  // Before `/:key` only for readability: a POST never matches the DELETE route.
+  app.post(
+    '/api/operator/model-demand/prune',
+    { preHandler: operatorOnly },
+    async (): Promise<ModelDemandPruneResponse> => ({ removed: await modelDemand.prune() }),
   );
 
   app.delete<{ Params: { key: string } }>(

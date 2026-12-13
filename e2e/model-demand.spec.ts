@@ -70,6 +70,8 @@ test('the model wish list is for the operator only, who copies it and clears it'
     '4 Anfragen: 3 im Chat nachgeschlagen, 1 im Chat gesucht',
   );
   await expect(items.nth(0)).toContainText('Zuerst 01.12.2026, zuletzt 09.12.2026');
+  await expect(items.nth(1)).toContainText('Dacia Bigster');
+  await expect(items.nth(1)).toContainText('Nicht im Katalog – so im Chat genannt');
   await expect(items.nth(2)).toContainText('Volkswagen Golf');
   await expect(items.nth(2)).toContainText('Modellwissen vorhanden');
 
@@ -82,12 +84,22 @@ test('the model wish list is for the operator only, who copies it and clears it'
     '1. Volkswagen Arteon: 4 Anfragen (3 im Chat nachgeschlagen, 1 im Chat gesucht), zuletzt 09.12.2026',
   );
   expect(copied).toContain(
+    '2. Dacia Bigster: 1 Anfrage (1 im Chat nachgeschlagen), zuletzt 05.12.2026 – nicht im Katalog, so im Chat genannt',
+  );
+  expect(copied).toContain(
     '3. Volkswagen Golf: 1 Anfrage (1 im Chat nachgeschlagen), zuletzt 30.11.2026 – Modellwissen vorhanden',
   );
 
   await page.getByRole('button', { name: '„Volkswagen Golf“ von der Liste löschen' }).click();
   await expect(page.getByText('„Volkswagen Golf“ gelöscht')).toBeVisible();
   await expect(items).toHaveCount(2);
+
+  // Free text named only once goes in one step; catalog models stay.
+  await page.getByRole('button', { name: 'Aufräumen (1)' }).click();
+  await expect(page.getByText('1 Eintrag gelöscht')).toBeVisible();
+  await expect(items).toHaveCount(1);
+  await expect(items.nth(0)).toContainText('Volkswagen Arteon');
+  await expect(page.getByRole('button', { name: /Aufräumen/ })).toHaveCount(0);
 
   await page.setViewportSize({ width: 320, height: 640 });
   await expectNoHorizontalScroll(page);

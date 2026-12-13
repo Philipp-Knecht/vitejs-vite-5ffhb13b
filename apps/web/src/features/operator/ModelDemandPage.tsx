@@ -1,6 +1,11 @@
-import { Copy, Trash2 } from 'lucide-react';
+import { Copy, Eraser, Trash2 } from 'lucide-react';
 import { Navigate } from 'react-router';
-import { useDeleteModelDemand, useMe, useModelDemand } from '../../api/queries';
+import {
+  useDeleteModelDemand,
+  useMe,
+  useModelDemand,
+  usePruneModelDemand,
+} from '../../api/queries';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { PageLoading } from '../../components/ui/Spinner';
@@ -21,6 +26,7 @@ export function ModelDemandPage() {
   const operator = me.data?.operator === true;
   const demand = useModelDemand(operator);
   const remove = useDeleteModelDemand();
+  const prune = usePruneModelDemand();
   const toast = useToast();
 
   if (me.isPending) return <PageLoading />;
@@ -29,6 +35,10 @@ export function ModelDemandPage() {
   if (!operator) return <NotFoundPage />;
 
   const items = demand.data?.items ?? [];
+  const freeText = items.filter((item) => item.freeText);
+  const removable = items.filter(
+    (item) => item.knowledge || (item.freeText && item.total === 1),
+  ).length;
   const copy = async () => {
     const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
     toast.show(
@@ -78,13 +88,39 @@ export function ModelDemandPage() {
         </div>
       ) : (
         <>
-          {items.length >= demand.data.maxRows && (
-            <Alert tone="info" title="Die Liste ist voll">
+          {freeText.length >= demand.data.maxFreeText && (
+            <Alert tone="info" title="Kein Platz für weitere frei genannte Modelle">
               <p>
-                Sie hat {demand.data.maxRows} Modelle. Neue kommen erst dazu, wenn du welche
-                löschst; die aufgeführten zählen weiter.
+                Auf der Liste stehen schon {demand.data.maxFreeText} Modelle, die nicht im Katalog
+                sind. Neue kommen erst dazu, wenn du welche löschst; die aufgeführten zählen weiter,
+                Modelle aus dem Katalog kommen immer dazu.
               </p>
             </Alert>
+          )}
+          {removable > 0 && (
+            <div className="button-row">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Eraser aria-hidden size={16} />}
+                loading={prune.isPending}
+                onClick={() =>
+                  prune.mutate(undefined, {
+                    onSuccess: ({ removed }) =>
+                      toast.show(
+                        removed === 1 ? '1 Eintrag gelöscht' : `${removed} Einträge gelöscht`,
+                      ),
+                    onError: () => toast.show('Löschen ging nicht – versuch es noch einmal.'),
+                  })
+                }
+              >
+                Aufräumen ({removable})
+              </Button>
+              <p className="muted">
+                Löscht die Modelle mit Modellwissen und die nicht im Katalog, die nur einmal genannt
+                wurden.
+              </p>
+            </div>
           )}
           <ul className="saved-searches">
             {items.map((item) => {
@@ -100,10 +136,13 @@ export function ModelDemandPage() {
                     <p className="muted">
                       Zuerst {formatIsoDay(item.firstDay)}, zuletzt {formatIsoDay(item.lastDay)}
                     </p>
+                    {item.freeText && (
+                      <p className="muted">Nicht im Katalog – so im Chat genannt</p>
+                    )}
                     {item.knowledge && (
                       <p>
-                        <strong>Modellwissen vorhanden</strong> – du kannst es von der Liste
-                        löschen.
+                        <strong>Modellwissen vorhanden</strong> – „Aufräumen“ löscht es von der
+                        Liste.
                       </p>
                     )}
                   </div>
@@ -117,6 +156,7 @@ export function ModelDemandPage() {
                       onClick={() =>
                         remove.mutate(item.key, {
                           onSuccess: () => toast.show(`„${name}“ gelöscht`),
+                          onError: () => toast.show('Löschen ging nicht – versuch es noch einmal.'),
                         })
                       }
                     >

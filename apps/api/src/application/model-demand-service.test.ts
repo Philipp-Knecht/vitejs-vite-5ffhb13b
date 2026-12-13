@@ -35,6 +35,8 @@ describe('modelDemandOf', () => {
     });
     expect(modelDemandOf('Dacia', 'Bigster', listing)).toBeNull();
     expect(modelDemandOf('Tesla', 'Model 3', chat)?.model).toBe('Model 3');
+    // Two short digit groups are still a model name, not a number.
+    expect(modelDemandOf('Dacia', 'Bigster 140 4WD', chat)?.model).toBe('Bigster 140 4WD');
   });
 
   it('never keeps text that is no model name', () => {
@@ -46,6 +48,14 @@ describe('modelDemandOf', () => {
       '12345',
       '<script>',
       'Dacia',
+      // Number plates, digit groups (phone number, split FIN), kinds of car instead of a model.
+      'B AB 1234',
+      'M-XY 123E',
+      '0171 2345 678',
+      'WVWZZZ1K ZAW12 3456',
+      'SUV',
+      'Elektro',
+      'Kombi',
     ])
       expect(modelDemandOf('Dacia', text, chat), text).toBeNull();
   });

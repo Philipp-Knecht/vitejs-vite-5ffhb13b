@@ -460,15 +460,20 @@ export const ModelDemandDtoSchema = z.object({
   lastDay: z.string(),
   /** KaufCheck has researched knowledge of it by now. */
   knowledge: z.boolean(),
+  /** Named in the chat, not in the catalog: kept as it was mentioned. */
+  freeText: z.boolean(),
 });
 export type ModelDemandDto = z.infer<typeof ModelDemandDtoSchema>;
 
 export const ModelDemandResponseSchema = z.object({
   items: z.array(ModelDemandDtoSchema),
-  /** Rows at most; once full, only the models listed still count. */
-  maxRows: z.number().int().positive(),
+  /** Models outside the catalog at most; once full, only those listed still count. */
+  maxFreeText: z.number().int().positive(),
 });
 export type ModelDemandResponse = z.infer<typeof ModelDemandResponseSchema>;
+
+export const ModelDemandPruneResponseSchema = z.object({ removed: z.number().int().nonnegative() });
+export type ModelDemandPruneResponse = z.infer<typeof ModelDemandPruneResponseSchema>;
 
 export const SponsorAdDtoSchema = z.object({
   id: z.string(),

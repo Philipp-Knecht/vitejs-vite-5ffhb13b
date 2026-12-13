@@ -591,15 +591,22 @@ When a visitor asks for a model KaufCheck has no researched knowledge of, the se
 `ModelDemand` (`model-demand-service.ts`): `model_info` without knowledge (`asked`), `search_cars`
 with a model (`searched`) and a checked listing, not the example (`analysed`). Only the make, the
 model, the three counts and the first and last day are stored, nothing about who asked. The make
-must be in the catalog; a model the catalog does not know is kept only from the chat, as a name of
-at most three short words without long numbers. The table holds at most 1000 models; once full,
-only the models listed still count. Recording never fails the request.
+must be in the catalog; a model the catalog does not know is kept only from the chat, as it was
+named: at most three short words, no number plate, at most four digits in at most two groups, and
+not a kind of car ("SUV", "Elektro"). Names of people cannot be told apart from model names, so
+the privacy policy says the name is kept as it was mentioned. Free text takes at most 200 rows;
+once full, only those listed still count, and catalog models always fit. Recording never fails
+the request.
 
 The accounts in `OPERATOR_EMAILS` see the list at `/betreiber/modelle` (linked in their account,
-`noindex`, not in the sitemap): most requested first, whether a model has knowledge by now, a
-delete button and „Liste kopieren“ to hand the list on for research. For everyone else the page
-and `/api/operator/model-demand` do not exist (404). Models are added to the knowledge only by
-research with sources, as before.
+`noindex`, not in the sitemap): most requested first, whether a model has knowledge by now,
+which models are free text, a delete button, „Aufräumen“ for the models with knowledge by now
+and the free text named only once, and „Liste kopieren“ to hand the list on for research. Signed-out visitors are sent to
+the sign-in; for every other account the page and `/api/operator/*` do not exist (404). Accounts
+are not verified at sign-up, so create the operator account before setting its address, and
+remove the address before deleting that account. Models are added to the knowledge only by
+research with sources, as before. Known limit: a free-text row stays separate when the catalog
+later adds that model.
 
 ## Architecture
 

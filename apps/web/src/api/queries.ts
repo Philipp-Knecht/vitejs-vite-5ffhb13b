@@ -5,6 +5,7 @@ import type {
   ComparisonDto,
   ContractNoticeReceipt,
   MeDto,
+  ModelDemandPruneResponse,
   ModelDemandResponse,
   OrderCreated,
   OrderDto,
@@ -294,6 +295,15 @@ export function useDeleteModelDemand() {
   return useMutation({
     mutationFn: (key: string) =>
       api.delete(`/api/operator/model-demand/${encodeURIComponent(key)}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.modelDemand }),
+  });
+}
+
+/** Deletes the models outside the catalog named only once. */
+export function usePruneModelDemand() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<ModelDemandPruneResponse>('/api/operator/model-demand/prune', {}),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.modelDemand }),
   });
 }
