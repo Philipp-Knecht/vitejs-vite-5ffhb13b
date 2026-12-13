@@ -22,6 +22,7 @@ import { sponsorAdRoutes } from './http/routes/sponsor-ad-routes';
 import { rdwRoutes } from './http/routes/rdw-routes';
 import { chatRoutes } from './http/routes/chat-routes';
 import { systemRoutes } from './http/routes/system-routes';
+import { operatorRoutes } from './http/routes/operator-routes';
 import { registerSecurity } from './http/security';
 import { registerWeb } from './http/web';
 import { AppError } from './lib/errors';
@@ -101,6 +102,7 @@ export async function buildApp(
   carLogRoutes(app, services);
   reminderRoutes(app, services);
   contractRoutes(app, services);
+  operatorRoutes(app, services);
 
   const servingWeb = await registerWeb(app, config);
   if (!servingWeb) {

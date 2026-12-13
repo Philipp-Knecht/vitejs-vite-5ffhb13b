@@ -5,7 +5,7 @@ import {
   type ChatTurn,
 } from '@kaufcheck/shared';
 import type { LightMyRequestResponse } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { BuiltApp } from '../src/app';
 import type {
   ChatModel,
@@ -550,6 +550,38 @@ describe('chat tool loop', () => {
     expect(model.requests).toHaveLength(3);
     const limit = await client.post('/api/chat', { messages: [user('Hallo')] });
     expect(limit.statusCode).toBe(429);
+  });
+
+  it('counts the models without knowledge it looks up or searches for, for the wish list', async () => {
+    const model = new ScriptedModel([
+      () => ({
+        text: '',
+        toolCalls: [
+          { id: 'c1', name: 'model_info', input: { make: 'Dacia', model: 'Bigster' } },
+          { id: 'c2', name: 'search_cars', input: { make: 'VW', model: 'Arteon' } },
+          { id: 'c3', name: 'model_info', input: { make: 'VW', model: 'Golf' } },
+          { id: 'c4', name: 'search_cars', input: { make: 'Trabant', model: '601' } },
+        ],
+        stop: 'tool_use',
+        fallback: false,
+        raw: [],
+      }),
+      say('Gern.'),
+    ]);
+    await run(model);
+    await vi.waitFor(async () =>
+      expect(
+        (await built!.services.db.modelDemand.findMany({ orderBy: { key: 'asc' } })).map((row) => [
+          row.key,
+          row.asked,
+          row.searched,
+          row.analysed,
+        ]),
+      ).toEqual([
+        ['dacia|~bigster', 1, 0, 0],
+        ['vw|vw-arteon', 0, 1, 0],
+      ]),
+    );
   });
 
   it('goes on after a paused turn with the same search', async () => {

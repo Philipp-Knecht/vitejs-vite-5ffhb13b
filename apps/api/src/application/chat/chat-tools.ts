@@ -52,6 +52,7 @@ import type { ChatToolSpec } from '../../infrastructure/ai/chat-model';
 import { isAppError } from '../../lib/errors';
 import type { Actor } from '../actor';
 import type { AnalysisService } from '../analysis-service';
+import type { ModelDemandService, ModelDemandSource } from '../model-demand-service';
 import type { RdwService } from '../rdw-service';
 
 export interface ChatToolContext {
@@ -89,6 +90,26 @@ export interface ChatTool {
 export interface ChatToolDeps {
   analyses: AnalysisService;
   rdw: RdwService;
+  /** Counts models asked for without researched knowledge, for the operator's list. */
+  modelDemand?: ModelDemandService;
+}
+
+/** The tool, counting the model it was asked for when KaufCheck has no knowledge of it. */
+function counted(tool: ChatTool, source: ModelDemandSource, deps: ChatToolDeps): ChatTool {
+  const demand = deps.modelDemand;
+  if (!demand) return tool;
+  return {
+    ...tool,
+    run: async (input, ctx) => {
+      const outcome = await tool.run(input, ctx);
+      if (!outcome.isError && typeof input === 'object' && input !== null) {
+        const { make, model } = input as { make?: unknown; model?: unknown };
+        if (typeof make === 'string' && typeof model === 'string')
+          demand.record(make, model, source);
+      }
+      return outcome;
+    },
+  };
 }
 
 const euro = (value: number) =>
@@ -1291,8 +1312,8 @@ const showLinks = tool(
 export function createChatTools(deps: ChatToolDeps): ChatTool[] {
   return [
     analyzeListing(deps),
-    searchCars,
-    modelInfo,
+    counted(searchCars, 'searched', deps),
+    counted(modelInfo, 'asked', deps),
     vehicleTaxTool,
     financing,
     carAdvisor,

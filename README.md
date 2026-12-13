@@ -83,6 +83,7 @@ protections of the listing site. The UI is German; code and documentation are En
 - [AI provider configuration](#ai-provider-configuration)
 - [Stripe configuration](#stripe-configuration)
 - [Analytics configuration](#analytics-configuration)
+- [Model wish list](#model-wish-list)
 - [Architecture](#architecture)
 - [Security](#security)
 - [Legal](#legal)
@@ -129,7 +130,7 @@ or a short cookie secret). Only `VITE_*` variables are compiled into the browser
 | Affiliate         | `AFFILIATE_CAR_INSURANCE_URL`, `AFFILIATE_CAR_INSURANCE_NAME`, `AFFILIATE_VEHICLE_HISTORY_URL`, `AFFILIATE_VEHICLE_HISTORY_NAME`, `AFFILIATE_VEHICLE_HISTORY_VIN_URL` | See [Affiliate link](#affiliate-link).                                                         |
 | Own ads           | `SPONSOR_ADS`                                                                                                                                                         | See [Ads sold directly](#ads-sold-directly).                                                   |
 | E-mail            | `EMAIL_TRANSPORT` (`none`/`smtp`/`console`), `SMTP_URL`, `EMAIL_FROM`                                                                                                 | Needed for password reset; without e-mail the feature is shown as unavailable.                 |
-| Operations        | `ANALYTICS_ENABLED`, `SERVE_WEB`, `WEB_DIST_DIR`, `ANON_RETENTION_DAYS`, `HOSTING_PROVIDER`                                                                           | `HOSTING_PROVIDER=render` names Render in the privacy policy (detected automatically there).   |
+| Operations        | `ANALYTICS_ENABLED`, `SERVE_WEB`, `WEB_DIST_DIR`, `ANON_RETENTION_DAYS`, `HOSTING_PROVIDER`, `OPERATOR_EMAILS`                                                        | `HOSTING_PROVIDER=render` names Render in the privacy policy (detected automatically there).   |
 | Web (build time)  | `VITE_IMPRINT_NAME`, `VITE_IMPRINT_ADDRESS` (lines separated by `\|`), `VITE_CONTACT_EMAIL`, `VITE_CONTACT_PHONE`, `VITE_ADS_PROVIDER`                                | The imprint is legally required in Germany; the server reads the same values for contracts.    |
 | Tests             | `TEST_DATABASE_URL`, `E2E_DATABASE_URL`                                                                                                                               | Defaults: `kaufcheck_test` and `kaufcheck_e2e` on localhost.                                   |
 
@@ -583,6 +584,29 @@ Disable with `ANALYTICS_ENABLED=false`. Events are kept for 400 days, for exampl
 ```sql
 SELECT name, date_trunc('day', "createdAt") AS day, count(*) FROM "AnalyticsEvent" GROUP BY 1, 2 ORDER BY 2 DESC;
 ```
+
+## Model wish list
+
+When a visitor asks for a model KaufCheck has no researched knowledge of, the server counts it in
+`ModelDemand` (`model-demand-service.ts`): `model_info` without knowledge (`asked`), `search_cars`
+with a model (`searched`) and a checked listing, not the example (`analysed`). Only the make, the
+model, the three counts and the first and last day are stored, nothing about who asked. The make
+must be in the catalog; a model the catalog does not know is kept only from the chat, as it was
+named: at most three short words, no number plate, at most four digits in at most two groups, and
+not a kind of car ("SUV", "Elektro"). Names of people cannot be told apart from model names, so
+the privacy policy says the name is kept as it was mentioned. Free text takes at most 200 rows;
+once full, only those listed still count, and catalog models always fit. Recording never fails
+the request.
+
+The accounts in `OPERATOR_EMAILS` see the list at `/betreiber/modelle` (linked in their account,
+`noindex`, not in the sitemap): most requested first, whether a model has knowledge by now,
+which models are free text, a delete button, „Aufräumen“ for the models with knowledge by now
+and the free text named only once, and „Liste kopieren“ to hand the list on for research. Signed-out visitors are sent to
+the sign-in; for every other account the page and `/api/operator/*` do not exist (404). Accounts
+are not verified at sign-up, so create the operator account before setting its address, and
+remove the address before deleting that account. Models are added to the knowledge only by
+research with sources, as before. Known limit: a free-text row stays separate when the catalog
+later adds that model.
 
 ## Architecture
 

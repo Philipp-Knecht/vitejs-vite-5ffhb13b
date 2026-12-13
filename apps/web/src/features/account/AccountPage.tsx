@@ -256,6 +256,16 @@ export function AccountPage() {
         )}
       </section>
 
+      {me.data.operator && (
+        <section className="card" aria-labelledby="account-operator">
+          <h2 id="account-operator">Betreiber</h2>
+          <p>
+            <Link to="/betreiber/modelle">Modell-Wunschliste</Link>: Modelle, nach denen gefragt
+            wurde und zu denen KaufCheck noch kein Modellwissen hat.
+          </p>
+        </section>
+      )}
+
       <section className="card card--danger" aria-labelledby="account-delete">
         <h2 id="account-delete">Konto löschen</h2>
         <p>Löscht dein Konto mit allen gespeicherten Angeboten und Prüfungen.</p>
