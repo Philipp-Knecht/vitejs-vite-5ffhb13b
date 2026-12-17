@@ -989,6 +989,51 @@
   font-weight: 700;
 }
 
+/* Test pages of planned features */
+.concept-start {
+  margin: 20px 0 8px;
+  padding: 20px 22px;
+  border-radius: var(--radius-xl);
+  background: var(--c-primary-50);
+  border: 1px solid var(--c-primary-100);
+}
+
+.concept-start p {
+  font-size: 1rem;
+  color: var(--c-text);
+}
+
+.concept-start .concept-start__note {
+  font-size: 0.9rem;
+  color: var(--c-text-2);
+}
+
+.concept-start__done h2 {
+  margin-top: 4px;
+  font-size: 1.25rem;
+}
+
+.concept-start__done:focus {
+  outline: none;
+}
+
+.concept-start__done:focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: 4px;
+}
+
+.concept-table caption {
+  margin-bottom: 6px;
+  text-align: left;
+  font-weight: 600;
+}
+
+.concept-table th,
+.concept-table td {
+  padding: 6px 16px 6px 0;
+  text-align: left;
+}
+
 .related {
   margin-top: 32px;
 }

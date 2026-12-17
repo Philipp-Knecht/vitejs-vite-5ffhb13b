@@ -27,6 +27,9 @@ export const STATIC_PAGES: readonly StaticPage[] = [
   { path: '/autokosten-im-monat', indexable: true },
   { path: '/pro', indexable: true },
   { path: '/haeufige-fragen', indexable: true },
+  // Test pages of planned features (Phase 0): reached from ads and posts, not from search.
+  { path: '/privat-kaufen-verkaufen', indexable: false },
+  { path: '/e-auto-akku', indexable: false },
   { path: '/bot', indexable: false },
   { path: '/datenschutz', indexable: false },
   { path: '/impressum', indexable: false },

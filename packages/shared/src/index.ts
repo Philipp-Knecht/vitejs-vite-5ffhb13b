@@ -19,6 +19,7 @@ export * from './message';
 export * from './negotiation';
 export * from './hu';
 export * from './routes';
+export * from './concept-test';
 export * from './comparison-ranking';
 export * from './vin';
 export * from './vehicle-tax';

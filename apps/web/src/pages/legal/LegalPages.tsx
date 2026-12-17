@@ -295,10 +295,13 @@ export function PrivacyPage() {
             Um KaufCheck zu verbessern, zählen wir einzelne Ereignisse, etwa „Prüfung gestartet“
             oder „Fragen kopiert“. Gespeichert werden nur der Name des Ereignisses, wenige feste
             Merkmale (zum Beispiel die Art der Eingabe) und der Zeitpunkt – ohne Kennungen,
-            IP-Adressen oder Cookies. Sendet dein Browser „Do Not Track“ oder „Global Privacy
-            Control“, zählen wir nichts. Die Ereignisse löschen wir nach spätestens 400 Tagen.
-            Rechtsgrundlage ist unser berechtigtes Interesse an einem funktionierenden Angebot (Art.
-            6 Abs. 1 lit. f DSGVO).
+            IP-Adressen oder Cookies. Auf den Testseiten für geplante Funktionen („Auto privat
+            kaufen oder verkaufen“ und „Gebrauchtes E-Auto: Akku einschätzen“) zählen wir so den
+            Aufruf und den Klick auf „Starten“, mit der Seite und dem Kanal aus dem Link, über den
+            du gekommen bist (etwa „anzeige“ oder „forum“). Sendet dein Browser „Do Not Track“ oder
+            „Global Privacy Control“, zählen wir nichts. Die Ereignisse löschen wir nach spätestens
+            400 Tagen. Rechtsgrundlage ist unser berechtigtes Interesse an einem funktionierenden
+            Angebot (Art. 6 Abs. 1 lit. f DSGVO).
           </p>
         </>
       )}

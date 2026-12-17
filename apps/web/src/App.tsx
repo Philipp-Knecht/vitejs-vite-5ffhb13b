@@ -17,6 +17,8 @@ import { RecallGuidePage } from './pages/guides/RecallGuidePage';
 import { NlImportPage } from './pages/guides/NlImportPage';
 import { CostsGuidePage } from './pages/guides/CostsGuidePage';
 import { TaxGuidePage } from './pages/guides/TaxGuidePage';
+import { PrivateSaleConceptPage } from './pages/concepts/PrivateSaleConceptPage';
+import { EvBatteryConceptPage } from './pages/concepts/EvBatteryConceptPage';
 import { AdvisorPage } from './pages/AdvisorPage';
 import { CheckListingPage } from './pages/CheckListingPage';
 import { FindCarPage } from './pages/FindCarPage';
@@ -203,6 +205,8 @@ export function App({ queryClient }: { queryClient: QueryClient }) {
               <Route path="/auto-rueckruf-pruefen" element={<RecallGuidePage />} />
               <Route path="/auto-aus-den-niederlanden" element={<NlImportPage />} />
               <Route path="/autokosten-im-monat" element={<CostsGuidePage />} />
+              <Route path="/privat-kaufen-verkaufen" element={<PrivateSaleConceptPage />} />
+              <Route path="/e-auto-akku" element={<EvBatteryConceptPage />} />
               <Route path="/pro" element={<ProPage />} />
               <Route path="/haeufige-fragen" element={<FaqPage />} />
               <Route path="/bot" element={<BotPage />} />

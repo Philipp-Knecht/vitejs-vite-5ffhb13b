@@ -16,6 +16,7 @@ import { LISTING_PLATFORMS, MAX_URL_INPUT_LENGTH } from '../url';
 import { AnalysisResultSchema, EvidenceTypeSchema } from './analysis';
 import { ListingDtoSchema, ListingSourceTypeSchema, VehicleSchema } from './listing';
 import { ProOfferSchema } from './contracts';
+import { CONCEPT_CHANNELS, CONCEPT_PAGES } from '../concept-test';
 import { EmailSchema } from './email';
 import { AnalyticsEventNameSchema } from './analytics';
 
@@ -492,6 +493,15 @@ export const OperatorStatsResponseSchema = z.object({
     }),
   ),
   /** `ANALYTICS_ENABLED`: without it, no event is counted. */
+  /** Test pages: visits and clicks on „Starten“ per channel, since the test began. */
+  concepts: z.array(
+    z.object({
+      path: z.enum(CONCEPT_PAGES),
+      channel: z.enum(CONCEPT_CHANNELS),
+      views: z.number().int().nonnegative(),
+      clicks: z.number().int().nonnegative(),
+    }),
+  ),
   analytics: z.boolean(),
 });
 export type OperatorStatsResponse = z.infer<typeof OperatorStatsResponseSchema>;

@@ -12,12 +12,20 @@ import { NotFoundPage } from '../../pages/NotFoundPage';
 import { appPageMeta } from '../../seo/pages';
 import { usePageMeta } from '../../seo/use-page-meta';
 import {
+  CHANNEL_LABELS,
+  clickRate,
+  CONCEPT_GOAL,
+  CONCEPT_RULE,
+  CONCEPT_TITLES,
+  conceptSummaries,
+  conceptVerdict,
   CORE_STATS,
   OPERATOR_STATS_PATH,
   STAT_LABELS,
   STATS_NOTES,
   statsText,
   weekLabel,
+  type ConceptSummary,
 } from './stats-text';
 
 const META = appPageMeta('Nutzungszahlen');
@@ -62,6 +70,47 @@ function StatsTable({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** One test page: visits and clicks per channel, and whether it reached the goal. */
+function ConceptTable({ summary, index }: { summary: ConceptSummary; index: number }) {
+  const id = `stats-concept-${index}`;
+  return (
+    <>
+      <h3 id={id}>{CONCEPT_TITLES[summary.path]}</h3>
+      <p className={summary.passed ? undefined : 'muted'}>
+        <code>{summary.path}</code>: {conceptVerdict(summary)}.
+      </p>
+      <div className="table-scroll" tabIndex={0} role="region" aria-labelledby={id}>
+        <table className="stats-table">
+          <thead>
+            <tr>
+              <th scope="col">Kanal</th>
+              <th scope="col">Aufrufe</th>
+              <th scope="col">„Starten“ geklickt</th>
+              <th scope="col">Klickrate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {summary.channels.map((row) => (
+              <tr key={row.channel}>
+                <th scope="row">{CHANNEL_LABELS[row.channel]}</th>
+                <td>{formatNumber(row.views)}</td>
+                <td>{formatNumber(row.clicks)}</td>
+                <td>{clickRate(row.views, row.clicks)}</td>
+              </tr>
+            ))}
+            <tr>
+              <th scope="row">Gesamt</th>
+              <td className="stats-table__total">{formatNumber(summary.views)}</td>
+              <td className="stats-table__total">{formatNumber(summary.clicks)}</td>
+              <td className="stats-table__total">{clickRate(summary.views, summary.clicks)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
@@ -144,6 +193,15 @@ export function OperatorStatsPage() {
               <li key={note}>{note}</li>
             ))}
           </ul>
+
+          <h2 id="stats-concepts">Testseiten</h2>
+          <p>
+            Seit Beginn des Tests, nach dem Kanal aus dem Link (<code>?k=anzeige</code>,{' '}
+            <code>?k=forum</code>, <code>?k=social</code>). {CONCEPT_GOAL} {CONCEPT_RULE}
+          </p>
+          {conceptSummaries(stats.data).map((summary, index) => (
+            <ConceptTable key={summary.path} summary={summary} index={index} />
+          ))}
 
           {others.length > 0 && (
             <>
