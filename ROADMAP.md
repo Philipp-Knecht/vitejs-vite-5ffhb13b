@@ -1,13 +1,35 @@
 # KaufCheck – Fahrplan
 
-Stand: 22.10.2026. Ziel: KaufCheck deckt den ganzen Weg eines Gebrauchtwagenkaufs ab – von der Planung über
-Suche, Prüfung, Besichtigung, Kauf und Zulassung bis zu Wartung und Wiederverkauf. Grundlage sind die offenen
-Punkte aus [TODO.md](TODO.md), die Roadmap im [README](README.md#roadmap) und ein Abgleich des Kaufablaufs mit
-dem Code.
+Stand: 17.12.2026 (Neuausrichtung, siehe Phasen); Etappen vom 22.10.2026. Ziel: KaufCheck deckt den
+ganzen Weg eines Gebrauchtwagenkaufs ab – von der Planung über Suche, Prüfung, Besichtigung, Kauf und
+Zulassung bis zu Wartung und Wiederverkauf. Grundlage sind die offenen Punkte aus [TODO.md](TODO.md), die
+Roadmap im [README](README.md#roadmap) und ein Abgleich des Kaufablaufs mit dem Code.
 
-Reihenfolge: Zuerst kommt, was nur Code braucht und Pro wertvoller macht. Was von Dritten abhängt (Zustimmung
-der Börsen, lizenzierte Daten), läuft parallel und blockiert nichts. Aufwand: **S** = 1–2 PRs, **M** = 3–5
+Reihenfolge der Etappen (bis 16.12.2026): Zuerst kam, was nur Code braucht und Pro wertvoller macht. Was
+von Dritten abhängt (Zustimmung der Börsen, lizenzierte Daten), läuft parallel und blockiert nichts. Aufwand: **S** = 1–2 PRs, **M** = 3–5
 PRs, **L** = mehrere Wochen.
+
+## Neuausrichtung (17.12.2026): Phasen
+
+KaufCheck hat trotz vieler Funktionen keine Nutzer. Seit dem 17.12.2026 gilt deshalb dieser Phasenplan
+vor den Etappen weiter unten (Begründung in [DECISIONS.md](DECISIONS.md#neuausrichtung-17122026)). Neuer
+Kern: „Privat ein Auto kaufen oder verkaufen – sicher bis zur Ummeldung“, zweiter Einstieg der Akku-Lotse
+für gebrauchte E-Autos. Jede Phase endet an einer Schwelle; die Schwellen 2 und 3 sind Vorschläge.
+
+| Phase                   | Inhalt                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Dauer      | Schwelle danach                                                                                                                                                      | Stand                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 0 – Prüfen              | Nutzungszahlen auf `/betreiber/zahlen`, zwei Testseiten mit „Starten“ (`/privat-kaufen-verkaufen`, `/e-auto-akku`), Vorschlag für Suchanzeigen und Forenbeiträge ([docs/phase-0-reichweite.md](docs/phase-0-reichweite.md))                                                                                                                                                                                                                                                                                     | 2 Wochen   | **Schwelle 1:** je Seite mindestens 300 Aufrufe und mindestens 10 % Klicks auf „Starten“. Verfehlen beide das Ziel: zuerst Kanäle und Partner statt neuer Funktionen | gebaut (#70–#72); Anzeigen und Beiträge entscheidet der Betreiber |
+| 1 – Gemeinsame Übergabe | Ein Kauf mit zwei Seiten: Einladungslink, Zugang ohne Konto für die zweite Seite, Rollen, Schritte. Kaufvertrag kostenlos, jede Seite füllt ihren Teil aus. Zahlungs-Leitfaden ohne Zahlungsabwicklung, Nachrichten auf bekannte Maschen prüfen, Übergabeprotokoll ohne Fotos, danach eVB, Ummeldung und „Mein Auto“. Ausweisnummer nur ins PDF, Daten der Gegenseite mit Löschfrist; Datenschutzerklärung und AGB ergänzen. Screenshot als Eingang der Prüfung, Teilen-Ziel der PWA. Trichter in der Statistik | 4–6 Wochen | **Schwelle 2:** mindestens 30 Käufe angelegt, davon mindestens 30 % mit zweiter Seite, mindestens 10 Übergaben                                                       | nur nach Schwelle 1 (Privatkauf-Seite) und Freigabe               |
+| 2 – Akku-Lotse          | Akku-Angaben im Modellwissen der E-Modelle (Garantie, Kapazität, bekannte Akku-Themen, jede mit Quelle), Akkuzustand an der Garantiegrenze einordnen, Ratgeberseite                                                                                                                                                                                                                                                                                                                                             | offen      | **Schwelle 3:** Partner und Kosten mit dem Betreiber geklärt                                                                                                         | nur nach Schwelle 1 (Akku-Seite) und Freigabe                     |
+| 3 – Geld                | Pro und Partnerlinks neu zuschneiden (eVB, FIN-Bericht, Akku-Test)                                                                                                                                                                                                                                                                                                                                                                                                                                              | offen      | –                                                                                                                                                                    | nur mit Zustimmung des Betreibers                                 |
+
+Gebaut wird nur, was Schwelle 1 erreicht. Erreichen beide Testseiten sie und hat die Akku-Seite die höhere
+Klickrate, kommt Phase 2 vor Phase 1; was dann für Phase 1 gilt, entscheidet der Betreiber. Die Dauer von
+Phase 2 und 3 wird erst nach Phase 1 geplant.
+
+**Was ruht:** Modellwissen für Verbrenner (0.3) bis der Kern Nutzer hat; Auto-Berater, Kostenbuch,
+Erinnerungen und Rechner bleiben online, bekommen aber keine neuen Funktionen; weitere Kategorien
+(Etappe 6) erst, wenn der Kern Nutzer hat.
 
 ## Erledigt
 
@@ -55,7 +77,10 @@ PRs, **L** = mehrere Wochen.
 | neu | Fahrzeugschein-Foto: Werte als Karte, Kfz-Steuer, Modellwissen, Fahrzeughistorie mit FIN       | #66       |
 | neu | Websuche im Assistenten: höchstens 2 Suchen, Quellen unter der Antwort, ohne Börsen            | #67       |
 | neu | Modell-Wunschliste: Modelle ohne Wissen zählen, Liste auf `/betreiber/modelle`                 | #69       |
-| neu | Nutzungszahlen für den Betreiber auf `/betreiber/zahlen`, Chat-Nachrichten werden gezählt      | dieser PR |
+| neu | Nutzungszahlen für den Betreiber auf `/betreiber/zahlen`, Chat-Nachrichten werden gezählt      | #70       |
+| neu | Testseiten für Kauf-Raum und Akku-Lotse: Aufrufe und Klicks auf „Starten“ je Kanal (Phase 0)   | #71       |
+| neu | Vorschlag für Suchanzeigen und Forenbeiträge zu den Testseiten (Phase 0)                       | #72       |
+| neu | Neuausrichtung in DECISIONS.md und ROADMAP.md                                                  | dieser PR |
 
 ## Arbeitsweise je Feature
 
@@ -70,12 +95,12 @@ PRs, **L** = mehrere Wochen.
 
 ## Etappe 0 – Laufendes abschließen
 
-| #   | Aufgabe                                                                                    | Aufwand | Abhängigkeit   |
-| --- | ------------------------------------------------------------------------------------------ | ------- | -------------- |
-| 0.1 | PR #15 (10 Modelle, Übergabedoku, Recherche-Werkzeuge) mergen und live prüfen              | S       | Freigabe       |
-| 0.2 | Stripe-Testkauf, Webhook bestätigen                                                        | –       | Betreiber      |
-| 0.3 | Modellwissen: Pakete A12–A21 (48 Modelle), dann 38 jüngere Modelle → ~125 Modellreihen     | L       | läuft parallel |
-| 0.4 | Auto-Berater mit mehr Modellen nachprüfen (Profil „7 Sitze“, Budget-Schätzung kalibrieren) | S       | nach A14–A16   |
+| #   | Aufgabe                                                                                    | Aufwand | Abhängigkeit             |
+| --- | ------------------------------------------------------------------------------------------ | ------- | ------------------------ |
+| 0.1 | PR #15 (10 Modelle, Übergabedoku, Recherche-Werkzeuge) mergen und live prüfen              | S       | Freigabe                 |
+| 0.2 | Stripe-Testkauf, Webhook bestätigen                                                        | –       | Betreiber                |
+| 0.3 | Modellwissen: Pakete A12–A21 (48 Modelle), dann 38 jüngere Modelle → ~125 Modellreihen     | L       | pausiert seit 17.12.2026 |
+| 0.4 | Auto-Berater mit mehr Modellen nachprüfen (Profil „7 Sitze“, Budget-Schätzung kalibrieren) | S       | pausiert (hängt an 0.3)  |
 
 ## Etappe 1 – Kosten vor dem Kauf
 
@@ -144,7 +169,7 @@ PRs, **L** = mehrere Wochen.
 
 Verträge und Datenbank sind für weitere Kategorien vorbereitet. Der Betreiber hat weitere Kategorien am
 15.10.2026 freigegeben; sie kommen nach Etappe 1–3. Naheliegend sind Motorräder, Wohnmobile/Wohnwagen und
-Transporter (Wettbewerb W13).
+Transporter (Wettbewerb W13). Seit der Neuausrichtung (17.12.2026) erst, wenn der Kern Nutzer hat.
 
 ## Wettbewerbsabgleich (16.10.2026)
 
@@ -178,5 +203,10 @@ Etappe 4 (4.3, 4.4, 4.7).
 
 ## Reihenfolge
 
-0 → 2.1 + 2.4 → 1.1/1.2 → 2.2 → 3.1/3.2 → Rest; 0.3 läuft im Hintergrund mit. Neue Features gehen vor
-mehr Modellwissen.
+Seit 17.12.2026: Phase 0 → Schwelle 1 → Phase 1 → Schwelle 2 → Phase 2 → Schwelle 3 → Phase 3. Gebaut wird
+nur, was Schwelle 1 erreicht; erreichen beide Testseiten sie und hat die Akku-Seite die höhere Klickrate, kommt
+Phase 2 vor Phase 1 (die Reihenfolge danach entscheidet der Betreiber). Verfehlen beide Testseiten Schwelle 1:
+Kanäle und Partner statt neuer Funktionen.
+
+Bis 16.12.2026: 0 → 2.1 + 2.4 → 1.1/1.2 → 2.2 → 3.1/3.2 → Rest; 0.3 läuft im Hintergrund mit. Neue
+Features gehen vor mehr Modellwissen.
