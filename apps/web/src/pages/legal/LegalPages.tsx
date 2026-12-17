@@ -69,7 +69,7 @@ export function ImprintPage() {
   );
 }
 
-const PRIVACY_POLICY_DATE = '6. Dezember 2026';
+const PRIVACY_POLICY_DATE = '17. Dezember 2026';
 // For customers in the EEA, Anthropic's contracting party is Anthropic Ireland, Limited
 // (https://www.anthropic.com/legal/commercial-terms).
 const ANTHROPIC = 'Anthropic (Anthropic Ireland, Limited)';
