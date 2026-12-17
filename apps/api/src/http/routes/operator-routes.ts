@@ -1,4 +1,8 @@
-import type { ModelDemandPruneResponse, ModelDemandResponse } from '@kaufcheck/shared';
+import type {
+  ModelDemandPruneResponse,
+  ModelDemandResponse,
+  OperatorStatsResponse,
+} from '@kaufcheck/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Actor } from '../../application/actor';
 import { MODEL_DEMAND_MAX_FREE_TEXT_ROWS } from '../../application/model-demand-service';
@@ -12,7 +16,7 @@ export function isOperator(actor: Actor, operatorEmails: readonly string[]): boo
 
 /** The operator's pages; to everyone else they do not exist. */
 export function operatorRoutes(app: FastifyInstance, services: Services): void {
-  const { modelDemand, config } = services;
+  const { modelDemand, operatorStats, config } = services;
   const operatorOnly = (request: FastifyRequest): Promise<void> =>
     isOperator(request.actor, config.operatorEmails)
       ? Promise.resolve()
@@ -40,6 +44,15 @@ export function operatorRoutes(app: FastifyInstance, services: Services): void {
     async (request, reply) => {
       await modelDemand.remove(request.params.key);
       return reply.status(204).send();
+    },
+  );
+
+  app.get(
+    '/api/operator/stats',
+    { preHandler: operatorOnly },
+    async (_request, reply): Promise<OperatorStatsResponse> => {
+      reply.header('cache-control', 'private, no-store');
+      return operatorStats.weekly();
     },
   );
 }

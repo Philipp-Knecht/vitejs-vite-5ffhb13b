@@ -135,6 +135,9 @@ describe('HTTP security', () => {
     expect(ok.statusCode).toBe(204);
     const invalid = await client.post('/api/events', { name: 'page_scrolled', props: {} });
     expect(invalid.statusCode).toBe(400);
+    // Counted by the server where it happens; a client cannot add to it.
+    const serverSide = await client.post('/api/events', { name: 'chat_message_sent' });
+    expect(serverSide.statusCode).toBe(204);
     const stored = await built.services.db.analyticsEvent.findMany();
     expect(stored).toHaveLength(1);
     expect(stored[0]?.name).toBe('seller_questions_copied');

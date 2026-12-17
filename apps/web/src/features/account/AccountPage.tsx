@@ -263,6 +263,10 @@ export function AccountPage() {
             <Link to="/betreiber/modelle">Modell-Wunschliste</Link>: Modelle, nach denen gefragt
             wurde und zu denen KaufCheck noch kein Modellwissen hat.
           </p>
+          <p>
+            <Link to="/betreiber/zahlen">Nutzungszahlen</Link>: Besuche, Prüfungen, Nachrichten an
+            den Assistenten und neue Konten der letzten 13 Wochen.
+          </p>
         </section>
       )}
 

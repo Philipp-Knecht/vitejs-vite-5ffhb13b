@@ -572,6 +572,59 @@
   font-weight: 600;
 }
 
+/* ---------- Operator numbers ---------- */
+.stats-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-table th,
+.stats-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--c-border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.stats-table thead th {
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  font-weight: 650;
+}
+
+/* The event's name stays in view while the weeks scroll. */
+.stats-table tbody th,
+.stats-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 150px;
+  max-width: 220px;
+  background: var(--c-surface);
+  text-align: left;
+  white-space: normal;
+}
+
+.stats-table tbody th,
+.stats-table thead th:first-child {
+  border-right: 1px solid var(--c-border);
+}
+
+.stats-table tbody th {
+  font-weight: 550;
+}
+
+.stats-table__zero {
+  color: var(--c-text-2);
+}
+
+.stats-table__total {
+  font-weight: 700;
+}
+
 /* ---------- Comparison ---------- */
 .compare-table {
   width: 100%;

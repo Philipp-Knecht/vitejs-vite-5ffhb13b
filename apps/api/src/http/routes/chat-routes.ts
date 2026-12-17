@@ -18,7 +18,7 @@ import { ensureAnonymousId } from '../request-context';
  * but the daily count.
  */
 export function chatRoutes(app: FastifyInstance, services: Services): void {
-  const { chat, config } = services;
+  const { chat, config, analytics } = services;
   app.post(
     '/api/chat',
     {
@@ -42,6 +42,11 @@ export function chatRoutes(app: FastifyInstance, services: Services): void {
         request.actor,
         clientAddress(request, config.clientIpHeader),
         body.photo,
+      );
+      analytics.track(
+        'chat_message_sent',
+        { source: body.photo ? 'photo' : 'text' },
+        request.actor,
       );
 
       const controller = new AbortController();

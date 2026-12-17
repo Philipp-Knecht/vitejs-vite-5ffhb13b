@@ -7,6 +7,7 @@ import type {
   MeDto,
   ModelDemandPruneResponse,
   ModelDemandResponse,
+  OperatorStatsResponse,
   OrderCreated,
   OrderDto,
   OrderRequest,
@@ -54,6 +55,7 @@ export const queryKeys = {
   comparison: (ids: readonly string[]) => ['comparison', ...ids] as const,
   order: (number: string) => ['order', number] as const,
   modelDemand: ['model-demand'] as const,
+  operatorStats: ['operator-stats'] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -305,6 +307,15 @@ export function usePruneModelDemand() {
   return useMutation({
     mutationFn: () => api.post<ModelDemandPruneResponse>('/api/operator/model-demand/prune', {}),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.modelDemand }),
+  });
+}
+
+/** The operator's weekly numbers. */
+export function useOperatorStats(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.operatorStats,
+    queryFn: ({ signal }) => api.get<OperatorStatsResponse>('/api/operator/stats', signal),
+    enabled,
   });
 }
 

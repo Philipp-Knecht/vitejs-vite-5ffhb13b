@@ -69,7 +69,7 @@ export function ImprintPage() {
   );
 }
 
-const PRIVACY_POLICY_DATE = '6. Dezember 2026';
+const PRIVACY_POLICY_DATE = '17. Dezember 2026';
 // For customers in the EEA, Anthropic's contracting party is Anthropic Ireland, Limited
 // (https://www.anthropic.com/legal/commercial-terms).
 const ANTHROPIC = 'Anthropic (Anthropic Ireland, Limited)';
@@ -366,15 +366,18 @@ export function PrivacyPage() {
             Chat, der {CHAT_RETENTION_DAYS} Tage lang keine neue Nachricht bekommt, wird gelöscht,
             sobald du KaufCheck danach wieder öffnest. Im Menü kannst du einzelne Chats oder alle
             löschen; beim Abmelden löschen wir sie auf dem Gerät. Auf unserem Server speichern wir
-            vom Gespräch nichts; wir zählen nur, wie viele Nachrichten dein Browser (Kennung
-            kc_anon) oder dein Konto am Tag schickt. Damit niemand das Tageslimit umgeht, indem er
-            die Kennung löscht oder neue Konten anlegt, zählen wir ohne Pro außerdem die Nachrichten
-            je Internetanschluss (bei IPv6 auch je Adressbereich): Dafür speichern wir keine
+            vom Gespräch nichts; wir zählen, wie viele Nachrichten dein Browser (Kennung kc_anon)
+            oder dein Konto am Tag schickt. Damit niemand das Tageslimit umgeht, indem er die
+            Kennung löscht oder neue Konten anlegt, zählen wir ohne Pro außerdem die Nachrichten je
+            Internetanschluss (bei IPv6 auch je Adressbereich): Dafür speichern wir keine
             IP-Adresse, sondern nur mit einem geheimen Schlüssel gebildete Prüfwerte, die jeden Tag
             wechseln (Rechtsgrundlage: unser berechtigtes Interesse, Missbrauch und Kosten zu
-            begrenzen, Art. 6 Abs. 1 lit. f DSGVO). Alle Zähler löschen wir nach sieben Tagen. Fügst
-            du den Text eines Inserats ein, prüft KaufCheck ihn automatisch: Das ist eine Prüfung
-            wie unter „Geprüfte Inserate“ beschrieben und zählt als eine deiner Prüfungen im Monat.
+            begrenzen, Art. 6 Abs. 1 lit. f DSGVO). Diese Zähler löschen wir nach sieben Tagen.
+            {features?.analytics !== false &&
+              ' Außerdem zählt die Nutzungsstatistik (siehe oben, Rechtsgrundlage dort) jede Nachricht als Ereignis, ohne ihren Inhalt und ohne Kennung.'}{' '}
+            Fügst du den Text eines Inserats ein, prüft KaufCheck ihn automatisch: Das ist eine
+            Prüfung wie unter „Geprüfte Inserate“ beschrieben und zählt als eine deiner Prüfungen im
+            Monat.
             {!chat.isMock &&
               ' Der Anbieter kann die Daten außerhalb der EU verarbeiten; die Übermittlung erfolgt auf Grundlage geeigneter Garantien wie der EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO).'}{' '}
             Rechtsgrundlage ist die Bereitstellung des angefragten Dienstes (Art. 6 Abs. 1 lit. b
