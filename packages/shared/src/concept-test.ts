@@ -10,6 +10,22 @@ export type ConceptPage = (typeof CONCEPT_PAGES)[number];
 export const CONCEPT_CHANNELS = ['anzeige', 'forum', 'social', 'direkt'] as const;
 export type ConceptChannel = (typeof CONCEPT_CHANNELS)[number];
 
+/** The two events of a test page; both carry `path` and `channel`. */
+export const CONCEPT_EVENTS = ['concept_page_view', 'concept_start_clicked'] as const;
+
+/** A test page event names a test page and a known channel; anything else is not stored. */
+export function isValidConceptEvent(
+  name: string,
+  props: { path?: unknown; channel?: unknown } | undefined,
+): boolean {
+  if (!(CONCEPT_EVENTS as readonly string[]).includes(name)) return true;
+  return (
+    typeof props?.path === 'string' &&
+    isConceptPage(props.path) &&
+    (CONCEPT_CHANNELS as readonly unknown[]).includes(props.channel)
+  );
+}
+
 /** A page passes when both are reached: enough visits, and enough of them start. */
 export const CONCEPT_THRESHOLDS = { views: 300, clickRate: 0.1 } as const;
 
@@ -27,7 +43,5 @@ export function conceptChannel(search: string): ConceptChannel {
 
 /** Whether a page reached both thresholds. */
 export function conceptPassed(views: number, clicks: number): boolean {
-  return (
-    views >= CONCEPT_THRESHOLDS.views && views > 0 && clicks / views >= CONCEPT_THRESHOLDS.clickRate
-  );
+  return views >= CONCEPT_THRESHOLDS.views && clicks / views >= CONCEPT_THRESHOLDS.clickRate;
 }

@@ -1,5 +1,6 @@
 import {
   AnalyticsEventRequestSchema,
+  isValidConceptEvent,
   SERVER_ANALYTICS_EVENTS,
   type PublicConfig,
 } from '@kaufcheck/shared';
@@ -87,8 +88,9 @@ export function systemRoutes(app: FastifyInstance, services: Services): void {
         name: raw.name,
         props: AnalyticsService.sanitize(raw.props),
       });
-      // Server-side events are counted where they happen, never on a client's word.
-      if (!SERVER_ANALYTICS_EVENTS.has(body.name)) {
+      // Server-side events are counted where they happen, never on a client's word; a test page
+      // event must name a test page and a known channel.
+      if (!SERVER_ANALYTICS_EVENTS.has(body.name) && isValidConceptEvent(body.name, body.props)) {
         analytics.track(body.name, body.props, request.actor);
       }
       return reply.status(204).send();

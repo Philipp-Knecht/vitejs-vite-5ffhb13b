@@ -40,18 +40,17 @@ export function EvBatteryConceptPage() {
       intro={
         <>
           <p>
-            Beim gebrauchten Elektroauto ist der Akku die große Unbekannte. Hier steht, welche
-            Garantie üblich ist, welche Werte der ADAC als Richtwert nennt, wie du den Akku testen
-            lassen kannst und was du den Verkäufer fragst.
+            Beim gebrauchten Elektroauto ist der Akku die große Unbekannte. Hier stehen die übliche
+            Garantie, die Richtwerte des ADAC, Akku-Tests und deine Fragen an den Verkäufer.
           </p>
           <ConceptStart
             path={EV_BATTERY_CONCEPT_PATH}
             missing="Den Akku-Lotsen"
             plan={
               <p>
-                Wir bauen einen <strong>Akku-Lotsen</strong>: Du wählst das Modell oder fügst das
-                Inserat ein und siehst die Akku-Garantie des Herstellers mit Quelle, die passenden
-                Fragen an den Verkäufer und wie ein genannter Akkuzustand einzuordnen ist.
+                Wir bauen einen <strong>Akku-Lotsen</strong>: Zu Modell oder Inserat soll er dir die
+                Akku-Garantie des Herstellers mit Quelle zeigen, die passenden Fragen an den
+                Verkäufer und wie ein genannter Akkuzustand einzuordnen ist.
               </p>
             }
             alternatives={[
@@ -82,12 +81,12 @@ export function EvBatteryConceptPage() {
       <h2 id="zustand">Akkuzustand (SoH) einordnen</h2>
       <p>
         Der Akkuzustand – englisch „State of Health“, kurz SoH – sagt, wie viel der ursprünglichen
-        Kapazität noch da ist. Nach Einschätzung der ADAC-Experten sollte er etwa diese Werte haben
-        (<Source href={ADAC_USED_EV}>ADAC</Source>):
+        Kapazität noch da ist. Nach Einschätzung der ADAC-Experten sollte er mindestens diese Werte
+        haben (<Source href={ADAC_USED_EV}>ADAC</Source>):
       </p>
-      <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="soh-caption">
+      <div className="table-scroll">
         <table className="concept-table">
-          <caption id="soh-caption">Richtwerte des ADAC für den Akkuzustand</caption>
+          <caption>Richtwerte des ADAC für den Akkuzustand</caption>
           <thead>
             <tr>
               <th scope="col">Laufleistung</th>
@@ -117,7 +116,8 @@ export function EvBatteryConceptPage() {
         </li>
         <li>
           <strong>Schnelltest:</strong> Ein Diagnosegerät an der OBD-Schnittstelle analysiert in
-          etwa 15 Minuten das Batterie-Managementsystem.
+          etwa 15 Minuten das Batterie-Managementsystem (
+          <Source href={ADAC_HESSEN_THUERINGEN}>ADAC Hessen-Thüringen</Source>).
         </li>
         <li>
           <strong>Dauertest:</strong> genauer. Du startest mit vollem Akku und hast sieben Tage
@@ -126,7 +126,7 @@ export function EvBatteryConceptPage() {
         </li>
         <li>
           Der ADAC bietet mit dem Partner Aviloo einen herstellerunabhängigen Batteriecheck an (
-          <Source href={ADAC_USED_EV}>ADAC</Source>); Ort und Preis nennt dein ADAC-Regionalclub.
+          <Source href={ADAC_USED_EV}>ADAC</Source>).
         </li>
         <li>
           Prüfprotokolle aus der Werkstatt zusammen mit dem Scheckheft schaffen Vertrauen; fehlen

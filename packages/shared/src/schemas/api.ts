@@ -492,7 +492,6 @@ export const OperatorStatsResponseSchema = z.object({
       perWeek: z.array(z.number().int().nonnegative()),
     }),
   ),
-  /** `ANALYTICS_ENABLED`: without it, no event is counted. */
   /** Test pages: visits and clicks on „Starten“ per channel, since the test began. */
   concepts: z.array(
     z.object({
@@ -502,6 +501,7 @@ export const OperatorStatsResponseSchema = z.object({
       clicks: z.number().int().nonnegative(),
     }),
   ),
+  /** `ANALYTICS_ENABLED`: without it, no event is counted. */
   analytics: z.boolean(),
 });
 export type OperatorStatsResponse = z.infer<typeof OperatorStatsResponseSchema>;

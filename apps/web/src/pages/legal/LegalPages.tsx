@@ -301,7 +301,7 @@ export function PrivacyPage() {
             du gekommen bist (etwa „anzeige“ oder „forum“). Sendet dein Browser „Do Not Track“ oder
             „Global Privacy Control“, zählen wir nichts. Die Ereignisse löschen wir nach spätestens
             400 Tagen. Rechtsgrundlage ist unser berechtigtes Interesse an einem funktionierenden
-            Angebot (Art. 6 Abs. 1 lit. f DSGVO).
+            Angebot und daran, es nach dem Bedarf weiterzuentwickeln (Art. 6 Abs. 1 lit. f DSGVO).
           </p>
         </>
       )}

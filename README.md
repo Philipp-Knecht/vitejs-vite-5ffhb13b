@@ -600,7 +600,9 @@ bald“. They are prerendered but `noindex` and not in the sitemap. Each visit c
 parameter of the link (`?k=anzeige`, `?k=forum`, `?k=social`), anything else counts as `direkt`.
 `/betreiber/zahlen` shows visits, clicks and click rate per page and channel since the test began,
 against the goal of 300 visits and a 10 % click rate (`CONCEPT_THRESHOLDS` in
-`packages/shared/src/concept-test.ts`).
+`packages/shared/src/concept-test.ts`). The browser sends these events, so anyone can post them;
+`/api/events` stores them only for a test page and a known channel, and crawlers (user agent) are
+not counted. Compare the `anzeige` row with the clicks the ad platform reports.
 
 ## Model wish list
 

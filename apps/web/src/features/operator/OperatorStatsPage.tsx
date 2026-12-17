@@ -80,7 +80,7 @@ function ConceptTable({ summary, index }: { summary: ConceptSummary; index: numb
     <>
       <h3 id={id}>{CONCEPT_TITLES[summary.path]}</h3>
       <p className={summary.passed ? undefined : 'muted'}>
-        <code>{summary.path}</code>: {conceptVerdict(summary)}.
+        <code>{summary.path}</code> – {conceptVerdict(summary)}.
       </p>
       <div className="table-scroll" tabIndex={0} role="region" aria-labelledby={id}>
         <table className="stats-table">

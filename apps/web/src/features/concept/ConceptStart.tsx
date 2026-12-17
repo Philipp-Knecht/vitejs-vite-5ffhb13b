@@ -15,6 +15,18 @@ function currentChannel() {
 }
 
 /**
+ * Search engine and ad crawlers render the page too; they are not visitors. „bot/“ catches
+ * Googlebot/, bingbot/, Applebot/ …, but not phones with „bot“ in their name.
+ */
+const CRAWLER =
+  /bot\/|adsbot|crawl|spider|slurp|mediapartners|google-inspectiontool|lighthouse|facebookexternalhit/i;
+
+function countConcept(name: 'concept_page_view' | 'concept_start_clicked', path: ConceptPage) {
+  if (typeof navigator !== 'undefined' && CRAWLER.test(navigator.userAgent)) return;
+  track(name, { path, channel: currentChannel() });
+}
+
+/**
  * The test of a planned feature: says plainly that it is still being built, and counts the
  * visit and the click on „Starten“ – nothing about the visitor. After the click it says
  * „Kommt bald“ and points to what already works.
@@ -28,20 +40,20 @@ export function ConceptStart({
   path: ConceptPage;
   /** What the feature will do, one or two sentences. */
   plan: ReactNode;
-  /** The feature as the subject of „… gibt es noch nicht“. */
+  /** The feature as the object of „… gibt es noch nicht“, e.g. „Den Akku-Lotsen“. */
   missing: string;
   alternatives: ConceptAlternative[];
 }) {
   const [started, setStarted] = useState(false);
   const done = useRef<HTMLDivElement>(null);
 
-  useEffect(() => track('concept_page_view', { path, channel: currentChannel() }), [path]);
+  useEffect(() => countConcept('concept_page_view', path), [path]);
   useEffect(() => {
     if (started) done.current?.focus();
   }, [started]);
 
   const start = () => {
-    track('concept_start_clicked', { path, channel: currentChannel() });
+    countConcept('concept_start_clicked', path);
     setStarted(true);
   };
 
@@ -69,8 +81,9 @@ export function ConceptStart({
         <>
           <div className="concept-start__plan">{plan}</div>
           <p className="concept-start__note">
-            Mit „Starten“ zeigst du uns, dass du das nutzen würdest. Wir zählen nur den Klick und
-            über welchen Link du gekommen bist – nichts über dich.
+            Mit „Starten“ zeigst du uns, dass du das nutzen würdest. Wir zählen nur den Aufruf
+            dieser Seite und den Klick – und ob du über eine Anzeige, ein Forum oder soziale Medien
+            gekommen bist. Nichts über dich.
           </p>
           <Button onClick={start}>Starten</Button>
         </>

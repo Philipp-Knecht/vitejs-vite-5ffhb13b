@@ -102,14 +102,6 @@ test('a visit and a click on „Starten“ are counted with the channel, nothing
       props: { path: '/privat-kaufen-verkaufen', channel: 'direkt' },
     });
 
-  await page.setViewportSize({ width: 320, height: 640 });
-  await expectNoHorizontalScroll(page);
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  expect(results.violations.map((violation) => violation.id)).toEqual([]);
-  await page.setViewportSize({ width: 1280, height: 800 });
-
   // The operator sees the visits and clicks per page and channel.
   await register(page, OPERATOR);
   await page.goto('/betreiber/zahlen');
@@ -124,7 +116,7 @@ test('a visit and a click on „Starten“ are counted with the channel, nothing
     '1',
     '100 %',
   ]);
-  await expect(page.getByText(/Ziel noch nicht erreicht: 1 von 300 Aufrufen/)).toHaveCount(2);
+  await expect(page.getByText(/Ziel noch nicht erreicht \(1 von 300 Aufrufen/)).toHaveCount(2);
   const sale = page.getByRole('region', {
     name: 'Privat kaufen und verkaufen (gemeinsamer Kauf-Raum)',
   });
@@ -139,4 +131,19 @@ test('a visit and a click on „Starten“ are counted with the channel, nothing
   expect(copied).toMatch(
     /\nGebrauchtes E-Auto: Akku einschätzen \(Akku-Lotse\); Forum; 1; 1; 100\s%\n/,
   );
+
+  // Last, since each visit counts: both pages on a small phone.
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ['/privat-kaufen-verkaufen', '/e-auto-akku']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(
+      results.violations.map((violation) => violation.id),
+      path,
+    ).toEqual([]);
+  }
 });

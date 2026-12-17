@@ -102,14 +102,31 @@ describe("the operator's numbers", () => {
         { name: 'concept_page_view', props: { path: '/e-auto-akku' } },
       ],
     });
-    // The page sends its visits itself.
+    // The page sends its visits itself; a visit of another page or channel is not stored.
     const visitor = new TestClient(built.app);
+    const foreign = await visitor.post('/api/events', {
+      name: 'concept_page_view',
+      props: { path: '/kaufvertrag', channel: 'forum' },
+    });
+    expect(foreign.statusCode).toBe(204);
     const sent = await visitor.post('/api/events', {
       name: 'concept_page_view',
       props: { path: '/privat-kaufen-verkaufen', channel: 'anzeige' },
     });
     expect(sent.statusCode).toBe(204);
-    await vi.waitFor(async () => expect(await db.analyticsEvent.count()).toBe(9));
+    const sentVisits = () =>
+      db.analyticsEvent.count({
+        where: { props: { path: ['path'], equals: '/privat-kaufen-verkaufen' } },
+      });
+    await vi.waitFor(async () => expect(await sentVisits()).toBe(2));
+    // Events are written in the background: give a wrongly accepted one time to land.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(await db.analyticsEvent.count()).toBe(9);
+    expect(
+      await db.analyticsEvent.count({
+        where: { props: { path: ['path'], equals: '/kaufvertrag' } },
+      }),
+    ).toBe(0);
 
     const { concepts } = await stats(operator);
     expect(concepts).toHaveLength(8);

@@ -26,17 +26,18 @@ export function PrivateSaleConceptPage() {
       intro={
         <>
           <p>
-            Beim privaten Autokauf klären Käufer und Verkäufer alles selbst: Zustand, Vertrag,
-            Bezahlung, Übergabe und Ummeldung. Hier steht kurz, worauf ihr beide achtet.
+            Beim privaten Autokauf klären Käufer und Verkäufer alles selbst. Hier steht kurz, worauf
+            ihr beide achten solltet – bis zur Ummeldung.
           </p>
           <ConceptStart
             path={PRIVATE_SALE_CONCEPT_PATH}
             missing="Den gemeinsamen Kauf-Raum"
             plan={
               <p>
-                Wir bauen einen <strong>gemeinsamen Kauf-Raum</strong>: Käufer und Verkäufer sehen
-                dieselben Fahrzeugdaten, Fragen und Antworten, füllen den Kaufvertrag zusammen aus
-                und bestätigen die Übergabe. Die andere Seite braucht kein Konto, nur den Link.
+                Wir bauen einen <strong>gemeinsamen Kauf-Raum</strong>: Käufer und Verkäufer sollen
+                dort dieselben Fahrzeugdaten, Fragen und Antworten sehen, den Kaufvertrag zusammen
+                ausfüllen und die Übergabe bestätigen. Die andere Seite soll dafür nur einen Link
+                brauchen, kein Konto.
               </p>
             }
             alternatives={[
@@ -95,13 +96,18 @@ export function PrivateSaleConceptPage() {
         </li>
         <li>
           Vorsicht bei einer Spedition statt Abholung, einem Scheck über mehr als den Kaufpreis oder
-          einem vorgeschlagenen Treuhanddienst – typische Maschen (Polizeiliche Kriminalprävention:{' '}
+          einem Bargeldtransfer an eine angebliche „Treuhandperson“ – typische Maschen (Polizeiliche
+          Kriminalprävention:{' '}
           <Source href="https://www.polizei-beratung.de/themen-und-tipps/sicherer-autokauf/betrug-beim-autoverkauf/fahrzeuguebergabe-an-dritte/">
             Übergabe an Dritte
           </Source>
           ,{' '}
           <Source href="https://www.polizei-beratung.de/themen-und-tipps/sicherer-autokauf/betrug-beim-autoverkauf/scheckbetrug/">
             Scheckbetrug
+          </Source>
+          ;{' '}
+          <Source href="https://www.adac.de/rund-ums-fahrzeug/auto-kaufen-verkaufen/kauftipps/auto-sicher-bezahlen/">
+            ADAC: Auto sicher bezahlen
           </Source>
           ).
         </li>

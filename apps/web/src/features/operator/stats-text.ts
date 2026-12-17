@@ -58,6 +58,7 @@ export const STATS_NOTES: readonly string[] = [
   'Nachrichten an den Assistenten zählen erst seit Dezember 2026, auch solche, auf die keine Antwort kam.',
   '„Konto angelegt“ zählt nur Konten, die es noch gibt.',
   'Gezählt wird ohne Kennung: Wer zehnmal kommt, zählt zehnmal.',
+  'Testseiten: Deine eigenen Besuche zählen mit (unter „Direkt“), außer du öffnest sie mit „Do Not Track“. Wer will, kann die Zähler auch fälschen; vergleiche die Zeile „Anzeige“ mit den Klicks, die die Werbeplattform zählt.',
 ];
 
 /** The test pages, named after the feature they test. */
@@ -75,7 +76,7 @@ export const CHANNEL_LABELS: Record<ConceptChannel, string> = {
 
 export const CONCEPT_GOAL = `Ziel je Seite: mindestens ${formatNumber(CONCEPT_THRESHOLDS.views)} Aufrufe und ${formatNumber(CONCEPT_THRESHOLDS.clickRate * 100)} % Klickrate auf „Starten“.`;
 export const CONCEPT_RULE =
-  'Verfehlen beide Seiten das Ziel, sind Kanäle und Partner dran, nicht neue Funktionen.';
+  'Verfehlen beide Seiten das Ziel, arbeiten wir zuerst an Kanälen und Partnern statt an neuen Funktionen.';
 
 type ConceptRow = OperatorStatsResponse['concepts'][number];
 
@@ -105,15 +106,19 @@ export function conceptSummaries(stats: OperatorStatsResponse): ConceptSummary[]
 
 const percent = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 1 });
 
-/** Clicks per visit, „–“ without visits. */
+/**
+ * Clicks per visit, „–“ without visits. Rounded down, so a rate just below the goal never
+ * reads as the goal.
+ */
 export function clickRate(views: number, clicks: number): string {
-  return views > 0 ? percent.format(clicks / views) : '–';
+  return views > 0 ? percent.format(Math.floor((clicks / views) * 1000) / 1000) : '–';
 }
 
 export function conceptVerdict(summary: ConceptSummary): string {
-  return summary.passed
-    ? 'Ziel erreicht'
-    : `Ziel noch nicht erreicht: ${formatNumber(summary.views)} von ${formatNumber(CONCEPT_THRESHOLDS.views)} Aufrufen, Klickrate ${clickRate(summary.views, summary.clicks)}`;
+  if (summary.passed) return 'Ziel erreicht';
+  const views = `${formatNumber(summary.views)} von ${formatNumber(CONCEPT_THRESHOLDS.views)} Aufrufen`;
+  const rate = `Klickrate ${clickRate(summary.views, summary.clicks)}, Ziel ${formatNumber(CONCEPT_THRESHOLDS.clickRate * 100)} %`;
+  return `Ziel noch nicht erreicht (${views}, ${rate})`;
 }
 
 /** Column heading of a week: its Monday, the current week by name. */

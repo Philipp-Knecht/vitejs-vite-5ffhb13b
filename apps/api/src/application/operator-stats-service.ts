@@ -1,6 +1,7 @@
 import {
   ANALYTICS_EVENTS,
   CONCEPT_CHANNELS,
+  CONCEPT_EVENTS,
   CONCEPT_PAGES,
   germanDay,
   type OperatorStatKey,
@@ -65,7 +66,8 @@ export class OperatorStatsService {
       this.db.$queryRaw<{ name: string; path: string; channel: string; count: number }[]>`
         SELECT name, props->>'path' AS path, props->>'channel' AS channel, count(*)::int AS count
         FROM "AnalyticsEvent"
-        WHERE name = ANY(${['concept_page_view', 'concept_start_clicked']})
+        WHERE name = ANY(${[...CONCEPT_EVENTS]})
+          AND props->>'path' = ANY(${[...CONCEPT_PAGES]})
         GROUP BY 1, 2, 3`,
     ]);
 
