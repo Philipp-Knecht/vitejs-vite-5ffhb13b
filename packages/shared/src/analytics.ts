@@ -27,6 +27,8 @@ export const ANALYTICS_EVENTS = [
   'reminder_enabled',
   'affiliate_clicked',
   'chat_message_sent',
+  'concept_page_view',
+  'concept_start_clicked',
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];
@@ -55,6 +57,7 @@ export const ANALYTICS_PROP_KEYS = [
   'plan',
   'aiStatus',
   'path',
+  'channel',
 ] as const;
 
 export type AnalyticsPropKey = (typeof ANALYTICS_PROP_KEYS)[number];

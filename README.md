@@ -573,13 +573,14 @@ tachographs are left out).
 ## Analytics configuration
 
 First-party and cookieless: only an event name, a timestamp and a few allowlisted properties
-(`source`, `errorCode`, `placement`, `count`, `plan`, `aiStatus`, `path`) are stored – no user
+(`source`, `errorCode`, `placement`, `count`, `plan`, `aiStatus`, `path`, `channel`) are stored – no user
 ids, IP addresses or free text. The browser sends nothing when „Do Not Track“ or „Global Privacy
 Control“ is set. Events: `landing_page_view`, `listing_analysis_started`, `listing_analysis_completed`,
 `listing_analysis_failed` (recorded by the server), `seller_questions_copied`,
 `seller_message_created`, `checklist_started`, `listing_saved`, `search_saved`, `comparison_created`,
 `pro_clicked`, `car_search_started`, `platform_search_opened`, `recall_check_opened`, `analysis_pdf_downloaded`, `negotiation_message_copied`, `owned_car_added`, `sale_contract_created`, `listing_text_created`, `service_history_pdf_downloaded`, `reminder_enabled`, `affiliate_clicked`,
-`chat_message_sent` (recorded by the server, `source` `text` or `photo`, never the content).
+`chat_message_sent` (recorded by the server, `source` `text` or `photo`, never the content),
+`concept_page_view`, `concept_start_clicked` (see „Test pages“ below).
 `POST /api/events` ignores the events the server records itself (`SERVER_ANALYTICS_EVENTS`), so a
 script cannot inflate them. Disable with `ANALYTICS_ENABLED=false`. Events are kept for 400 days.
 
@@ -591,6 +592,17 @@ the `User` table, so deleted ones are missing. Directly in the database, for exa
 ```sql
 SELECT name, date_trunc('day', "createdAt") AS day, count(*) FROM "AnalyticsEvent" GROUP BY 1, 2 ORDER BY 2 DESC;
 ```
+
+**Test pages (Phase 0).** `/privat-kaufen-verkaufen` and `/e-auto-akku` are short guides that also
+describe a planned feature, marked „In Arbeit“, with a „Starten“ button that only says „Kommt
+bald“. They are prerendered but `noindex` and not in the sitemap. Each visit counts
+`concept_page_view`, each click `concept_start_clicked`, with `path` and `channel`: the `k` query
+parameter of the link (`?k=anzeige`, `?k=forum`, `?k=social`), anything else counts as `direkt`.
+`/betreiber/zahlen` shows visits, clicks and click rate per page and channel since the test began,
+against the goal of 300 visits and a 10 % click rate (`CONCEPT_THRESHOLDS` in
+`packages/shared/src/concept-test.ts`). The browser sends these events, so anyone can post them;
+`/api/events` stores them only for a test page and a known channel, and crawlers (user agent) are
+not counted. Compare the `anzeige` row with the clicks the ad platform reports.
 
 ## Model wish list
 

@@ -1,5 +1,8 @@
 import {
   ANALYTICS_EVENTS,
+  CONCEPT_CHANNELS,
+  CONCEPT_EVENTS,
+  CONCEPT_PAGES,
   germanDay,
   type OperatorStatKey,
   type OperatorStatsResponse,
@@ -42,7 +45,7 @@ export class OperatorStatsService {
     const roughly = new Date(Date.parse(`${firstMonday}T00:00:00Z`) - DAY_MS);
     const names = [...ANALYTICS_EVENTS];
 
-    const [events, accounts] = await Promise.all([
+    const [events, accounts, concepts] = await Promise.all([
       this.db.$queryRaw<{ name: string; day: string; count: number }[]>`
         SELECT name,
                to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Berlin', 'YYYY-MM-DD') AS day,
@@ -59,6 +62,13 @@ export class OperatorStatsService {
         WHERE "createdAt" >= ${roughly}
           AND ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Berlin' >= CAST(${firstMonday} AS date)
         GROUP BY 1`,
+      // The test pages count from their first visit on, not only in these weeks.
+      this.db.$queryRaw<{ name: string; path: string; channel: string; count: number }[]>`
+        SELECT name, props->>'path' AS path, props->>'channel' AS channel, count(*)::int AS count
+        FROM "AnalyticsEvent"
+        WHERE name = ANY(${[...CONCEPT_EVENTS]})
+          AND props->>'path' = ANY(${[...CONCEPT_PAGES]})
+        GROUP BY 1, 2, 3`,
     ]);
 
     const keys: OperatorStatKey[] = [...ANALYTICS_EVENTS, 'registrations'];
@@ -72,12 +82,28 @@ export class OperatorStatsService {
     for (const row of events) add(row.name, row.day, row.count);
     for (const row of accounts) add('registrations', row.day, row.count);
 
+    const conceptRows = CONCEPT_PAGES.flatMap((path) =>
+      CONCEPT_CHANNELS.map((channel) => {
+        const count = (name: string) =>
+          concepts
+            .filter((row) => row.name === name && row.path === path && row.channel === channel)
+            .reduce((sum, row) => sum + row.count, 0);
+        return {
+          path,
+          channel,
+          views: count('concept_page_view'),
+          clicks: count('concept_start_clicked'),
+        };
+      }),
+    );
+
     return {
       weeks,
       rows: keys.map((key) => {
         const counts = perWeek.get(key) ?? [];
         return { key, total: counts.reduce((sum, count) => sum + count, 0), perWeek: counts };
       }),
+      concepts: conceptRows,
       analytics: this.analyticsEnabled,
     };
   }
