@@ -21,12 +21,12 @@ export const STAT_LABELS: Record<OperatorStatKey, string> = {
   car_search_started: 'Autosuche gestartet',
   platform_search_opened: 'Suche bei einer Börse geöffnet',
   recall_check_opened: 'Rückrufprüfung geöffnet',
-  analysis_pdf_downloaded: 'Prüfung als PDF geladen',
+  analysis_pdf_downloaded: 'Prüfung als PDF heruntergeladen',
   negotiation_message_copied: 'Verhandlungstext kopiert',
   owned_car_added: 'Auto in „Mein Auto“ angelegt',
   sale_contract_created: 'Kaufvertrag erstellt',
   listing_text_created: 'Verkaufstext erstellt',
-  service_history_pdf_downloaded: 'Serviceheft als PDF geladen',
+  service_history_pdf_downloaded: 'Serviceheft als PDF heruntergeladen',
   reminder_enabled: 'Erinnerung eingeschaltet',
   affiliate_clicked: 'Partnerlink angeklickt',
 };
@@ -39,6 +39,15 @@ export const CORE_STATS: readonly OperatorStatKey[] = [
   'listing_analysis_failed',
   'chat_message_sent',
   'registrations',
+];
+
+/** What to keep in mind when reading the numbers; shown on the page and copied with them. */
+export const STATS_NOTES: readonly string[] = [
+  'Besuche zählen bisher nur auf der Startseite.',
+  'Von Browsern mit „Do Not Track“ oder „Global Privacy Control“ fehlen alle Ereignisse; nur „Konto angelegt“ zählt alle.',
+  'Nachrichten an den Assistenten zählen erst seit Dezember 2026, auch solche, auf die keine Antwort kam.',
+  '„Konto angelegt“ zählt nur Konten, die es noch gibt.',
+  'Gezählt wird ohne Kennung: Wer zehnmal kommt, zählt zehnmal.',
 ];
 
 /** Column heading of a week: its Monday, the current week by name. */
@@ -57,5 +66,8 @@ export function statsText(stats: OperatorStatsResponse, today: string): string {
     `Nutzungszahlen von KaufCheck (Stand ${formatIsoDay(today)}, Wochen ab Montag, deutsche Zeit)`,
     heading.join('; '),
     ...stats.rows.map((row) => [STAT_LABELS[row.key], row.total, ...row.perWeek].join('; ')),
+    '',
+    'Hinweise:',
+    ...STATS_NOTES.map((note) => `- ${note}`),
   ].join('\n');
 }

@@ -38,8 +38,9 @@ export class OperatorStatsService {
     const weeks = Array.from({ length: OPERATOR_STATS_WEEKS }, (_, index) =>
       addDays(firstMonday, 7 * index),
     );
-    // A day early in UTC, so the index on createdAt narrows the scan; the exact cut is German time.
+    // A day early in UTC, a plain comparison an index can serve; the exact cut is German time.
     const roughly = new Date(Date.parse(`${firstMonday}T00:00:00Z`) - DAY_MS);
+    const names = [...ANALYTICS_EVENTS];
 
     const [events, accounts] = await Promise.all([
       this.db.$queryRaw<{ name: string; day: string; count: number }[]>`
@@ -47,7 +48,8 @@ export class OperatorStatsService {
                to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Berlin', 'YYYY-MM-DD') AS day,
                count(*)::int AS count
         FROM "AnalyticsEvent"
-        WHERE "createdAt" >= ${roughly}
+        WHERE name = ANY(${names})
+          AND "createdAt" >= ${roughly}
           AND ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Berlin' >= CAST(${firstMonday} AS date)
         GROUP BY 1, 2`,
       this.db.$queryRaw<{ day: string; count: number }[]>`

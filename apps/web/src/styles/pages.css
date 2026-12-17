@@ -608,8 +608,17 @@
   white-space: normal;
 }
 
+.stats-table tbody th,
+.stats-table thead th:first-child {
+  border-right: 1px solid var(--c-border);
+}
+
 .stats-table tbody th {
   font-weight: 550;
+}
+
+.stats-table__zero {
+  color: var(--c-text-2);
 }
 
 .stats-table__total {

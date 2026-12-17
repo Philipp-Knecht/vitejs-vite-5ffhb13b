@@ -1,4 +1,8 @@
-import { AnalyticsEventRequestSchema, type PublicConfig } from '@kaufcheck/shared';
+import {
+  AnalyticsEventRequestSchema,
+  SERVER_ANALYTICS_EVENTS,
+  type PublicConfig,
+} from '@kaufcheck/shared';
 import type { FastifyInstance } from 'fastify';
 import { AnalyticsService } from '../../application/analytics-service';
 import type { AppConfig } from '../../config/env';
@@ -83,7 +87,10 @@ export function systemRoutes(app: FastifyInstance, services: Services): void {
         name: raw.name,
         props: AnalyticsService.sanitize(raw.props),
       });
-      analytics.track(body.name, body.props, request.actor);
+      // Server-side events are counted where they happen, never on a client's word.
+      if (!SERVER_ANALYTICS_EVENTS.has(body.name)) {
+        analytics.track(body.name, body.props, request.actor);
+      }
       return reply.status(204).send();
     },
   );

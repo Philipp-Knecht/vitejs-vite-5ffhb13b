@@ -33,10 +33,10 @@ test('the usage numbers are for the operator only, week by week', async ({ page,
   await sql('DELETE FROM "AnalyticsEvent"');
   await sql(
     `INSERT INTO "AnalyticsEvent" (id, name, "createdAt") VALUES
-      (gen_random_uuid(), 'landing_page_view', now()),
-      (gen_random_uuid(), 'landing_page_view', now()),
-      (gen_random_uuid(), 'chat_message_sent', now()),
-      (gen_random_uuid(), 'affiliate_clicked', now())`,
+      (gen_random_uuid(), 'landing_page_view', now() AT TIME ZONE 'UTC'),
+      (gen_random_uuid(), 'landing_page_view', now() AT TIME ZONE 'UTC'),
+      (gen_random_uuid(), 'chat_message_sent', now() AT TIME ZONE 'UTC'),
+      (gen_random_uuid(), 'affiliate_clicked', now() AT TIME ZONE 'UTC')`,
   );
 
   // Signed out: the sign-in first.
@@ -60,7 +60,7 @@ test('the usage numbers are for the operator only, week by week', async ({ page,
   await expect(page.getByRole('heading', { name: 'Nutzungszahlen', level: 1 })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
 
-  const core = page.getByRole('region', { name: 'Der Weg hinein' });
+  const core = page.getByRole('region', { name: 'Vom Besuch zur Prüfung' });
   await expect(core.getByRole('columnheader')).toHaveCount(2 + 13);
   await expect(core.getByRole('columnheader').last()).toHaveText('diese Woche');
   const visits = core.getByRole('row', { name: /Startseite aufgerufen/ });

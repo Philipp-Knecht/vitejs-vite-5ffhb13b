@@ -580,7 +580,8 @@ Control“ is set. Events: `landing_page_view`, `listing_analysis_started`, `lis
 `seller_message_created`, `checklist_started`, `listing_saved`, `search_saved`, `comparison_created`,
 `pro_clicked`, `car_search_started`, `platform_search_opened`, `recall_check_opened`, `analysis_pdf_downloaded`, `negotiation_message_copied`, `owned_car_added`, `sale_contract_created`, `listing_text_created`, `service_history_pdf_downloaded`, `reminder_enabled`, `affiliate_clicked`,
 `chat_message_sent` (recorded by the server, `source` `text` or `photo`, never the content).
-Disable with `ANALYTICS_ENABLED=false`. Events are kept for 400 days.
+`POST /api/events` ignores the events the server records itself (`SERVER_ANALYTICS_EVENTS`), so a
+script cannot inflate them. Disable with `ANALYTICS_ENABLED=false`. Events are kept for 400 days.
 
 The accounts in `OPERATOR_EMAILS` see the numbers at `/betreiber/zahlen` (linked in their account,
 `noindex`, `GET /api/operator/stats`): every event and the accounts created, per week (Monday,

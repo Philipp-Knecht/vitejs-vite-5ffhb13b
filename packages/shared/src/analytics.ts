@@ -1,6 +1,7 @@
 /**
  * Privacy-conscious product analytics: a fixed allowlist of events and a tiny,
  * non-personal property vocabulary. No user ids, no IPs, no free text.
+ * An event the server records itself also belongs in SERVER_ANALYTICS_EVENTS.
  */
 export const ANALYTICS_EVENTS = [
   'landing_page_view',
@@ -29,6 +30,21 @@ export const ANALYTICS_EVENTS = [
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];
+
+/**
+ * Events only the server records, when the action really happened. `/api/events` ignores
+ * them, so a script cannot inflate these counts.
+ */
+export const SERVER_ANALYTICS_EVENTS: ReadonlySet<AnalyticsEventName> = new Set([
+  'listing_analysis_started',
+  'listing_analysis_completed',
+  'listing_analysis_failed',
+  'listing_saved',
+  'search_saved',
+  'comparison_created',
+  'owned_car_added',
+  'chat_message_sent',
+]);
 
 /** Allowed property keys. Events with other keys are rejected. */
 export const ANALYTICS_PROP_KEYS = [

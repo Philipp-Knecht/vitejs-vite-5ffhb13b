@@ -7,19 +7,34 @@ import { Button } from '../../components/ui/Button';
 import { PageLoading } from '../../components/ui/Spinner';
 import { useToast } from '../../components/ui/toast-context';
 import { copyText } from '../../lib/clipboard';
-import { formatIsoDay, formatNumber } from '../../lib/format';
+import { formatNumber } from '../../lib/format';
 import { NotFoundPage } from '../../pages/NotFoundPage';
 import { appPageMeta } from '../../seo/pages';
 import { usePageMeta } from '../../seo/use-page-meta';
-import { CORE_STATS, OPERATOR_STATS_PATH, STAT_LABELS, statsText, weekLabel } from './stats-text';
+import {
+  CORE_STATS,
+  OPERATOR_STATS_PATH,
+  STAT_LABELS,
+  STATS_NOTES,
+  statsText,
+  weekLabel,
+} from './stats-text';
 
 const META = appPageMeta('Nutzungszahlen');
 
 type Row = OperatorStatsResponse['rows'][number];
 
-function StatsTable({ label, weeks, rows }: { label: string; weeks: string[]; rows: Row[] }) {
+function StatsTable({
+  labelledBy,
+  weeks,
+  rows,
+}: {
+  labelledBy: string;
+  weeks: string[];
+  rows: Row[];
+}) {
   return (
-    <div className="table-scroll" tabIndex={0} role="region" aria-label={label}>
+    <div className="table-scroll" tabIndex={0} role="region" aria-labelledby={labelledBy}>
       <table className="stats-table">
         <thead>
           <tr>
@@ -38,7 +53,9 @@ function StatsTable({ label, weeks, rows }: { label: string; weeks: string[]; ro
               <th scope="row">{STAT_LABELS[row.key]}</th>
               <td className="stats-table__total">{formatNumber(row.total)}</td>
               {row.perWeek.map((count, index) => (
-                <td key={weeks[index]}>{count === 0 ? '·' : formatNumber(count)}</td>
+                <td key={weeks[index]} className={count === 0 ? 'stats-table__zero' : undefined}>
+                  {formatNumber(count)}
+                </td>
               ))}
             </tr>
           ))}
@@ -87,8 +104,8 @@ export function OperatorStatsPage() {
         <div>
           <h1>Nutzungszahlen</h1>
           <p className="page__lead">
-            Wie oft KaufCheck in den letzten 13 Wochen genutzt wurde, je Woche ab Montag. Gezählt
-            wird ohne Kennung: Ein Besucher, der zehnmal kommt, zählt zehnmal.
+            Wie oft KaufCheck in den letzten 13 Wochen genutzt wurde, je Woche ab Montag, und was
+            beim Lesen zu beachten ist.
           </p>
         </div>
         {data && (
@@ -115,28 +132,23 @@ export function OperatorStatsPage() {
           {!stats.data.analytics && (
             <Alert tone="warning" title="Die Nutzungsstatistik ist ausgeschaltet">
               <p>
-                Ohne <code>ANALYTICS_ENABLED</code> zählt KaufCheck keine Ereignisse; hier stehen
-                dann nur die angelegten Konten.
+                Mit <code>ANALYTICS_ENABLED=false</code> zählt KaufCheck keine Ereignisse; hier
+                stehen dann nur die angelegten Konten.
               </p>
             </Alert>
           )}
-          <h2>Der Weg hinein</h2>
-          <StatsTable label="Der Weg hinein" weeks={stats.data.weeks} rows={core} />
+          <h2 id="stats-core">Vom Besuch zur Prüfung</h2>
+          <StatsTable labelledBy="stats-core" weeks={stats.data.weeks} rows={core} />
           <ul className="muted">
-            <li>
-              Besuche zählen bisher nur auf der Startseite, und nur von Browsern ohne „Do Not Track“
-              oder „Global Privacy Control“.
-            </li>
-            <li>
-              Nachrichten an den Assistenten zählen erst seit dem {formatIsoDay('2026-12-17')}.
-            </li>
-            <li>„Konto angelegt“ zählt nur Konten, die es noch gibt.</li>
+            {STATS_NOTES.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
           </ul>
 
           {others.length > 0 && (
             <>
-              <h2>Weitere Ereignisse</h2>
-              <StatsTable label="Weitere Ereignisse" weeks={stats.data.weeks} rows={others} />
+              <h2 id="stats-others">Weitere Ereignisse</h2>
+              <StatsTable labelledBy="stats-others" weeks={stats.data.weeks} rows={others} />
             </>
           )}
           {never.length > 0 && (
