@@ -108,6 +108,15 @@ describe('chat with the scripted development model', () => {
     );
     expect(end?.turn.context).toContain(`/analyse/${card.analysisId}`);
     expect(end?.usage).toMatchObject({ used: 1, limit: 3 });
+    // The usage statistics count the message, without its content.
+    await vi.waitFor(async () =>
+      expect(
+        await built.services.db.analyticsEvent.findMany({
+          where: { name: 'chat_message_sent' },
+          select: { props: true },
+        }),
+      ).toEqual([{ props: { source: 'text' } }]),
+    );
     expect(text(list)).toContain('(Entwicklungsmodus)');
   });
 

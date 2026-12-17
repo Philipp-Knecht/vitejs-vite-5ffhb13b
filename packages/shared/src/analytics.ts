@@ -25,6 +25,7 @@ export const ANALYTICS_EVENTS = [
   'service_history_pdf_downloaded',
   'reminder_enabled',
   'affiliate_clicked',
+  'chat_message_sent',
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];

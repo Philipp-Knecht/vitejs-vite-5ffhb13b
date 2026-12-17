@@ -77,6 +77,11 @@ const ModelDemandPage = lazy(() =>
     default: module.ModelDemandPage,
   })),
 );
+const OperatorStatsPage = lazy(() =>
+  import('./features/operator/OperatorStatsPage').then((module) => ({
+    default: module.OperatorStatsPage,
+  })),
+);
 const LoginPage = lazy(() =>
   import('./features/account/AuthPages').then((module) => ({ default: module.LoginPage })),
 );
@@ -223,6 +228,7 @@ export function App({ queryClient }: { queryClient: QueryClient }) {
               <Route path="/registrieren" element={<RegisterPage />} />
               <Route path="/konto" element={<AccountPage />} />
               <Route path="/betreiber/modelle" element={<ModelDemandPage />} />
+              <Route path="/betreiber/zahlen" element={<OperatorStatsPage />} />
               <Route path="/passwort-vergessen" element={<ForgotPasswordPage />} />
               <Route path="/passwort-zuruecksetzen" element={<ResetPasswordPage />} />
               <Route path="*" element={<NotFoundPage />} />

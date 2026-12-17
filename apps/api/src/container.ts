@@ -13,6 +13,7 @@ import { CarLogService } from './application/car-log-service';
 import { ReminderService } from './application/reminder-service';
 import { SavedSearchService } from './application/saved-search-service';
 import { ModelDemandService } from './application/model-demand-service';
+import { OperatorStatsService } from './application/operator-stats-service';
 import { UsageService } from './application/usage-service';
 import { SponsorAdService } from './application/sponsor-ad-service';
 import { RdwService, type RdwFetch } from './application/rdw-service';
@@ -55,6 +56,7 @@ export interface Services {
   usage: UsageService;
   analytics: AnalyticsService;
   modelDemand: ModelDemandService;
+  operatorStats: OperatorStatsService;
   analyses: AnalysisService;
   auth: AuthService;
   savedListings: SavedListingService;
@@ -167,6 +169,7 @@ export function createServices(
   const usage = new UsageService(db, now);
   const analytics = new AnalyticsService(db, config.analyticsEnabled, logger);
   const modelDemand = new ModelDemandService(db, now, logger);
+  const operatorStats = new OperatorStatsService(db, now, config.analyticsEnabled);
   const analyses = new AnalysisService({
     db,
     retriever,
@@ -229,6 +232,7 @@ export function createServices(
     usage,
     analytics,
     modelDemand,
+    operatorStats,
     analyses,
     auth,
     savedListings,

@@ -1,0 +1,82 @@
+import {
+  ANALYTICS_EVENTS,
+  germanDay,
+  type OperatorStatKey,
+  type OperatorStatsResponse,
+} from '@kaufcheck/shared';
+import type { Db } from '../infrastructure/db/client';
+
+/** Weeks shown, the current one included: about 90 days. */
+export const OPERATOR_STATS_WEEKS = 13;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The day `days` after `day` (both YYYY-MM-DD). */
+function addDays(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** The Monday of the week `day` falls in. */
+function mondayOf(day: string): string {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+  return addDays(day, -((weekday + 6) % 7));
+}
+
+/**
+ * The operator's numbers: how often each analytics event was counted, and how many accounts
+ * were created, per week in German time. Counts only; no event or account is listed.
+ */
+export class OperatorStatsService {
+  constructor(
+    private readonly db: Db,
+    private readonly now: () => Date,
+    private readonly analyticsEnabled: boolean,
+  ) {}
+
+  async weekly(): Promise<OperatorStatsResponse> {
+    const firstMonday = addDays(mondayOf(germanDay(this.now())), -7 * (OPERATOR_STATS_WEEKS - 1));
+    const weeks = Array.from({ length: OPERATOR_STATS_WEEKS }, (_, index) =>
+      addDays(firstMonday, 7 * index),
+    );
+    // A day early in UTC, so the index on createdAt narrows the scan; the exact cut is German time.
+    const roughly = new Date(Date.parse(`${firstMonday}T00:00:00Z`) - DAY_MS);
+
+    const [events, accounts] = await Promise.all([
+      this.db.$queryRaw<{ name: string; day: string; count: number }[]>`
+        SELECT name,
+               to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Berlin', 'YYYY-MM-DD') AS day,
+               count(*)::int AS count
+        FROM "AnalyticsEvent"
+        WHERE "createdAt" >= ${roughly}
+          AND ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Berlin' >= CAST(${firstMonday} AS date)
+        GROUP BY 1, 2`,
+      this.db.$queryRaw<{ day: string; count: number }[]>`
+        SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Berlin', 'YYYY-MM-DD') AS day,
+               count(*)::int AS count
+        FROM "User"
+        WHERE "createdAt" >= ${roughly}
+          AND ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Berlin' >= CAST(${firstMonday} AS date)
+        GROUP BY 1`,
+    ]);
+
+    const keys: OperatorStatKey[] = [...ANALYTICS_EVENTS, 'registrations'];
+    const perWeek = new Map(keys.map((key) => [key, weeks.map(() => 0)]));
+    const add = (key: string, day: string, count: number) => {
+      const counts = perWeek.get(key as OperatorStatKey);
+      const week = weeks.indexOf(mondayOf(day));
+      // Events no longer in the list (renamed or removed) are not shown.
+      if (counts && week >= 0) counts[week] = (counts[week] ?? 0) + count;
+    };
+    for (const row of events) add(row.name, row.day, row.count);
+    for (const row of accounts) add('registrations', row.day, row.count);
+
+    return {
+      weeks,
+      rows: keys.map((key) => {
+        const counts = perWeek.get(key) ?? [];
+        return { key, total: counts.reduce((sum, count) => sum + count, 0), perWeek: counts };
+      }),
+      analytics: this.analyticsEnabled,
+    };
+  }
+}

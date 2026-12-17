@@ -578,8 +578,14 @@ ids, IP addresses or free text. The browser sends nothing when „Do Not Track�
 Control“ is set. Events: `landing_page_view`, `listing_analysis_started`, `listing_analysis_completed`,
 `listing_analysis_failed` (recorded by the server), `seller_questions_copied`,
 `seller_message_created`, `checklist_started`, `listing_saved`, `search_saved`, `comparison_created`,
-`pro_clicked`, `car_search_started`, `platform_search_opened`, `recall_check_opened`, `analysis_pdf_downloaded`, `negotiation_message_copied`, `owned_car_added`, `sale_contract_created`, `listing_text_created`, `service_history_pdf_downloaded`, `reminder_enabled`, `affiliate_clicked`.
-Disable with `ANALYTICS_ENABLED=false`. Events are kept for 400 days, for example:
+`pro_clicked`, `car_search_started`, `platform_search_opened`, `recall_check_opened`, `analysis_pdf_downloaded`, `negotiation_message_copied`, `owned_car_added`, `sale_contract_created`, `listing_text_created`, `service_history_pdf_downloaded`, `reminder_enabled`, `affiliate_clicked`,
+`chat_message_sent` (recorded by the server, `source` `text` or `photo`, never the content).
+Disable with `ANALYTICS_ENABLED=false`. Events are kept for 400 days.
+
+The accounts in `OPERATOR_EMAILS` see the numbers at `/betreiber/zahlen` (linked in their account,
+`noindex`, `GET /api/operator/stats`): every event and the accounts created, per week (Monday,
+German time) for the last 13 weeks, with „Zahlen kopieren“ to hand them on. Accounts count from
+the `User` table, so deleted ones are missing. Directly in the database, for example:
 
 ```sql
 SELECT name, date_trunc('day', "createdAt") AS day, count(*) FROM "AnalyticsEvent" GROUP BY 1, 2 ORDER BY 2 DESC;

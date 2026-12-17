@@ -54,7 +54,8 @@ PRs, **L** = mehrere Wochen.
 | neu | Fotos im Chat: Schäden, Fahrzeugschein oder Inserat zeigen                                     | #65       |
 | neu | Fahrzeugschein-Foto: Werte als Karte, Kfz-Steuer, Modellwissen, Fahrzeughistorie mit FIN       | #66       |
 | neu | Websuche im Assistenten: höchstens 2 Suchen, Quellen unter der Antwort, ohne Börsen            | #67       |
-| neu | Modell-Wunschliste: Modelle ohne Wissen zählen, Liste auf `/betreiber/modelle`                 | dieser PR |
+| neu | Modell-Wunschliste: Modelle ohne Wissen zählen, Liste auf `/betreiber/modelle`                 | #69       |
+| neu | Nutzungszahlen für den Betreiber auf `/betreiber/zahlen`, Chat-Nachrichten werden gezählt      | dieser PR |
 
 ## Arbeitsweise je Feature
 

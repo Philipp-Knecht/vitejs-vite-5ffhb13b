@@ -17,6 +17,7 @@ import { AnalysisResultSchema, EvidenceTypeSchema } from './analysis';
 import { ListingDtoSchema, ListingSourceTypeSchema, VehicleSchema } from './listing';
 import { ProOfferSchema } from './contracts';
 import { EmailSchema } from './email';
+import { AnalyticsEventNameSchema } from './analytics';
 
 // ---------------------------------------------------------------------------
 // Analysis requests
@@ -471,6 +472,29 @@ export const ModelDemandResponseSchema = z.object({
   maxFreeText: z.number().int().positive(),
 });
 export type ModelDemandResponse = z.infer<typeof ModelDemandResponseSchema>;
+
+/** What the operator's numbers count: an analytics event, or accounts created. */
+export const OperatorStatKeySchema = z.union([
+  AnalyticsEventNameSchema,
+  z.literal('registrations'),
+]);
+export type OperatorStatKey = z.infer<typeof OperatorStatKeySchema>;
+
+export const OperatorStatsResponseSchema = z.object({
+  /** Mondays (YYYY-MM-DD, German time), oldest first; the last week is the current one. */
+  weeks: z.array(z.string()),
+  rows: z.array(
+    z.object({
+      key: OperatorStatKeySchema,
+      total: z.number().int().nonnegative(),
+      /** One count per week in `weeks`. */
+      perWeek: z.array(z.number().int().nonnegative()),
+    }),
+  ),
+  /** `ANALYTICS_ENABLED`: without it, no event is counted. */
+  analytics: z.boolean(),
+});
+export type OperatorStatsResponse = z.infer<typeof OperatorStatsResponseSchema>;
 
 export const ModelDemandPruneResponseSchema = z.object({ removed: z.number().int().nonnegative() });
 export type ModelDemandPruneResponse = z.infer<typeof ModelDemandPruneResponseSchema>;
