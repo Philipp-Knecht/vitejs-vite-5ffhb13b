@@ -58,7 +58,7 @@ export const STATS_NOTES: readonly string[] = [
   'Nachrichten an den Assistenten zählen erst seit Dezember 2026, auch solche, auf die keine Antwort kam.',
   '„Konto angelegt“ zählt nur Konten, die es noch gibt.',
   'Gezählt wird ohne Kennung: Wer zehnmal kommt, zählt zehnmal.',
-  'Testseiten: Deine eigenen Besuche zählen mit (unter „Direkt“), außer du öffnest sie mit „Do Not Track“. Wer will, kann die Zähler auch fälschen; vergleiche die Zeile „Anzeige“ mit den Klicks, die die Werbeplattform zählt.',
+  'Testseiten: Unter „Direkt“ zählen Besuche aus Suchmaschinen, von anderen KaufCheck-Seiten und deine eigenen; mit „Do Not Track“ zählt nichts. Wer will, kann die Zähler auch fälschen.',
 ];
 
 /** The test pages, named after the feature they test. */

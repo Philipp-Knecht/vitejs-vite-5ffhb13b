@@ -47,6 +47,16 @@ const GUIDES = [
     text: 'Unterlagen, i-Kfz, Kosten und Überführung.',
   },
   {
+    to: '/privat-kaufen-verkaufen',
+    title: 'Privatkauf: Käufer und Verkäufer',
+    text: 'Was ihr beide klärt: Bezahlung, Übergabe, Ummeldung.',
+  },
+  {
+    to: '/e-auto-akku',
+    title: 'E-Auto-Akku einschätzen',
+    text: 'Garantie, Akkuzustand und Akku-Tests.',
+  },
+  {
     to: '/auto-rueckruf-pruefen',
     title: 'Rückrufe prüfen',
     text: 'KBA-Datenbank, FIN-Abfrage und Pflichten.',

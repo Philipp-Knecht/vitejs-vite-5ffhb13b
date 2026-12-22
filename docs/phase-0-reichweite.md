@@ -9,9 +9,12 @@ bald“ sagt:
 | [kaufcheck-app.de/privat-kaufen-verkaufen](https://kaufcheck-app.de/privat-kaufen-verkaufen) | gemeinsamer Kauf-Raum |
 | [kaufcheck-app.de/e-auto-akku](https://kaufcheck-app.de/e-auto-akku)                         | Akku-Lotse            |
 
-Die Seiten stehen nicht in Suchmaschinen (`noindex`). Besucher kommen nur über Links, die wir selbst
-setzen. Dieses Dokument schlägt solche Links vor. **Nichts davon ist geschaltet oder gepostet** –
-Budget, Texte und Veröffentlichung entscheidest du.
+**Stand 22.12.2026:** Du schaltest keine Anzeigen. Die Seiten sind deshalb öffentlich wie die
+übrigen Ratgeber: Suchmaschinen dürfen sie aufnehmen, sie stehen in der Sitemap und sind in Menü,
+Fußzeile und unter „Weitere Ratgeber“ verlinkt (vorher `noindex`). Ein gutes Ranking in
+Suchmaschinen dauert Monate; schneller geht es mit Forenbeiträgen und sozialen Medien. Der Abschnitt zu Suchanzeigen
+bleibt als Vorlage, falls du es dir anders überlegst. **Nichts ist gepostet** – ob und wo,
+entscheidest du.
 
 ## Ziel und Messung
 
@@ -21,12 +24,18 @@ Budget, Texte und Veröffentlichung entscheidest du.
 - **Wo du es siehst:** `/betreiber/zahlen`, Abschnitt „Testseiten“: Aufrufe, Klicks und Klickrate je
   Seite und Kanal, seit Beginn des Tests. „Zahlen kopieren“ gibt alles als Text.
 - **Kanal im Link:** Hänge `?k=anzeige`, `?k=forum` oder `?k=social` an den Link, sonst zählt der
-  Besuch als „Direkt“. Beispiel: `https://kaufcheck-app.de/e-auto-akku?k=forum`.
+  Besuch als „Direkt“ – auch Besuche aus Suchmaschinen und von anderen KaufCheck-Seiten. Beispiel:
+  `https://kaufcheck-app.de/e-auto-akku?k=forum`.
 - **Was fehlt:** Browser mit „Do Not Track“ oder „Global Privacy Control“ und Crawler zählen nicht.
   Deine eigenen Besuche zählen mit, außer du öffnest die Seiten mit „Do Not Track“. Wer will, kann
-  die Zähler fälschen; vergleiche die Zeile „Anzeige“ mit den Klicks, die Google Ads zählt.
+  die Zähler fälschen.
+- **Ende des Kastens:** Wird eine Funktion nicht gebaut, kommt der Kasten „In Arbeit“ von der Seite;
+  der Ratgeber bleibt.
 
 ## Suchanzeigen (Google Ads)
+
+> **Nicht verfolgt:** Du hast dich am 22.12.2026 gegen Anzeigen entschieden. Der Abschnitt bleibt
+> als Vorlage.
 
 ### Was die Regeln verlangen
 
@@ -211,10 +220,8 @@ Das sind Ideen, keine geprüften Zusagen; jeder Partner braucht vorher eine eige
 
 ## Was du entscheidest
 
-1. **Anzeigen:** ja oder nein, das Budget nach der Formel oben und die Laufzeit. Du legst das Konto
-   an und schaltest selbst. Verlangt Google eine Bestätigung als Werbetreibender, prüfe vorher, welche
-   Angaben (etwa Name und Land) Google dabei öffentlich zeigt.
-2. **Texte:** Anzeigentitel, Beschreibungen und Suchbegriffe oben freigeben oder ändern.
+1. **Anzeigen:** entschieden am 22.12.2026 – keine.
+2. **Texte für Anzeigen:** entfällt.
 3. **Foren:** wo, und ob du die Moderation vorher fragst. Du postest selbst, mit der Offenlegung aus
    den Entwürfen (eigenes Angebot, Pro-Abo, Werbung, Partnerlinks); ob unter deinem Namen,
    entscheidest du.

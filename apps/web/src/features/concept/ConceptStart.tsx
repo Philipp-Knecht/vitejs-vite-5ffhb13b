@@ -82,8 +82,8 @@ export function ConceptStart({
           <div className="concept-start__plan">{plan}</div>
           <p className="concept-start__note">
             Mit „Starten“ zeigst du uns, dass du das nutzen würdest. Wir zählen nur den Aufruf
-            dieser Seite und den Klick – und ob du über eine Anzeige, ein Forum oder soziale Medien
-            gekommen bist. Nichts über dich.
+            dieser Seite und den Klick – und ob dein Link aus einem Forum oder aus sozialen Medien
+            kam. Nichts über dich.
           </p>
           <Button onClick={start}>Starten</Button>
         </>

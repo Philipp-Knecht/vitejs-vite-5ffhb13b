@@ -94,18 +94,16 @@ export const STATIC_PAGE_META: Readonly<Record<string, PageMeta>> = {
     description:
       'Was kostet KaufCheck, welche Inserate lassen sich prüfen, woher stammt das Modellwissen und was passiert mit deinen Daten? Die Antworten auf die häufigsten Fragen.',
   },
-  // Test pages of planned features: reached from ads and posts, kept out of search results.
+  // Test pages of planned features (Phase 0): public guides with the „Starten“ box.
   '/privat-kaufen-verkaufen': {
     title: 'Auto privat kaufen oder verkaufen – sicher bis zur Ummeldung | KaufCheck',
     description:
       'Privater Autokauf in sechs Schritten: Inserat, Besichtigung, Kaufvertrag, sichere Bezahlung, Übergabe und Ummeldung – für Käufer und Verkäufer.',
-    noindex: true,
   },
   '/e-auto-akku': {
     title: 'Gebrauchtes E-Auto: Akku einschätzen | KaufCheck',
     description:
       'Akku beim gebrauchten Elektroauto: übliche Garantie, Richtwerte des ADAC für den Akkuzustand, Schnelltest und Dauertest und die Fragen an den Verkäufer.',
-    noindex: true,
   },
   '/bot': {
     title: 'KaufCheckBot – Informationen für Websitebetreiber | KaufCheck',
