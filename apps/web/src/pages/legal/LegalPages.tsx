@@ -298,11 +298,11 @@ export function PrivacyPage() {
             IP-Adressen oder Cookies. Auf der Testseite für eine geplante Funktion („Auto privat
             kaufen oder verkaufen“) zählen wir so den Aufruf und den Klick auf „Starten“, mit der
             Seite und dem Kanal, den der Link nennt (etwa „forum“; ohne Angabe „direkt“). Beim
-            Akku-Lotsen zählen wir nur, dass er genutzt wurde; was du dort eingibst, bleibt in
-            deinem Browser. Sendet dein Browser „Do Not Track“ oder „Global Privacy Control“, zählen
-            wir nichts. Die Ereignisse löschen wir nach spätestens 400 Tagen. Rechtsgrundlage ist
-            unser berechtigtes Interesse an einem funktionierenden Angebot und daran, es nach dem
-            Bedarf weiterzuentwickeln (Art. 6 Abs. 1 lit. f DSGVO).
+            Akku-Lotsen zählen wir nur, dass er genutzt wurde und ob du die Fragen kopierst; was du
+            dort eingibst, bleibt in deinem Browser. Sendet dein Browser „Do Not Track“ oder „Global
+            Privacy Control“, zählen wir nichts. Die Ereignisse löschen wir nach spätestens 400
+            Tagen. Rechtsgrundlage ist unser berechtigtes Interesse an einem funktionierenden
+            Angebot und daran, es nach dem Bedarf weiterzuentwickeln (Art. 6 Abs. 1 lit. f DSGVO).
           </p>
         </>
       )}

@@ -66,8 +66,8 @@ export function ConceptStart({
         <div ref={done} tabIndex={-1} className="concept-start__done">
           <h2>Kommt bald</h2>
           <p>
-            Danke! {missing} gibt es noch nicht. Dein Klick hilft uns zu entscheiden, ob wir das
-            bauen. Bis dahin helfen dir:
+            Danke! {missing} gibt es noch nicht. Dein Klick zeigt uns, wie viele das nutzen würden.
+            Bis dahin helfen dir:
           </p>
           <ul>
             {alternatives.map((item) => (

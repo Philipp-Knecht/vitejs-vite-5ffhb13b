@@ -614,10 +614,10 @@ the SoH compares with the ADAC's guide values and the warranty minimum, and the 
 seller to copy. Data and logic are in `packages/catalog/src/battery.ts`: the models are those with
 electric cars registered in Germany (EEA data in `packages/catalog/data/engines`), each warranty
 statement names its source and the month it is for, because terms changed over the years (the
-ADAC's survey of May 2021, auto motor und sport of December 2019, the manufacturers' pages). A
-model without a statement gets the ADAC's general hint. Everything is worked out in the browser;
-only `battery_guide_used` (once per visit) and `seller_questions_copied` (with `placement:
-battery`) are counted.
+ADAC's table, created May 2021 and changed April 2023; auto motor und sport of December 2019;
+the manufacturers' pages). A model without a statement, or „Anderes Modell“, gets the ADAC's
+general hint. Everything is worked out in the browser; only `battery_guide_used` (once per visit)
+and `seller_questions_copied` (with `placement: battery`) are counted.
 
 ## Model wish list
 

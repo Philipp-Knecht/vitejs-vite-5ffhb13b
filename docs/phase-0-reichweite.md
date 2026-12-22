@@ -167,7 +167,7 @@ Besuche mehr, nur wie oft der Akku-Lotse genutzt wird)
 > Hallo zusammen, ich entwickle KaufCheck, eine Seite rund um den Gebrauchtwagenkauf (Offenlegung:
 > mein eigenes Angebot; vieles ist bis zu einer Monatsgrenze kostenlos, es gibt auch ein bezahltes
 > Pro-Abo, Werbung und Partnerlinks). Für gebrauchte E-Autos gibt es jetzt einen kostenlosen
-> „Akku-Lotsen“: Modell wählen, dann siehst du die Akku-Garantie des Herstellers mit Quelle und
+> „Akku-Lotsen“: Modell wählen, dann seht ihr die Akku-Garantie des Herstellers mit Quelle und
 > Stand, ob sie ab der Erstzulassung gerechnet noch läuft, wie ein genannter Akkuzustand (SoH) zu
 > den Richtwerten des ADAC passt, und Fragen an den Verkäufer – https://kaufcheck-app.de/e-auto-akku
 >

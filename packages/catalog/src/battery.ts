@@ -21,6 +21,8 @@ const MonthSchema = z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/);
 export const BatteryWarrantySchema = z.object({
   /** The month the source states the terms for (its date, or the date of the survey). */
   asOf: MonthSchema,
+  /** How the source dates the terms, when the month alone would say too little. */
+  asOfNote: z.string().min(5).max(120).optional(),
   /** The cars the terms are for, as the source names them; null for the whole model. */
   variant: z.string().min(2).max(80).nullable(),
   years: z.number().int().min(1).max(15),
@@ -62,8 +64,12 @@ const ADAC_BATTERY: BatterySource = {
   label: 'ADAC: Elektroauto-Batterie – Lebensdauer, Garantie, Reparatur',
   url: 'https://www.adac.de/rund-ums-fahrzeug/elektromobilitaet/laden/elektroauto-batterie/',
 };
+// The table is an Infogram embedded in the article
+// (https://e.infogram.com/f0df43c5-5568-40e7-b0f6-700810851123): titled
+// „Marktübersicht-E-Antriebsbatterie-Garantie-05-31-2021“, created 31.05.2021,
+// last changed 24.04.2023 according to its metadata.
 const ADAC_SURVEY: BatterySource = {
-  label: 'ADAC: Marktübersicht der Herstellergarantien (Stand Mai 2021)',
+  label: 'ADAC: Übersicht der Herstellergarantien (Tabelle vom 31.05.2021, geändert am 24.04.2023)',
   url: ADAC_BATTERY.url,
 };
 const AMS_WARRANTIES: BatterySource = {
@@ -98,6 +104,7 @@ type Terms = Omit<BatteryWarranty, 'asOf' | 'source' | 'variant'> & { variant?: 
 /** A row of the ADAC's survey of the manufacturers (May 2021). */
 const adac = ({ variant, ...terms }: Terms): BatteryWarranty => ({
   asOf: '2021-05',
+  asOfNote: 'ADAC-Tabelle vom 05/2021, zuletzt geändert 04/2023',
   source: ADAC_SURVEY,
   variant: variant ?? null,
   ...terms,
@@ -575,7 +582,7 @@ export const WARRANTY_TRANSFER = {
 
 /** Rented batteries: what a buyer of such a car has to do. */
 export const RENTED_BATTERY = {
-  text: 'Bei vielen frühen Elektroautos wurde der Akku nur gemietet. Wer so ein Auto kauft, muss den Mietvertrag übernehmen oder den Akku beim Hersteller zum Restwert kaufen – meist zwischen 1.000 und 6.000 Euro. Seit 2021 bietet kein Hersteller mehr einen Miet-Akku für Neuwagen an.',
+  text: 'Bei vielen frühen Elektroautos wurde der Akku nur gemietet. Wer so ein Auto kauft, muss den Mietvertrag übernehmen oder den Akku beim Hersteller zum Restwert kaufen – im März 2022 meist zwischen 1.000 und 6.000 Euro. Neuwagen bot damals schon seit 2021 kein Hersteller mehr mit Miet-Akku an.',
   source: AMS_RENTAL,
   /** Cars first registered up to this year may have one. */
   untilYear: 2020,
@@ -595,10 +602,11 @@ export interface YearMonth {
   month: number;
 }
 
-/** „05/2021“, „5.2021“, „2021-05“ or „05 2021“; null for anything else. */
+/** „05/2021“, „5.2021“, „5,2021“, „2021-05“, „05 2021“ or „052021“; null for anything else. */
 export function parseYearMonth(text: string): YearMonth | null {
   const value = text.trim();
-  const monthFirst = /^(\d{1,2})\s*[./\s-]\s*(\d{4})$/.exec(value);
+  const monthFirst =
+    /^(\d{1,2})\s*[./,\s-]\s*(\d{4})$/.exec(value) ?? /^(\d{2})(\d{4})$/.exec(value);
   const yearFirst = /^(\d{4})-(\d{1,2})$/.exec(value);
   const [year, month] = monthFirst
     ? [Number(monthFirst[2]), Number(monthFirst[1])]

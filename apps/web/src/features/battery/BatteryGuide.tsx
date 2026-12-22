@@ -26,6 +26,8 @@ import { cn, formatNumber } from '../../lib/format';
 import { toDecimal, toNumber } from '../tax/numbers';
 
 const GROUPS = batteryModelsByMake();
+/** The choice for a model we have no statement on. */
+const OTHER = 'anderes';
 
 const month = ({ year, month: m }: YearMonth) => `${String(m).padStart(2, '0')}/${year}`;
 const asOfMonth = (asOf: string) => `${asOf.slice(5, 7)}/${asOf.slice(0, 4)}`;
@@ -54,13 +56,13 @@ function terms(warranty: BatteryWarranty): string {
 function stateText(state: WarrantyState): string {
   switch (state.kind) {
     case 'not-applicable':
-      return `Gilt erst für Autos mit Erstzulassung ab ${month(state.from)}.`;
+      return `Gilt nur für Autos mit Erstzulassung ab ${month(state.from)}.`;
     case 'expired':
       return state.reason === 'km'
-        ? 'Die Kilometergrenze ist erreicht.'
-        : `Ab der Erstzulassung gerechnet ist sie seit ${month(state.until)} abgelaufen.`;
+        ? 'Nach dieser Angabe wäre die Kilometergrenze erreicht.'
+        : `Nach dieser Angabe wäre sie, ab der Erstzulassung gerechnet, seit ${month(state.until)} abgelaufen.`;
     case 'running':
-      return `Ab der Erstzulassung gerechnet läuft sie bis ${month(state.until)}${
+      return `Nach dieser Angabe liefe sie, ab der Erstzulassung gerechnet, bis ${month(state.until)}${
         state.kmLeft === null ? '.' : ` – noch ${km(state.kmLeft)} bis zur Kilometergrenze.`
       }`;
   }
@@ -81,7 +83,8 @@ function WarrantyItem({
       </p>
       <p className="battery-warranty__meta">
         {warranty.variant && <>{warranty.variant} · </>}
-        Stand {asOfMonth(warranty.asOf)} · <SourceLink source={warranty.source} />
+        {warranty.asOfNote ?? `Stand ${asOfMonth(warranty.asOf)}`} ·{' '}
+        <SourceLink source={warranty.source} />
         {warranty.fromWebsite && ' · laut ADAC von der Website des Herstellers'}
       </p>
       {warranty.exclusions && (
@@ -155,11 +158,14 @@ export function BatteryGuide() {
   const toast = useToast();
   const [modelId, setModelId] = useState('');
   const [registration, setRegistration] = useState('');
+  // The date is checked once the field is left, not while it is typed.
+  const [registrationLeft, setRegistrationLeft] = useState(false);
   const [mileageText, setMileageText] = useState('');
   const [healthText, setHealthText] = useState('');
   const counted = useRef(false);
 
   const model = batteryModel(modelId);
+  const other = modelId === OTHER;
   const firstRegistration = parseYearMonth(registration);
   const mileage = toNumber(mileageText);
   const parsedHealth = toDecimal(healthText);
@@ -218,16 +224,21 @@ export function BatteryGuide() {
               ))}
             </optgroup>
           ))}
+          <option value={OTHER}>Anderes Modell</option>
         </SelectField>
+        {/* No numeric keypad: on iPhones it has no slash. */}
         <TextField
           label="Erstzulassung"
           hint="Monat/Jahr, etwa 05/2021"
-          inputMode="numeric"
           autoComplete="off"
           value={registration}
-          onChange={(event) => setRegistration(event.target.value)}
+          onChange={(event) => {
+            setRegistration(event.target.value);
+            setRegistrationLeft(false);
+          }}
+          onBlur={() => setRegistrationLeft(true)}
           error={
-            registration.trim() && !firstRegistration
+            registrationLeft && registration.trim() && !firstRegistration
               ? 'Bitte als Monat/Jahr eingeben, etwa 05/2021.'
               : null
           }
@@ -239,9 +250,7 @@ export function BatteryGuide() {
           value={mileageText}
           onChange={(event) => setMileageText(event.target.value)}
           error={
-            mileageText.trim() && mileage === null
-              ? 'Bitte nur Ziffern eingeben, etwa 45.000.'
-              : null
+            mileageText.trim() && mileage === null ? 'Bitte eine Zahl eingeben, etwa 45.000.' : null
           }
         />
         <TextField
@@ -259,35 +268,35 @@ export function BatteryGuide() {
         />
       </div>
 
-      {model && (
+      {(model || other) && (
         <div className="battery-guide__result">
-          <h3>
-            Garantie auf den Akku: {makeName} {model.name}
-          </h3>
+          <h3>Garantie auf den Akku{model && `: ${makeName} ${model.name}`}</h3>
           {statements.length > 0 ? (
             <>
+              <p>
+                Welche Angabe für das Auto gilt, hängt davon ab, wann es neu verkauft wurde.
+                Verbindlich sind seine Garantiebedingungen, auch für den Beginn der Garantie – frag
+                danach.
+              </p>
               <ul className="battery-warranties">
                 {statements.map(({ warranty, state }, index) => (
                   <WarrantyItem key={index} warranty={warranty} state={state} />
                 ))}
               </ul>
-              <p className="battery-guide__note">
-                Die Bedingungen hängen davon ab, wann das Auto neu verkauft wurde; deshalb nennen
-                die Quellen je nach Stand andere Werte. Verbindlich sind die Garantiebedingungen des
-                Autos, auch für den genauen Beginn der Garantie.
-              </p>
             </>
           ) : (
             <p>
-              Zu diesem Modell haben wir keine Angaben mit Quelle. {GENERAL_WARRANTY.text} (
-              <SourceLink source={GENERAL_WARRANTY.source} />) Frag nach den Garantiebedingungen des
-              Autos.
+              {model
+                ? 'Zu diesem Modell haben wir keine Angaben mit Quelle.'
+                : 'Zu anderen Modellen haben wir keine Angaben mit Quelle.'}{' '}
+              {GENERAL_WARRANTY.text} (<SourceLink source={GENERAL_WARRANTY.source} />) Frag nach
+              den Garantiebedingungen des Autos.
             </p>
           )}
           <p>
             {WARRANTY_TRANSFER.text} (<SourceLink source={WARRANTY_TRANSFER.source} />)
           </p>
-          {model.notes.map((note) => (
+          {model?.notes.map((note) => (
             <p key={note.text}>
               {note.text} (<SourceLink source={note.source} />)
             </p>

@@ -45,7 +45,9 @@ test('the battery guide shows the warranty with sources, judges the stated healt
   await expect(statements.first()).toContainText(
     '8 Jahre oder 160.000 km, mindestens 70 % nutzbare Kapazität',
   );
-  await expect(statements.first()).toContainText('Stand 05/2021');
+  await expect(statements.first()).toContainText(
+    'ADAC-Tabelle vom 05/2021, zuletzt geändert 04/2023',
+  );
   await expect(statements.first().getByRole('link', { name: /ADAC/ })).toHaveAttribute(
     'href',
     'https://www.adac.de/rund-ums-fahrzeug/elektromobilitaet/laden/elektroauto-batterie/',
@@ -53,7 +55,7 @@ test('the battery guide shows the warranty with sources, judges the stated healt
   await expect(statements.nth(1)).toContainText('Stand 12/2019');
   await expect(
     guide.getByText(
-      'Ab der Erstzulassung gerechnet läuft sie bis 05/2029 – noch 115.000 km bis zur Kilometergrenze.',
+      'Nach dieser Angabe liefe sie, ab der Erstzulassung gerechnet, bis 05/2029 – noch 115.000 km bis zur Kilometergrenze.',
     ),
   ).toHaveCount(2);
   await expect(
@@ -81,10 +83,28 @@ test('the battery guide shows the warranty with sources, judges the stated healt
   await expect(
     guide.getByText(/Zu diesem Modell haben wir keine Angaben mit Quelle/),
   ).toBeVisible();
-  await guide.getByLabel('Erstzulassung').fill('2019-03');
+  await guide.getByLabel('Erstzulassung').fill('032019');
   await expect(guide.getByText('Gehört der Akku zum Auto, oder ist er gemietet?')).toBeVisible();
-  await guide.getByLabel('Erstzulassung').fill('2019');
-  await expect(guide.getByText('Bitte als Monat/Jahr eingeben, etwa 05/2021.')).toBeVisible();
+  // An unfinished date is checked only when the field is left.
+  const registration = guide.getByLabel('Erstzulassung');
+  const error = guide.getByText('Bitte als Monat/Jahr eingeben, etwa 05/2021.');
+  await registration.fill('2019');
+  await expect(error).toHaveCount(0);
+  await registration.blur();
+  await expect(error).toBeVisible();
+  await expect(registration).toHaveAttribute('aria-invalid', 'true');
+
+  // A model that is not listed still gets the general hint, the check of the state of health
+  // and the questions.
+  await guide.getByLabel('Modell').selectOption({ label: 'Anderes Modell' });
+  await expect(
+    guide.getByRole('heading', { name: 'Garantie auf den Akku', exact: true }),
+  ).toBeVisible();
+  await expect(
+    guide.getByText(/Zu anderen Modellen haben wir keine Angaben mit Quelle/),
+  ).toBeVisible();
+  await expect(guide.getByText(/65 % liegt unter dem Richtwert des ADAC/)).toBeVisible();
+  await expect(guide.getByRole('button', { name: 'Fragen kopieren' })).toBeVisible();
 
   // Counted once per visit, without the inputs.
   await expect

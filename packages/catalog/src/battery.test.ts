@@ -72,10 +72,23 @@ describe('parseYearMonth', () => {
     expect(parseYearMonth('5.2021')).toEqual({ year: 2021, month: 5 });
     expect(parseYearMonth(' 2021-05 ')).toEqual({ year: 2021, month: 5 });
     expect(parseYearMonth('12 2019')).toEqual({ year: 2019, month: 12 });
+    // Number keypads on phones have no slash.
+    expect(parseYearMonth('052021')).toEqual({ year: 2021, month: 5 });
+    expect(parseYearMonth('5,2021')).toEqual({ year: 2021, month: 5 });
   });
 
   it('rejects anything else', () => {
-    for (const text of ['', '2021', '13/2021', '00/2021', '05/21', 'Mai 2021', '05/1989']) {
+    for (const text of [
+      '',
+      '2021',
+      '13/2021',
+      '00/2021',
+      '05/21',
+      'Mai 2021',
+      '05/1989',
+      '52021',
+      '132021',
+    ]) {
       expect(parseYearMonth(text), text).toBeNull();
     }
   });
