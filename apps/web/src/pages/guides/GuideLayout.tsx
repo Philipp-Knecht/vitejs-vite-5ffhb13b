@@ -54,7 +54,7 @@ const GUIDES = [
   {
     to: '/e-auto-akku',
     title: 'E-Auto-Akku einschätzen',
-    text: 'Garantie, Akkuzustand und Akku-Tests.',
+    text: 'Akku-Lotse: Garantie je Modell, Akkuzustand, Fragen.',
   },
   {
     to: '/auto-rueckruf-pruefen',

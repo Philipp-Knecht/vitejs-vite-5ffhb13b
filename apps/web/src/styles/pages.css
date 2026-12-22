@@ -1022,6 +1022,99 @@
   outline-offset: 4px;
 }
 
+/* Battery guide on the page about used electric cars */
+.battery-guide {
+  margin: 20px 0 8px;
+  padding: 20px 22px;
+  border-radius: var(--radius-xl);
+  background: var(--c-primary-50);
+  border: 1px solid var(--c-primary-100);
+}
+
+.battery-guide h2 {
+  margin-top: 0;
+  font-size: 1.25rem;
+}
+
+.battery-guide h3 {
+  margin: 20px 0 8px;
+  font-size: 1.05rem;
+}
+
+.battery-guide p,
+.battery-guide li {
+  font-size: 1rem;
+  color: var(--c-text);
+}
+
+.battery-guide__form {
+  display: grid;
+  gap: 14px 16px;
+  margin: 12px 0 16px;
+}
+
+@media (min-width: 640px) {
+  .battery-guide__form {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.battery-guide__result {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--c-primary-100);
+}
+
+.battery-guide .battery-guide__note,
+.battery-guide .battery-warranty__meta {
+  font-size: 0.875rem;
+  color: var(--c-text-2);
+}
+
+.battery-warranties {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.battery-warranty {
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+}
+
+.battery-warranty p {
+  margin: 0 0 4px;
+}
+
+.battery-warranty p:last-child {
+  margin-bottom: 0;
+}
+
+.battery-state {
+  padding-left: 10px;
+  border-left: 3px solid var(--c-border-strong);
+}
+
+.battery-state--running {
+  border-left-color: var(--c-success);
+}
+
+.battery-state--expired {
+  border-left-color: var(--c-warning);
+}
+
+.battery-state--not-applicable {
+  color: var(--c-text-2);
+}
+
+.battery-questions {
+  margin-bottom: 12px;
+}
+
 .concept-table caption {
   margin-bottom: 6px;
   text-align: left;

@@ -593,19 +593,31 @@ the `User` table, so deleted ones are missing. Directly in the database, for exa
 SELECT name, date_trunc('day', "createdAt") AS day, count(*) FROM "AnalyticsEvent" GROUP BY 1, 2 ORDER BY 2 DESC;
 ```
 
-**Test pages (Phase 0).** `/privat-kaufen-verkaufen` and `/e-auto-akku` are short guides that also
-describe a planned feature, marked „In Arbeit“, with a „Starten“ button that only says „Kommt
-bald“. They are prerendered and indexable like the other guides: in the sitemap and linked from
-the menu, the footer and the related guides (they were `noindex` until 22 December 2026, when the
-operator decided against search ads). Each visit counts `concept_page_view`, each click
-`concept_start_clicked`, with `path` and `channel`: the `k` query parameter of the link
-(`?k=anzeige`, `?k=forum`, `?k=social`); anything else counts as `direkt`, including visits from
-search engines and from other KaufCheck pages.
-`/betreiber/zahlen` shows visits, clicks and click rate per page and channel since the test began,
-against the goal of 300 visits and a 10 % click rate (`CONCEPT_THRESHOLDS` in
+**Test page (Phase 0).** `/privat-kaufen-verkaufen` is a short guide that also describes a planned
+feature, marked „In Arbeit“, with a „Starten“ button that only says „Kommt bald“. It is
+prerendered and indexable like the other guides: in the sitemap and linked from the menu, the
+footer and the related guides (it was `noindex` until 22 December 2026, when the operator decided
+against search ads). Each visit counts `concept_page_view`, each click `concept_start_clicked`,
+with `path` and `channel`: the `k` query parameter of the link (`?k=anzeige`, `?k=forum`,
+`?k=social`); anything else counts as `direkt`, including visits from search engines and from
+other KaufCheck pages. `/betreiber/zahlen` shows visits, clicks and click rate per channel since
+the test began, against the goal of 300 visits and a 10 % click rate (`CONCEPT_THRESHOLDS` in
 `packages/shared/src/concept-test.ts`). The browser sends these events, so anyone can post them;
 `/api/events` stores them only for a test page and a known channel, and crawlers (user agent) are
-not counted. Compare the `anzeige` row with the clicks the ad platform reports.
+not counted. `/e-auto-akku` was the second test page until 22 December 2026; it now carries the
+battery guide.
+
+**Battery guide (Akku-Lotse).** On `/e-auto-akku`: pick an electric model, enter the first
+registration, the mileage and a stated state of health (SoH). It shows the manufacturer's battery
+warranty with its sources, whether it is still running counted from the first registration, how
+the SoH compares with the ADAC's guide values and the warranty minimum, and the questions for the
+seller to copy. Data and logic are in `packages/catalog/src/battery.ts`: the models are those with
+electric cars registered in Germany (EEA data in `packages/catalog/data/engines`), each warranty
+statement names its source and the month it is for, because terms changed over the years (the
+ADAC's table, created May 2021 and changed April 2023; auto motor und sport of December 2019;
+the manufacturers' pages). A model without a statement, or „Anderes Modell“, gets the ADAC's
+general hint. Everything is worked out in the browser; only `battery_guide_used` (once per visit)
+and `seller_questions_copied` (with `placement: battery`) are counted.
 
 ## Model wish list
 

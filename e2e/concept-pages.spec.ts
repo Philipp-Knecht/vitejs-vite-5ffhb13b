@@ -34,13 +34,13 @@ async function register(page: Page, email: string): Promise<void> {
   await expect(page).not.toHaveURL(/\/registrieren$/);
 }
 
-test('the test pages are prerendered guides, open to search engines and linked', async ({
+test('the test page and the battery guide are prerendered guides, open to search engines and linked', async ({
   request,
   browser,
 }) => {
-  for (const [path, heading] of [
-    ['/privat-kaufen-verkaufen', 'Auto privat kaufen oder verkaufen'],
-    ['/e-auto-akku', 'Gebrauchtes E-Auto: Akku einschätzen'],
+  for (const [path, heading, box] of [
+    ['/privat-kaufen-verkaufen', 'Auto privat kaufen oder verkaufen', 'In Arbeit'],
+    ['/e-auto-akku', 'Gebrauchtes E-Auto: Akku einschätzen', 'Akku-Lotse'],
   ] as const) {
     const response = await request.get(`${path}?k=forum`);
     expect(response.status()).toBe(200);
@@ -49,8 +49,10 @@ test('the test pages are prerendered guides, open to search engines and linked',
     expect(html).not.toContain('noindex');
     expect(html).toMatch(new RegExp(`<link rel="canonical" href="[^"]*${path}" />`));
     expect(html).toContain(heading);
-    expect(html).toContain('In Arbeit');
+    expect(html).toContain(box);
   }
+  // The battery page is no test page any more.
+  expect(await (await request.get('/e-auto-akku')).text()).not.toContain('In Arbeit');
   const sitemap = await (await request.get('/sitemap.xml')).text();
   expect(sitemap).toContain('/privat-kaufen-verkaufen</loc>');
   expect(sitemap).toContain('/e-auto-akku</loc>');
@@ -77,11 +79,16 @@ test('a visit and a click on „Starten“ are counted with the channel, nothing
   await sql('DELETE FROM "User" WHERE email = $1', [OPERATOR]);
   await sql('DELETE FROM "AnalyticsEvent"');
 
+  // The battery page was a test page until its feature was built: nothing is counted there.
   await page.goto('/e-auto-akku?k=forum');
+  await expect(page.getByRole('heading', { name: 'Akku-Lotse' })).toBeVisible();
+  await page.goto('/privat-kaufen-verkaufen?k=forum');
   await expect(page.getByText('In Arbeit', { exact: true })).toBeVisible();
   await expect
     .poll(conceptEvents)
-    .toEqual([{ name: 'concept_page_view', props: { path: '/e-auto-akku', channel: 'forum' } }]);
+    .toEqual([
+      { name: 'concept_page_view', props: { path: '/privat-kaufen-verkaufen', channel: 'forum' } },
+    ]);
 
   await page.getByRole('button', { name: 'Starten' }).click();
   const done = page.getByRole('heading', { name: 'Kommt bald' });
@@ -92,8 +99,11 @@ test('a visit and a click on „Starten“ are counted with the channel, nothing
     page.locator('.concept-start__done').getByRole('link', { name: 'Inserat prüfen' }),
   ).toBeVisible();
   await expect.poll(conceptEvents).toEqual([
-    { name: 'concept_page_view', props: { path: '/e-auto-akku', channel: 'forum' } },
-    { name: 'concept_start_clicked', props: { path: '/e-auto-akku', channel: 'forum' } },
+    { name: 'concept_page_view', props: { path: '/privat-kaufen-verkaufen', channel: 'forum' } },
+    {
+      name: 'concept_start_clicked',
+      props: { path: '/privat-kaufen-verkaufen', channel: 'forum' },
+    },
   ]);
 
   // An unknown channel counts as direct.
@@ -109,31 +119,32 @@ test('a visit and a click on „Starten“ are counted with the channel, nothing
   // The operator sees the visits and clicks per page and channel.
   await register(page, OPERATOR);
   await page.goto('/betreiber/zahlen');
-  await expect(page.getByRole('heading', { name: 'Testseiten' })).toBeVisible();
-  const battery = page.getByRole('region', {
-    name: 'Gebrauchtes E-Auto: Akku einschätzen (Akku-Lotse)',
+  await expect(page.getByRole('heading', { name: 'Testseite', exact: true })).toBeVisible();
+  const sale = page.getByRole('region', {
+    name: 'Privat kaufen und verkaufen (gemeinsamer Kauf-Raum)',
   });
-  const forum = battery.getByRole('row', { name: /Forum/ });
-  await expect(forum.getByRole('cell')).toHaveText(['1', '1', '100 %']);
-  await expect(battery.getByRole('row', { name: /Gesamt/ }).getByRole('cell')).toHaveText([
+  await expect(sale.getByRole('row', { name: /Forum/ }).getByRole('cell')).toHaveText([
     '1',
     '1',
     '100 %',
   ]);
-  await expect(page.getByText(/Ziel noch nicht erreicht \(1 von 300 Aufrufen/)).toHaveCount(2);
-  const sale = page.getByRole('region', {
-    name: 'Privat kaufen und verkaufen (gemeinsamer Kauf-Raum)',
-  });
   await expect(
     sale.getByRole('row', { name: /Direkt oder ohne Kanal/ }).getByRole('cell'),
   ).toHaveText(['1', '0', '0 %']);
+  await expect(sale.getByRole('row', { name: /Gesamt/ }).getByRole('cell')).toHaveText([
+    '2',
+    '1',
+    '50 %',
+  ]);
+  await expect(page.getByText(/Ziel noch nicht erreicht \(2 von 300 Aufrufen/)).toHaveCount(1);
+  await expect(page.getByRole('region', { name: /Akku-Lotse/ })).toHaveCount(0);
 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.getByRole('button', { name: 'Zahlen kopieren' }).click();
   await expect(page.getByText('Zahlen kopiert')).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toMatch(
-    /\nGebrauchtes E-Auto: Akku einschätzen \(Akku-Lotse\); Forum; 1; 1; 100\s%\n/,
+    /\nPrivat kaufen und verkaufen \(gemeinsamer Kauf-Raum\); Forum; 1; 1; 100\s%\n/,
   );
 
   // Last, since each visit counts: both pages on a small phone.

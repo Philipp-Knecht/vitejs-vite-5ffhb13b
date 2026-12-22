@@ -21,16 +21,18 @@ describe('concept test pages', () => {
   it('stores test page events only for a test page and a known channel', () => {
     const view = (props?: { path?: string; channel?: string }) =>
       isValidConceptEvent('concept_page_view', props);
-    expect(view({ path: '/e-auto-akku', channel: 'forum' })).toBe(true);
+    expect(view({ path: '/privat-kaufen-verkaufen', channel: 'forum' })).toBe(true);
     expect(view({ path: '/auto-verkaufen', channel: 'forum' })).toBe(false);
-    expect(view({ path: '/e-auto-akku', channel: 'newsletter' })).toBe(false);
-    expect(view({ path: '/e-auto-akku' })).toBe(false);
+    expect(view({ path: '/privat-kaufen-verkaufen', channel: 'newsletter' })).toBe(false);
+    expect(view({ path: '/privat-kaufen-verkaufen' })).toBe(false);
+    // A test page until the battery guide was built.
+    expect(view({ path: '/e-auto-akku', channel: 'forum' })).toBe(false);
     expect(view()).toBe(false);
     expect(isValidConceptEvent('landing_page_view', undefined)).toBe(true);
   });
 
   it('knows its pages', () => {
-    expect(isConceptPage('/e-auto-akku')).toBe(true);
+    expect(isConceptPage('/e-auto-akku')).toBe(false);
     expect(isConceptPage('/privat-kaufen-verkaufen')).toBe(true);
     expect(isConceptPage('/auto-verkaufen')).toBe(false);
   });

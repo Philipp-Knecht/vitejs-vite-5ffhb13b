@@ -29,6 +29,7 @@ export const ANALYTICS_EVENTS = [
   'chat_message_sent',
   'concept_page_view',
   'concept_start_clicked',
+  'battery_guide_used',
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];

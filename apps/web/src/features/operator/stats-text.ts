@@ -39,6 +39,7 @@ export const STAT_LABELS: Record<OperatorStatKey, string> = {
   affiliate_clicked: 'Partnerlink angeklickt',
   concept_page_view: 'Testseite aufgerufen',
   concept_start_clicked: '„Starten“ auf einer Testseite',
+  battery_guide_used: 'Akku-Lotse genutzt',
 };
 
 /** The visitor's way in: always shown, in this order. */
@@ -53,18 +54,17 @@ export const CORE_STATS: readonly OperatorStatKey[] = [
 
 /** What to keep in mind when reading the numbers; shown on the page and copied with them. */
 export const STATS_NOTES: readonly string[] = [
-  'Besuche zählen nur auf der Startseite und auf den Testseiten.',
+  'Besuche zählen nur auf der Startseite und auf der Testseite.',
   'Von Browsern mit „Do Not Track“ oder „Global Privacy Control“ fehlen alle Ereignisse; nur „Konto angelegt“ zählt alle.',
   'Nachrichten an den Assistenten zählen erst seit Dezember 2026, auch solche, auf die keine Antwort kam.',
   '„Konto angelegt“ zählt nur Konten, die es noch gibt.',
   'Gezählt wird ohne Kennung: Wer zehnmal kommt, zählt zehnmal.',
-  'Testseiten: Unter „Direkt“ zählen Besuche aus Suchmaschinen, von anderen KaufCheck-Seiten und deine eigenen; mit „Do Not Track“ zählt nichts. Wer will, kann die Zähler auch fälschen.',
+  'Testseite: Unter „Direkt“ zählen Besuche aus Suchmaschinen, von anderen KaufCheck-Seiten und deine eigenen; mit „Do Not Track“ zählt nichts. Wer will, kann die Zähler auch fälschen.',
 ];
 
-/** The test pages, named after the feature they test. */
+/** The test page, named after the feature it tests. */
 export const CONCEPT_TITLES: Record<ConceptPage, string> = {
   '/privat-kaufen-verkaufen': 'Privat kaufen und verkaufen (gemeinsamer Kauf-Raum)',
-  '/e-auto-akku': 'Gebrauchtes E-Auto: Akku einschätzen (Akku-Lotse)',
 };
 
 export const CHANNEL_LABELS: Record<ConceptChannel, string> = {
@@ -74,9 +74,9 @@ export const CHANNEL_LABELS: Record<ConceptChannel, string> = {
   direkt: 'Direkt oder ohne Kanal',
 };
 
-export const CONCEPT_GOAL = `Ziel je Seite: mindestens ${formatNumber(CONCEPT_THRESHOLDS.views)} Aufrufe und ${formatNumber(CONCEPT_THRESHOLDS.clickRate * 100)} % Klickrate auf „Starten“.`;
+export const CONCEPT_GOAL = `Ziel: mindestens ${formatNumber(CONCEPT_THRESHOLDS.views)} Aufrufe und ${formatNumber(CONCEPT_THRESHOLDS.clickRate * 100)} % Klickrate auf „Starten“.`;
 export const CONCEPT_RULE =
-  'Verfehlen beide Seiten das Ziel, arbeiten wir zuerst an Kanälen und Partnern statt an neuen Funktionen.';
+  'Seit dem 22.12.2026 wird der Privatkauf-Begleiter auch ohne dieses Ziel gebaut, nach dem Akku-Lotsen; bis dahin zeigt der Test, wie viele ihn nutzen würden.';
 
 type ConceptRow = OperatorStatsResponse['concepts'][number];
 
@@ -138,7 +138,7 @@ export function statsText(stats: OperatorStatsResponse, today: string): string {
     heading.join('; '),
     ...stats.rows.map((row) => [STAT_LABELS[row.key], row.total, ...row.perWeek].join('; ')),
     '',
-    `Testseiten seit Beginn des Tests. ${CONCEPT_GOAL} ${CONCEPT_RULE}`,
+    `Testseite seit Beginn des Tests. ${CONCEPT_GOAL} ${CONCEPT_RULE}`,
     'Seite; Kanal; Aufrufe; „Starten“ geklickt; Klickrate',
     ...conceptSummaries(stats).flatMap((summary) => [
       ...summary.channels.map((row) =>

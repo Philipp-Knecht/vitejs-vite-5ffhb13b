@@ -194,7 +194,7 @@ export function OperatorStatsPage() {
             ))}
           </ul>
 
-          <h2 id="stats-concepts">Testseiten</h2>
+          <h2 id="stats-concepts">Testseite</h2>
           <p>
             Seit Beginn des Tests, nach dem Kanal aus dem Link (<code>?k=anzeige</code>,{' '}
             <code>?k=forum</code>, <code>?k=social</code>). {CONCEPT_GOAL} {CONCEPT_RULE}

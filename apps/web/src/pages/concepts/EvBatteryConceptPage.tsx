@@ -1,5 +1,7 @@
+import { SOH_GUIDE } from '@kaufcheck/catalog/battery';
 import { Link } from 'react-router';
-import { ConceptStart } from '../../features/concept/ConceptStart';
+import { BatteryGuide } from '../../features/battery/BatteryGuide';
+import { formatNumber } from '../../lib/format';
 import { GuideLayout, type TocEntry } from '../guides/GuideLayout';
 import { Source } from './Source';
 
@@ -10,24 +12,19 @@ const ADAC_USED_EV =
 const ADAC_HESSEN_THUERINGEN =
   'https://www.adac.de/der-adac/regionalclubs/hessen-thueringen/sicherheit-mobilitaet/gebrauchte-elektroautos/';
 
-/** Guide values of the ADAC for the battery's state of health by mileage. */
-const SOH_GUIDE = [
-  { km: '50.000 km', soh: '92 %' },
-  { km: '100.000 km', soh: '88 %' },
-  { km: '150.000 km', soh: '84 %' },
-  { km: '200.000 km', soh: '80 %' },
-];
-
 const TOC: TocEntry[] = [
+  { id: 'akku-lotse', title: 'Akku-Lotse' },
   { id: 'garantie', title: 'Garantie auf den Akku' },
   { id: 'zustand', title: 'Akkuzustand (SoH) einordnen' },
   { id: 'test', title: 'Akku testen lassen' },
   { id: 'fragen', title: 'Fragen an den Verkäufer' },
   { id: 'steuer', title: 'Kfz-Steuer' },
-  { id: 'akku-lotse', title: 'Was wir bauen' },
 ];
 
-/** Phase 0 test page: judging the battery of a used electric car, and the planned battery guide. */
+/**
+ * Judging the battery of a used electric car, with the battery guide. Until
+ * 22.12.2026 this was a Phase 0 test page with „Starten“.
+ */
 export function EvBatteryConceptPage() {
   return (
     <GuideLayout
@@ -41,25 +38,11 @@ export function EvBatteryConceptPage() {
         <>
           <p>
             Beim gebrauchten Elektroauto ist der Akku die große Unbekannte. Hier stehen die übliche
-            Garantie, die Richtwerte des ADAC, Akku-Tests und deine Fragen an den Verkäufer.
+            Garantie, die Richtwerte des ADAC, Akku-Tests und deine Fragen an den Verkäufer. Der
+            Akku-Lotse zeigt dir die Garantie deines Wunschmodells und ordnet einen genannten
+            Akkuzustand ein.
           </p>
-          <ConceptStart
-            path={EV_BATTERY_CONCEPT_PATH}
-            missing="Den Akku-Lotsen"
-            plan={
-              <p>
-                Wir bauen einen <strong>Akku-Lotsen</strong>: Zu Modell oder Inserat soll er dir die
-                Akku-Garantie des Herstellers mit Quelle zeigen, die passenden Fragen an den
-                Verkäufer und wie ein genannter Akkuzustand einzuordnen ist.
-              </p>
-            }
-            alternatives={[
-              { to: '/inserat-pruefen', title: 'Inserat prüfen' },
-              { to: '/auto-rueckruf-pruefen', title: 'Rückrufe prüfen' },
-              { to: '/kfz-steuer-rechner', title: 'Kfz-Steuer-Rechner' },
-              { to: '/kaufvertrag', title: 'Kaufvertrag mit Übergabeprotokoll' },
-            ]}
-          />
+          <BatteryGuide />
         </>
       }
     >
@@ -96,8 +79,8 @@ export function EvBatteryConceptPage() {
           <tbody>
             {SOH_GUIDE.map((row) => (
               <tr key={row.km}>
-                <th scope="row">{row.km}</th>
-                <td>{row.soh}</td>
+                <th scope="row">{formatNumber(row.km)} km</th>
+                <td>{row.soh} %</td>
               </tr>
             ))}
           </tbody>
@@ -156,18 +139,6 @@ export function EvBatteryConceptPage() {
         beim Halterwechsel erhalten. Was danach gilt, steht beim{' '}
         <Link to="/kfz-steuer-rechner">Kfz-Steuer-Rechner</Link>.
       </p>
-
-      <h2 id="akku-lotse">Was wir bauen</h2>
-      <p>Der Akku-Lotse soll dir diese Schritte abnehmen. So stellen wir ihn uns vor:</p>
-      <ol>
-        <li>Modell wählen oder Inserat einfügen.</li>
-        <li>
-          Die Akku-Garantie des Herstellers sehen: Jahre, Kilometer und Mindestzustand, mit Quelle.
-        </li>
-        <li>Die passenden Fragen an den Verkäufer kopieren.</li>
-        <li>Einen genannten Akkuzustand mit den Richtwerten und der Garantiegrenze vergleichen.</li>
-      </ol>
-      <p>Den Akku messen kann der Akku-Lotse nicht, und er ersetzt kein Batteriezertifikat.</p>
     </GuideLayout>
   );
 }

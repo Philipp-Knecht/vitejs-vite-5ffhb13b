@@ -103,7 +103,7 @@ export const STATIC_PAGE_META: Readonly<Record<string, PageMeta>> = {
   '/e-auto-akku': {
     title: 'Gebrauchtes E-Auto: Akku einschätzen | KaufCheck',
     description:
-      'Akku beim gebrauchten Elektroauto: übliche Garantie, Richtwerte des ADAC für den Akkuzustand, Schnelltest und Dauertest und die Fragen an den Verkäufer.',
+      'Akku-Lotse für gebrauchte E-Autos: Akku-Garantie je Modell mit Quelle, Akkuzustand mit den Richtwerten des ADAC vergleichen, Fragen an den Verkäufer.',
   },
   '/bot': {
     title: 'KaufCheckBot – Informationen für Websitebetreiber | KaufCheck',
