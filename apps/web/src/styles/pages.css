@@ -1049,9 +1049,14 @@
 
 .battery-guide__form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 0 16px;
-  margin-top: 12px;
+  gap: 14px 16px;
+  margin: 12px 0 16px;
+}
+
+@media (min-width: 640px) {
+  .battery-guide__form {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .battery-guide__result {
