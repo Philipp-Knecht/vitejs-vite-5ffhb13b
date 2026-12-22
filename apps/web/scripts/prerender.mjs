@@ -21,6 +21,9 @@ try {
 }
 const siteUrl = (process.env.PUBLIC_SITE_URL ?? 'http://localhost:5173').replace(/\/+$/, '');
 const MODIFIED = '2026-10-17';
+// Pages written or changed after MODIFIED carry their own date.
+const PAGE_MODIFIED = { '/privat-kaufen-verkaufen': '2026-12-22', '/e-auto-akku': '2026-12-22' };
+const modified = (pagePath) => PAGE_MODIFIED[pagePath] ?? MODIFIED;
 
 const { render, STATIC_PAGES, MODEL_PAGES } = await import(
   pathToFileURL(path.join(ssrDir, 'entry-server.js')).href
@@ -50,6 +53,8 @@ const GUIDES = new Set([
   '/auto-ummelden',
   '/auto-rueckruf-pruefen',
   '/autokosten-im-monat',
+  '/privat-kaufen-verkaufen',
+  '/e-auto-akku',
 ]);
 
 function structuredData(pagePath, meta) {
@@ -91,7 +96,7 @@ function structuredData(pagePath, meta) {
         headline: meta.title.replace(/ \| KaufCheck$/, ''),
         description: meta.description,
         inLanguage: 'de-DE',
-        dateModified: MODIFIED,
+        dateModified: modified(pagePath),
         mainEntityOfPage: pageUrl(pagePath),
         author: organization,
         publisher: organization,
@@ -173,7 +178,7 @@ const sitemap = [
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
   ...indexable.map(
     (page) =>
-      `  <url><loc>${escapeHtml(page.path === '/' ? `${siteUrl}/` : pageUrl(page.path))}</loc><lastmod>${MODIFIED}</lastmod></url>`,
+      `  <url><loc>${escapeHtml(page.path === '/' ? `${siteUrl}/` : pageUrl(page.path))}</loc><lastmod>${modified(page.path)}</lastmod></url>`,
   ),
   '</urlset>',
   '',

@@ -34,7 +34,7 @@ async function register(page: Page, email: string): Promise<void> {
   await expect(page).not.toHaveURL(/\/registrieren$/);
 }
 
-test('the test pages are prerendered guides, kept out of search engines', async ({
+test('the test pages are prerendered guides, open to search engines and linked', async ({
   request,
   browser,
 }) => {
@@ -46,14 +46,18 @@ test('the test pages are prerendered guides, kept out of search engines', async 
     expect(response.status()).toBe(200);
     const html = await response.text();
     expect(html).toContain('data-prerendered="true"');
-    expect(html).toContain('<meta name="robots" content="noindex" />');
-    expect(html).not.toContain('rel="canonical"');
+    expect(html).not.toContain('noindex');
+    expect(html).toMatch(new RegExp(`<link rel="canonical" href="[^"]*${path}" />`));
     expect(html).toContain(heading);
     expect(html).toContain('In Arbeit');
   }
   const sitemap = await (await request.get('/sitemap.xml')).text();
-  expect(sitemap).not.toContain('/privat-kaufen-verkaufen');
-  expect(sitemap).not.toContain('/e-auto-akku');
+  expect(sitemap).toContain('/privat-kaufen-verkaufen</loc>');
+  expect(sitemap).toContain('/e-auto-akku</loc>');
+  // Other guides link to them, in the footer and under „Weitere Ratgeber“.
+  const guide = await (await request.get('/auto-ummelden')).text();
+  expect(guide.match(/href="\/privat-kaufen-verkaufen"/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+  expect(guide.match(/href="\/e-auto-akku"/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
 
   // The guide is there without JavaScript, too.
   const context = await browser.newContext({ javaScriptEnabled: false });

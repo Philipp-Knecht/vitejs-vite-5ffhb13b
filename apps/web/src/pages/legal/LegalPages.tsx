@@ -69,7 +69,7 @@ export function ImprintPage() {
   );
 }
 
-const PRIVACY_POLICY_DATE = '17. Dezember 2026';
+const PRIVACY_POLICY_DATE = '22. Dezember 2026';
 // For customers in the EEA, Anthropic's contracting party is Anthropic Ireland, Limited
 // (https://www.anthropic.com/legal/commercial-terms).
 const ANTHROPIC = 'Anthropic (Anthropic Ireland, Limited)';
@@ -297,10 +297,10 @@ export function PrivacyPage() {
             Merkmale (zum Beispiel die Art der Eingabe) und der Zeitpunkt – ohne Kennungen,
             IP-Adressen oder Cookies. Auf den Testseiten für geplante Funktionen („Auto privat
             kaufen oder verkaufen“ und „Gebrauchtes E-Auto: Akku einschätzen“) zählen wir so den
-            Aufruf und den Klick auf „Starten“, mit der Seite und dem Kanal aus dem Link, über den
-            du gekommen bist (etwa „anzeige“ oder „forum“). Sendet dein Browser „Do Not Track“ oder
-            „Global Privacy Control“, zählen wir nichts. Die Ereignisse löschen wir nach spätestens
-            400 Tagen. Rechtsgrundlage ist unser berechtigtes Interesse an einem funktionierenden
+            Aufruf und den Klick auf „Starten“, mit der Seite und dem Kanal, den der Link nennt
+            (etwa „forum“; ohne Angabe „direkt“). Sendet dein Browser „Do Not Track“ oder „Global
+            Privacy Control“, zählen wir nichts. Die Ereignisse löschen wir nach spätestens 400
+            Tagen. Rechtsgrundlage ist unser berechtigtes Interesse an einem funktionierenden
             Angebot und daran, es nach dem Bedarf weiterzuentwickeln (Art. 6 Abs. 1 lit. f DSGVO).
           </p>
         </>

@@ -65,6 +65,8 @@ export function Footer() {
           <Link to="/kaufvertrag">Kaufvertrag privat</Link>
           <Link to="/auto-verkaufen">Auto privat verkaufen</Link>
           <Link to="/auto-ummelden">Auto ummelden</Link>
+          <Link to="/privat-kaufen-verkaufen">Privatkauf für beide Seiten</Link>
+          <Link to="/e-auto-akku">E-Auto-Akku einschätzen</Link>
           <Link to="/auto-rueckruf-pruefen">Rückrufe prüfen</Link>
           <Link to="/auto-aus-den-niederlanden">Auto aus den Niederlanden</Link>
           <Link to="/autokosten-im-monat">Autokosten im Monat</Link>

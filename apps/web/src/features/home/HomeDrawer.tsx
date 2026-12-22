@@ -65,6 +65,8 @@ const GUIDES: { to: string; label: string }[] = [
   { to: '/kaufvertrag', label: 'Kaufvertrag privat' },
   { to: '/auto-verkaufen', label: 'Auto verkaufen' },
   { to: '/auto-ummelden', label: 'Auto ummelden' },
+  { to: '/privat-kaufen-verkaufen', label: 'Privatkauf für beide Seiten' },
+  { to: '/e-auto-akku', label: 'E-Auto-Akku einschätzen' },
   { to: '/auto-rueckruf-pruefen', label: 'Rückrufe prüfen' },
   { to: '/auto-aus-den-niederlanden', label: 'Auto aus den Niederlanden' },
   { to: '/autokosten-im-monat', label: 'Autokosten im Monat' },

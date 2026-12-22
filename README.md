@@ -595,9 +595,12 @@ SELECT name, date_trunc('day', "createdAt") AS day, count(*) FROM "AnalyticsEven
 
 **Test pages (Phase 0).** `/privat-kaufen-verkaufen` and `/e-auto-akku` are short guides that also
 describe a planned feature, marked „In Arbeit“, with a „Starten“ button that only says „Kommt
-bald“. They are prerendered but `noindex` and not in the sitemap. Each visit counts
-`concept_page_view`, each click `concept_start_clicked`, with `path` and `channel`: the `k` query
-parameter of the link (`?k=anzeige`, `?k=forum`, `?k=social`), anything else counts as `direkt`.
+bald“. They are prerendered and indexable like the other guides: in the sitemap and linked from
+the menu, the footer and the related guides (they were `noindex` until 22 December 2026, when the
+operator decided against search ads). Each visit counts `concept_page_view`, each click
+`concept_start_clicked`, with `path` and `channel`: the `k` query parameter of the link
+(`?k=anzeige`, `?k=forum`, `?k=social`); anything else counts as `direkt`, including visits from
+search engines and from other KaufCheck pages.
 `/betreiber/zahlen` shows visits, clicks and click rate per page and channel since the test began,
 against the goal of 300 visits and a 10 % click rate (`CONCEPT_THRESHOLDS` in
 `packages/shared/src/concept-test.ts`). The browser sends these events, so anyone can post them;
