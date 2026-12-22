@@ -105,7 +105,7 @@ type Terms = Omit<BatteryWarranty, 'asOf' | 'source' | 'variant'> & { variant?: 
 /** A row of the ADAC's table of the manufacturers' warranties (© 04.2023, created May 2021). */
 const adac = ({ variant, ...terms }: Terms): BatteryWarranty => ({
   asOf: '2023-04',
-  asOfNote: 'Stand der ADAC-Tabelle 04/2023 (angelegt 05/2021)',
+  asOfNote: 'ADAC-Tabelle, angelegt 05/2021, zuletzt geändert 04/2023',
   source: ADAC_SURVEY,
   variant: variant ?? null,
   ...terms,
@@ -601,7 +601,7 @@ export const WARRANTY_CONDITIONS = {
 
 /** Rented batteries: what a buyer of such a car has to do. */
 export const RENTED_BATTERY = {
-  text: 'Bei vielen frühen Elektroautos wurde der Akku nur gemietet. Wer so ein Auto kauft, muss den Mietvertrag übernehmen oder den Akku beim Hersteller zum Restwert kaufen – im März 2022 meist zwischen 1.000 und 6.000 Euro. Neuwagen bot damals schon seit 2021 kein Hersteller mehr mit Miet-Akku an.',
+  text: 'Bei vielen frühen Elektroautos wurde der Akku nur gemietet. Wer so ein Auto kauft, muss den Mietvertrag übernehmen oder den Akku beim Hersteller zum Restwert kaufen – im März 2022 meist zwischen 1.000 und 6.000 Euro. Seit 2021 bot kein Hersteller mehr Neuwagen mit Miet-Akku an (Stand März 2022).',
   source: AMS_RENTAL,
   /**
    * Cars first registered up to this year may have one: Renault sold the Zoe with

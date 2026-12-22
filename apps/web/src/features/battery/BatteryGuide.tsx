@@ -129,8 +129,8 @@ function LimitWarning({ health, limits }: { health: number; limits: Limits | nul
   return (
     <p className="battery-state battery-state--expired">
       {limits.lowest === limits.highest
-        ? `Das liegt unter der Garantiegrenze von ${limits.highest} %.`
-        : `Das liegt unter mindestens einer der Garantiegrenzen oben (${limits.lowest} bis ${limits.highest} %).`}{' '}
+        ? `${formatNumber(health)} % liegt unter der Garantiegrenze von ${limits.highest} %.`
+        : `${formatNumber(health)} % liegt unter mindestens einer der Garantiegrenzen oben (${limits.lowest} bis ${limits.highest} %).`}{' '}
       Gilt die Garantie für dieses Auto noch, kann das ein Garantiefall sein – lass den Akku vor dem
       Kauf prüfen.
     </p>

@@ -46,7 +46,7 @@ test('the battery guide shows the warranty with sources, judges the stated healt
     '8 Jahre oder 160.000 km, mindestens 70 % nutzbare Kapazität',
   );
   await expect(statements.first()).toContainText(
-    'Stand der ADAC-Tabelle 04/2023 (angelegt 05/2021)',
+    'ADAC-Tabelle, angelegt 05/2021, zuletzt geändert 04/2023',
   );
   await expect(statements.first().getByRole('link', { name: /ADAC/ })).toHaveAttribute(
     'href',
@@ -68,7 +68,7 @@ test('the battery guide shows the warranty with sources, judges the stated healt
   await expect(guide.getByText('Gehört der Akku zum Auto, oder ist er gemietet?')).toHaveCount(0);
 
   await guide.getByLabel('Akkuzustand (SoH) in %').fill('65');
-  await expect(guide.getByText(/Das liegt unter der Garantiegrenze von 70 %/)).toBeVisible();
+  await expect(guide.getByText(/65 % liegt unter der Garantiegrenze von 70 %/)).toBeVisible();
 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await guide.getByRole('button', { name: 'Fragen kopieren' }).click();
