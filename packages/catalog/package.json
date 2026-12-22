@@ -11,7 +11,8 @@
     "./advisor-index": "./src/advisor-index.ts",
     "./knowledge-eager": "./src/knowledge-eager.ts",
     "./engines": "./src/engines.ts",
-    "./images": "./src/images.ts"
+    "./images": "./src/images.ts",
+    "./battery": "./src/battery.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

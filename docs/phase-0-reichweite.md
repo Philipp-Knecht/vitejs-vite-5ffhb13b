@@ -7,7 +7,12 @@ bald“ sagt:
 | Seite                                                                                        | Geplante Funktion     |
 | -------------------------------------------------------------------------------------------- | --------------------- |
 | [kaufcheck-app.de/privat-kaufen-verkaufen](https://kaufcheck-app.de/privat-kaufen-verkaufen) | gemeinsamer Kauf-Raum |
-| [kaufcheck-app.de/e-auto-akku](https://kaufcheck-app.de/e-auto-akku)                         | Akku-Lotse            |
+| [kaufcheck-app.de/e-auto-akku](https://kaufcheck-app.de/e-auto-akku)                         | Akku-Lotse (gebaut)   |
+
+**Stand 22.12.2026, später am Tag:** Du lässt beide Funktionen ohne das Ziel unten bauen, zuerst den
+Akku-Lotsen, danach den Privatkauf-Begleiter. Die Akku-Seite ist damit keine Testseite mehr: Dort
+steht jetzt der Akku-Lotse, und weder Aufrufe noch Kanäle werden gezählt, nur „Akku-Lotse genutzt“
+(ohne Kanal). Die Privatkauf-Seite zählt weiter, bis der Begleiter steht.
 
 **Stand 22.12.2026:** Du schaltest keine Anzeigen. Die Seiten sind deshalb öffentlich wie die
 übrigen Ratgeber: Suchmaschinen dürfen sie aufnehmen, sie stehen in der Sitemap und sind in Menü,
@@ -18,14 +23,15 @@ entscheidest du.
 
 ## Ziel und Messung
 
-- **Ziel je Seite:** mindestens 300 Aufrufe und mindestens 10 % Klicks auf „Starten“.
+- **Ziel je Seite:** mindestens 300 Aufrufe und mindestens 10 % Klicks auf „Starten“ (gilt seit
+  dem 22.12.2026 nur noch als Hinweis, siehe oben).
 - **Verfehlen beide Seiten das Ziel,** arbeiten wir zuerst an Kanälen und Partnern statt an neuen
   Funktionen (siehe unten).
 - **Wo du es siehst:** `/betreiber/zahlen`, Abschnitt „Testseiten“: Aufrufe, Klicks und Klickrate je
   Seite und Kanal, seit Beginn des Tests. „Zahlen kopieren“ gibt alles als Text.
 - **Kanal im Link:** Hänge `?k=anzeige`, `?k=forum` oder `?k=social` an den Link, sonst zählt der
   Besuch als „Direkt“ – auch Besuche aus Suchmaschinen und von anderen KaufCheck-Seiten. Beispiel:
-  `https://kaufcheck-app.de/e-auto-akku?k=forum`.
+  `https://kaufcheck-app.de/privat-kaufen-verkaufen?k=forum`.
 - **Was fehlt:** Browser mit „Do Not Track“ oder „Global Privacy Control“ und Crawler zählen nicht.
   Deine eigenen Besuche zählen mit, außer du öffnest die Seiten mit „Do Not Track“. Wer will, kann
   die Zähler fälschen.
@@ -153,24 +159,22 @@ erreichbar). Die Entwürfe sagen das deshalb offen. Im Zweifel lass es rechtlich
 
 ### Entwurf A: E-Auto-Forum
 
-Link mit Kanal: `https://kaufcheck-app.de/e-auto-akku?k=forum`
+Link: `https://kaufcheck-app.de/e-auto-akku` (seit dem 22.12.2026 ohne Kanal: die Seite zählt keine
+Besuche mehr, nur wie oft der Akku-Lotse genutzt wird)
 
-> **Akku beim gebrauchten E-Auto einschätzen – würdet ihr so ein Werkzeug nutzen?**
+> **Akku beim gebrauchten E-Auto: Garantie je Modell nachschlagen – Feedback gesucht**
 >
 > Hallo zusammen, ich entwickle KaufCheck, eine Seite rund um den Gebrauchtwagenkauf (Offenlegung:
 > mein eigenes Angebot; vieles ist bis zu einer Monatsgrenze kostenlos, es gibt auch ein bezahltes
-> Pro-Abo, Werbung und Partnerlinks). Ich habe einen kurzen, kostenlosen Ratgeber zum Akku beim gebrauchten
-> E-Auto geschrieben: übliche Garantie, die SoH-Richtwerte des ADAC, Schnell- und Dauertest und
-> Fragen an den Verkäufer – https://kaufcheck-app.de/e-auto-akku?k=forum
->
-> Ich überlege, daraus einen „Akku-Lotsen“ zu bauen: Modell oder Inserat eingeben, dann die
-> Akku-Garantie des Herstellers mit Quelle, passende Fragen an den Verkäufer und eine Einordnung
-> des genannten Akkuzustands. Den gibt es noch nicht.
+> Pro-Abo, Werbung und Partnerlinks). Für gebrauchte E-Autos gibt es jetzt einen kostenlosen
+> „Akku-Lotsen“: Modell wählen, dann siehst du die Akku-Garantie des Herstellers mit Quelle und
+> Stand, ob sie ab der Erstzulassung gerechnet noch läuft, wie ein genannter Akkuzustand (SoH) zu
+> den Richtwerten des ADAC passt, und Fragen an den Verkäufer – https://kaufcheck-app.de/e-auto-akku
 >
 > Zwei Fragen an euch:
 >
-> 1. Fehlt im Ratgeber etwas, oder stimmt etwas nicht?
-> 2. Würdet ihr so ein Werkzeug beim Gebrauchtkauf nutzen – oder reicht euch ein Akku-Zertifikat?
+> 1. Stimmt eine Angabe zu eurem Modell nicht, oder fehlt eine neuere Quelle?
+> 2. Was müsste der Akku-Lotse noch können, damit er euch beim Gebrauchtkauf hilft?
 >
 > Danke für ehrliche Antworten, auch wenn sie „brauche ich nicht“ lauten.
 

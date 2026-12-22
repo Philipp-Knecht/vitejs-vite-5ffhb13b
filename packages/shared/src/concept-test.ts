@@ -3,7 +3,9 @@
  * Only the page view and the click on „Starten“ are counted, with the channel the
  * visitor came from (`?k=` in the link of an ad or a post) – never who they are.
  */
-export const CONCEPT_PAGES = ['/privat-kaufen-verkaufen', '/e-auto-akku'] as const;
+// `/e-auto-akku` was a test page until 22.12.2026, when the operator had the
+// battery guide built; it is an ordinary guide with the tool now.
+export const CONCEPT_PAGES = ['/privat-kaufen-verkaufen'] as const;
 export type ConceptPage = (typeof CONCEPT_PAGES)[number];
 
 /** Channels a link can name with `?k=`; anything else counts as `direkt`. */

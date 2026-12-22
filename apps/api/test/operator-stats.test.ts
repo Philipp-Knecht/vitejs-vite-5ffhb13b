@@ -90,25 +90,30 @@ describe("the operator's numbers", () => {
     });
     await db.analyticsEvent.createMany({
       data: [
-        view('/e-auto-akku', 'forum'),
+        view('/privat-kaufen-verkaufen', 'forum'),
         // Long before the 13 weeks: still part of the test.
-        view('/e-auto-akku', 'forum', new Date('2026-03-02T09:00:00Z')),
-        view('/e-auto-akku', 'direkt'),
-        view('/privat-kaufen-verkaufen', 'anzeige'),
-        { name: 'concept_start_clicked', props: { path: '/e-auto-akku', channel: 'forum' } },
-        // Not a test page, or no channel this page knows: not counted.
+        view('/privat-kaufen-verkaufen', 'forum', new Date('2026-03-02T09:00:00Z')),
+        view('/privat-kaufen-verkaufen', 'direkt'),
+        {
+          name: 'concept_start_clicked',
+          props: { path: '/privat-kaufen-verkaufen', channel: 'forum' },
+        },
+        // Not a test page (any more), or no channel this page knows: not counted.
         view('/auto-verkaufen', 'forum'),
-        view('/e-auto-akku', 'newsletter'),
-        { name: 'concept_page_view', props: { path: '/e-auto-akku' } },
+        view('/e-auto-akku', 'forum'),
+        view('/privat-kaufen-verkaufen', 'newsletter'),
+        { name: 'concept_page_view', props: { path: '/privat-kaufen-verkaufen' } },
       ],
     });
     // The page sends its visits itself; a visit of another page or channel is not stored.
     const visitor = new TestClient(built.app);
-    const foreign = await visitor.post('/api/events', {
-      name: 'concept_page_view',
-      props: { path: '/kaufvertrag', channel: 'forum' },
-    });
-    expect(foreign.statusCode).toBe(204);
+    for (const path of ['/kaufvertrag', '/e-auto-akku']) {
+      const foreign = await visitor.post('/api/events', {
+        name: 'concept_page_view',
+        props: { path, channel: 'forum' },
+      });
+      expect(foreign.statusCode).toBe(204);
+    }
     const sent = await visitor.post('/api/events', {
       name: 'concept_page_view',
       props: { path: '/privat-kaufen-verkaufen', channel: 'anzeige' },
@@ -116,9 +121,14 @@ describe("the operator's numbers", () => {
     expect(sent.statusCode).toBe(204);
     const sentVisits = () =>
       db.analyticsEvent.count({
-        where: { props: { path: ['path'], equals: '/privat-kaufen-verkaufen' } },
+        where: {
+          AND: [
+            { props: { path: ['path'], equals: '/privat-kaufen-verkaufen' } },
+            { props: { path: ['channel'], equals: 'anzeige' } },
+          ],
+        },
       });
-    await vi.waitFor(async () => expect(await sentVisits()).toBe(2));
+    await vi.waitFor(async () => expect(await sentVisits()).toBe(1));
     // Events are written in the background: give a wrongly accepted one time to land.
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(await db.analyticsEvent.count()).toBe(9);
@@ -127,19 +137,25 @@ describe("the operator's numbers", () => {
         where: { props: { path: ['path'], equals: '/kaufvertrag' } },
       }),
     ).toBe(0);
+    expect(
+      await db.analyticsEvent.count({
+        where: { props: { path: ['path'], equals: '/e-auto-akku' } },
+      }),
+    ).toBe(1);
 
     const { concepts } = await stats(operator);
-    expect(concepts).toHaveLength(8);
+    expect(concepts).toHaveLength(4);
     const at = (path: string, channel: string) =>
       concepts.find((item) => item.path === path && item.channel === channel);
-    expect(at('/e-auto-akku', 'forum')).toEqual({
-      path: '/e-auto-akku',
+    expect(at('/privat-kaufen-verkaufen', 'forum')).toEqual({
+      path: '/privat-kaufen-verkaufen',
       channel: 'forum',
       views: 2,
       clicks: 1,
     });
-    expect(at('/e-auto-akku', 'direkt')).toMatchObject({ views: 1, clicks: 0 });
-    expect(at('/e-auto-akku', 'anzeige')).toMatchObject({ views: 0, clicks: 0 });
-    expect(at('/privat-kaufen-verkaufen', 'anzeige')).toMatchObject({ views: 2, clicks: 0 });
+    expect(at('/privat-kaufen-verkaufen', 'direkt')).toMatchObject({ views: 1, clicks: 0 });
+    expect(at('/privat-kaufen-verkaufen', 'anzeige')).toMatchObject({ views: 1, clicks: 0 });
+    expect(at('/privat-kaufen-verkaufen', 'social')).toMatchObject({ views: 0, clicks: 0 });
+    expect(at('/e-auto-akku', 'forum')).toBeUndefined();
   });
 });
