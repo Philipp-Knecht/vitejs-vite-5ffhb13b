@@ -33,7 +33,7 @@ test('the battery guide shows the warranty with sources, judges the stated healt
   await expect(guide).toBeVisible();
 
   await guide.getByLabel('Modell').selectOption({ label: 'Volkswagen ID.3' });
-  await guide.getByLabel('Erstzulassung').fill('05/2021');
+  await guide.getByLabel('Erstzulassung').fill('05/2022');
   await guide.getByLabel('Kilometerstand').fill('45.000');
   await guide.getByLabel('Akkuzustand (SoH) in %').fill('86');
 
@@ -46,7 +46,7 @@ test('the battery guide shows the warranty with sources, judges the stated healt
     '8 Jahre oder 160.000 km, mindestens 70 % nutzbare Kapazität',
   );
   await expect(statements.first()).toContainText(
-    'ADAC-Tabelle vom 05/2021, zuletzt geändert 04/2023',
+    'Stand der ADAC-Tabelle 04/2023 (angelegt 05/2021)',
   );
   await expect(statements.first().getByRole('link', { name: /ADAC/ })).toHaveAttribute(
     'href',
@@ -55,7 +55,7 @@ test('the battery guide shows the warranty with sources, judges the stated healt
   await expect(statements.nth(1)).toContainText('Stand 12/2019');
   await expect(
     guide.getByText(
-      'Nach dieser Angabe liefe sie, ab der Erstzulassung gerechnet, bis 05/2029 – noch 115.000 km bis zur Kilometergrenze.',
+      'Nach dieser Angabe liefe sie, ab der Erstzulassung gerechnet, bis 05/2030 – noch 115.000 km bis zur Kilometergrenze.',
     ),
   ).toHaveCount(2);
   await expect(
@@ -64,7 +64,7 @@ test('the battery guide shows the warranty with sources, judges the stated healt
     }),
   ).toBeVisible();
   await expect(guide.getByText(/unter der Garantiegrenze/)).toHaveCount(0);
-  // First registered in 2021: no rented battery any more.
+  // First registered in 2022: no rented battery any more.
   await expect(guide.getByText('Gehört der Akku zum Auto, oder ist er gemietet?')).toHaveCount(0);
 
   await guide.getByLabel('Akkuzustand (SoH) in %').fill('65');
@@ -85,6 +85,12 @@ test('the battery guide shows the warranty with sources, judges the stated healt
   ).toBeVisible();
   await guide.getByLabel('Erstzulassung').fill('032019');
   await expect(guide.getByText('Gehört der Akku zum Auto, oder ist er gemietet?')).toBeVisible();
+  // An MG ZS from before 2021: MG's statement does not apply, the general hint does.
+  await guide.getByLabel('Modell').selectOption({ label: 'MG ZS (Elektro)' });
+  await expect(guide.getByText('Gilt nur für Autos mit Erstzulassung ab 01/2021.')).toBeVisible();
+  await expect(guide.getByText(/Für dieses Auto gilt keine der Angaben oben/)).toBeVisible();
+  await expect(guide.getByText(/eigene Garantieerklärung/)).toBeVisible();
+
   // An unfinished date is checked only when the field is left.
   const registration = guide.getByLabel('Erstzulassung');
   const error = guide.getByText('Bitte als Monat/Jahr eingeben, etwa 05/2021.');
@@ -93,6 +99,11 @@ test('the battery guide shows the warranty with sources, judges the stated healt
   await registration.blur();
   await expect(error).toBeVisible();
   await expect(registration).toHaveAttribute('aria-invalid', 'true');
+  await registration.fill('05/2099');
+  await registration.blur();
+  await expect(
+    guide.getByText('Die Erstzulassung kann nicht in der Zukunft liegen.'),
+  ).toBeVisible();
 
   // A model that is not listed still gets the general hint, the check of the state of health
   // and the questions.

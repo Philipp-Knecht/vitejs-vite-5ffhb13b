@@ -75,6 +75,8 @@ describe('parseYearMonth', () => {
     // Number keypads on phones have no slash.
     expect(parseYearMonth('052021')).toEqual({ year: 2021, month: 5 });
     expect(parseYearMonth('5,2021')).toEqual({ year: 2021, month: 5 });
+    // As in field B of the registration certificate.
+    expect(parseYearMonth('15.05.2021')).toEqual({ year: 2021, month: 5 });
   });
 
   it('rejects anything else', () => {
@@ -88,6 +90,7 @@ describe('parseYearMonth', () => {
       '05/1989',
       '52021',
       '132021',
+      '15.13.2021',
     ]) {
       expect(parseYearMonth(text), text).toBeNull();
     }
@@ -158,9 +161,11 @@ describe('sohVerdict', () => {
 describe('batterySellerQuestions', () => {
   const rented = 'Gehört der Akku zum Auto, oder ist er gemietet?';
 
-  it('asks about a rented battery for cars up to 2020 or of unknown age', () => {
+  it('asks about a rented battery for cars up to 2021 or of unknown age', () => {
     expect(batterySellerQuestions({ year: 2020, month: 11 })).toContain(rented);
+    // Ordered before Renault stopped renting in November 2020, registered later.
+    expect(batterySellerQuestions({ year: 2021, month: 3 })).toContain(rented);
     expect(batterySellerQuestions(null)).toContain(rented);
-    expect(batterySellerQuestions({ year: 2021, month: 1 })).not.toContain(rented);
+    expect(batterySellerQuestions({ year: 2022, month: 1 })).not.toContain(rented);
   });
 });

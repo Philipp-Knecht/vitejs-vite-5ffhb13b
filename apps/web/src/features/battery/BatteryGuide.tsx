@@ -7,6 +7,7 @@ import {
   RENTED_BATTERY,
   sohVerdict,
   toYearMonth,
+  WARRANTY_CONDITIONS,
   WARRANTY_TRANSFER,
   warrantiesNewestFirst,
   warrantyState,
@@ -88,7 +89,9 @@ function WarrantyItem({
         {warranty.fromWebsite && ' · laut ADAC von der Website des Herstellers'}
       </p>
       {warranty.exclusions && (
-        <p className="battery-warranty__meta">Mögliche Ausschlüsse: {warranty.exclusions}</p>
+        <p className="battery-warranty__meta">
+          Mögliche Ausschlüsse laut Quelle: {warranty.exclusions}
+        </p>
       )}
       {state && (
         <p className={cn('battery-state', `battery-state--${state.kind}`)}>{stateText(state)}</p>
@@ -97,26 +100,44 @@ function WarrantyItem({
   );
 }
 
-/** The highest guaranteed minimum among the statements that may still apply. */
-function warrantyLimit(
-  statements: readonly { warranty: BatteryWarranty; state: WarrantyState | null }[],
-): number | null {
-  const limits = statements
-    .filter(({ state }) => state === null || state.kind === 'running')
-    .map(({ warranty }) => warranty.minCapacity)
-    .filter((value): value is number => value !== null);
-  return limits.length > 0 ? Math.max(...limits) : null;
+interface Statement {
+  warranty: BatteryWarranty;
+  state: WarrantyState | null;
 }
 
-function HealthVerdict({
-  mileage,
-  health,
-  limit,
-}: {
-  mileage: number;
-  health: number;
-  limit: number | null;
-}) {
+interface Limits {
+  lowest: number;
+  highest: number;
+}
+
+/**
+ * The guaranteed minimums of the statements that may still apply: running ones,
+ * or, without a first registration, those whose kilometres are not used up.
+ */
+function warrantyLimits(statements: readonly Statement[], mileage: number | null): Limits | null {
+  const limits = statements
+    .filter(({ warranty, state }) =>
+      state === null ? mileage === null || mileage < warranty.km : state.kind === 'running',
+    )
+    .map(({ warranty }) => warranty.minCapacity)
+    .filter((value): value is number => value !== null);
+  return limits.length > 0 ? { lowest: Math.min(...limits), highest: Math.max(...limits) } : null;
+}
+
+function LimitWarning({ health, limits }: { health: number; limits: Limits | null }) {
+  if (limits === null || health >= limits.highest) return null;
+  return (
+    <p className="battery-state battery-state--expired">
+      {limits.lowest === limits.highest
+        ? `Das liegt unter der Garantiegrenze von ${limits.highest} %.`
+        : `Das liegt unter mindestens einer der Garantiegrenzen oben (${limits.lowest} bis ${limits.highest} %).`}{' '}
+      Gilt die Garantie für dieses Auto noch, kann das ein Garantiefall sein – lass den Akku vor dem
+      Kauf prüfen.
+    </p>
+  );
+}
+
+function HealthVerdict({ mileage, health }: { mileage: number; health: number }) {
   const verdict = sohVerdict(mileage, health);
   const value = `${formatNumber(health)} %`;
   return (
@@ -137,12 +158,6 @@ function HealthVerdict({
         <p className="battery-state battery-state--expired">
           {value} liegt unter dem Richtwert des ADAC für {km(verdict.point.km)} ({verdict.point.soh}{' '}
           %). Frag nach dem Grund und lass den Akku testen.
-        </p>
-      )}
-      {limit !== null && health < limit && (
-        <p className="battery-state battery-state--expired">
-          Das liegt unter der Garantiegrenze von {limit} %. Läuft die Garantie noch, kann das ein
-          Garantiefall sein – lass den Akku vor dem Kauf prüfen.
         </p>
       )}
     </>
@@ -166,11 +181,17 @@ export function BatteryGuide() {
 
   const model = batteryModel(modelId);
   const other = modelId === OTHER;
-  const firstRegistration = parseYearMonth(registration);
+  const today = toYearMonth(new Date());
+  const parsedRegistration = parseYearMonth(registration);
+  const futureRegistration =
+    parsedRegistration !== null &&
+    parsedRegistration.year * 12 + parsedRegistration.month > today.year * 12 + today.month;
+  const firstRegistration = futureRegistration ? null : parsedRegistration;
   const mileage = toNumber(mileageText);
-  const parsedHealth = toDecimal(healthText);
+  // „87 %“ is fine too.
+  const parsedHealth = toDecimal(healthText.replace(/\s*%\s*$/, ''));
   const health =
-    parsedHealth !== null && parsedHealth > 0 && parsedHealth <= 100 ? parsedHealth : null;
+    parsedHealth !== null && parsedHealth >= 1 && parsedHealth <= 100 ? parsedHealth : null;
 
   const choose = (id: string) => {
     setModelId(id);
@@ -180,8 +201,7 @@ export function BatteryGuide() {
     }
   };
 
-  const today = toYearMonth(new Date());
-  const statements = model
+  const statements: Statement[] = model
     ? warrantiesNewestFirst(model).map((warranty) => ({
         warranty,
         state: firstRegistration
@@ -189,6 +209,9 @@ export function BatteryGuide() {
           : null,
       }))
     : [];
+  // A model whose statements are all for other registrations gets the general hint too.
+  const noneApplies =
+    statements.length > 0 && statements.every(({ state }) => state?.kind === 'not-applicable');
   const makeName = GROUPS.find((group) => group.makeId === model?.makeId)?.makeName ?? '';
   const questions = batterySellerQuestions(firstRegistration);
   const mayBeRented =
@@ -238,9 +261,13 @@ export function BatteryGuide() {
           }}
           onBlur={() => setRegistrationLeft(true)}
           error={
-            registrationLeft && registration.trim() && !firstRegistration
-              ? 'Bitte als Monat/Jahr eingeben, etwa 05/2021.'
-              : null
+            !registrationLeft || !registration.trim()
+              ? null
+              : futureRegistration
+                ? 'Die Erstzulassung kann nicht in der Zukunft liegen.'
+                : !firstRegistration
+                  ? 'Bitte als Monat/Jahr eingeben, etwa 05/2021.'
+                  : null
           }
         />
         <TextField
@@ -283,6 +310,12 @@ export function BatteryGuide() {
                   <WarrantyItem key={index} warranty={warranty} state={state} />
                 ))}
               </ul>
+              {noneApplies && (
+                <p>
+                  Für dieses Auto gilt keine der Angaben oben. {GENERAL_WARRANTY.text} (
+                  <SourceLink source={GENERAL_WARRANTY.source} />)
+                </p>
+              )}
             </>
           ) : (
             <p>
@@ -293,6 +326,9 @@ export function BatteryGuide() {
               den Garantiebedingungen des Autos.
             </p>
           )}
+          <p>
+            {WARRANTY_CONDITIONS.text} (<SourceLink source={WARRANTY_CONDITIONS.source} />)
+          </p>
           <p>
             {WARRANTY_TRANSFER.text} (<SourceLink source={WARRANTY_TRANSFER.source} />)
           </p>
@@ -313,10 +349,17 @@ export function BatteryGuide() {
               Trag den Akkuzustand aus dem Batteriezertifikat oder vom Verkäufer ein, dann ordnen
               wir ihn ein.
             </p>
-          ) : mileage === null ? (
-            <p className="muted">Trag noch den Kilometerstand ein.</p>
           ) : (
-            <HealthVerdict mileage={mileage} health={health} limit={warrantyLimit(statements)} />
+            <>
+              {mileage === null ? (
+                <p className="muted">
+                  Trag noch den Kilometerstand ein, dann vergleichen wir mit den Richtwerten.
+                </p>
+              ) : (
+                <HealthVerdict mileage={mileage} health={health} />
+              )}
+              <LimitWarning health={health} limits={warrantyLimits(statements, mileage)} />
+            </>
           )}
 
           <h3>Fragen an den Verkäufer</h3>

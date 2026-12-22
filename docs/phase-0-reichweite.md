@@ -12,7 +12,7 @@ bald“ sagt:
 **Stand 22.12.2026, später am Tag:** Du lässt beide Funktionen ohne das Ziel unten bauen, zuerst den
 Akku-Lotsen, danach den Privatkauf-Begleiter. Die Akku-Seite ist damit keine Testseite mehr: Dort
 steht jetzt der Akku-Lotse, und weder Aufrufe noch Kanäle werden gezählt, nur „Akku-Lotse genutzt“
-(ohne Kanal). Die Privatkauf-Seite zählt weiter, bis der Begleiter steht.
+und kopierte Fragen (ohne Kanal). Die Privatkauf-Seite zählt weiter, bis der Begleiter steht.
 
 **Stand 22.12.2026:** Du schaltest keine Anzeigen. Die Seiten sind deshalb öffentlich wie die
 übrigen Ratgeber: Suchmaschinen dürfen sie aufnehmen, sie stehen in der Sitemap und sind in Menü,
@@ -160,7 +160,7 @@ erreichbar). Die Entwürfe sagen das deshalb offen. Im Zweifel lass es rechtlich
 ### Entwurf A: E-Auto-Forum
 
 Link: `https://kaufcheck-app.de/e-auto-akku` (seit dem 22.12.2026 ohne Kanal: die Seite zählt keine
-Besuche mehr, nur wie oft der Akku-Lotse genutzt wird)
+Besuche mehr, nur wie oft der Akku-Lotse genutzt wird und Fragen kopiert werden)
 
 > **Akku beim gebrauchten E-Auto: Garantie je Modell nachschlagen – Feedback gesucht**
 >

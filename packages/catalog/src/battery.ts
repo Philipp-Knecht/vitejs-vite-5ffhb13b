@@ -66,10 +66,11 @@ const ADAC_BATTERY: BatterySource = {
 };
 // The table is an Infogram embedded in the article
 // (https://e.infogram.com/f0df43c5-5568-40e7-b0f6-700810851123): titled
-// „Marktübersicht-E-Antriebsbatterie-Garantie-05-31-2021“, created 31.05.2021,
-// last changed 24.04.2023 according to its metadata.
+// „Marktübersicht-E-Antriebsbatterie-Garantie-05-31-2021“ and created on
+// 31.05.2021, its caption reads „© ADAC e.V. 04.2023“ (last changed 24.04.2023).
+// Which rows changed in 2023 it does not say.
 const ADAC_SURVEY: BatterySource = {
-  label: 'ADAC: Übersicht der Herstellergarantien (Tabelle vom 31.05.2021, geändert am 24.04.2023)',
+  label: 'ADAC: Übersicht der Herstellergarantien (Tabelle © 04.2023, angelegt im Mai 2021)',
   url: ADAC_BATTERY.url,
 };
 const AMS_WARRANTIES: BatterySource = {
@@ -101,10 +102,10 @@ export const ADAC_USED_EV: BatterySource = {
 
 type Terms = Omit<BatteryWarranty, 'asOf' | 'source' | 'variant'> & { variant?: string };
 
-/** A row of the ADAC's survey of the manufacturers (May 2021). */
+/** A row of the ADAC's table of the manufacturers' warranties (© 04.2023, created May 2021). */
 const adac = ({ variant, ...terms }: Terms): BatteryWarranty => ({
-  asOf: '2021-05',
-  asOfNote: 'ADAC-Tabelle vom 05/2021, zuletzt geändert 04/2023',
+  asOf: '2023-04',
+  asOfNote: 'Stand der ADAC-Tabelle 04/2023 (angelegt 05/2021)',
   source: ADAC_SURVEY,
   variant: variant ?? null,
   ...terms,
@@ -161,12 +162,18 @@ const MG_2021 = {
   years: 7,
   km: 150_000,
   minCapacity: 70,
+  exclusions:
+    'Wartung nicht nach MG-Vorgaben (spätestens 28 Tage oder 1.500 km nach Fälligkeit), Arbeiten an der Hochvoltbatterie ohne autorisierten MG-Servicepartner',
   fromRegistration: '2021-01',
 } satisfies BatteryWarranty;
 
 const SMART_RENTAL: BatteryNote = {
   text: 'Beim Privatkauf mit Miet-Akku muss ein autorisierter smart-Vertragspartner den Batterie-Mietvertrag umschreiben.',
   source: AMS_RENTAL,
+};
+const MG_ZS_BEFORE_2021: BatteryNote = {
+  text: 'Für den MG ZS EV mit Erstzulassung vor dem 01.01.2021 gibt es bei MG eine eigene Garantieerklärung.',
+  source: MG_WARRANTY,
 };
 const MG_TRANSFER: BatteryNote = {
   text: 'Laut MG ist die Garantie an das Fahrzeug gebunden und geht beim Verkauf automatisch auf den Käufer über.',
@@ -339,7 +346,13 @@ export const BATTERY_MODELS: readonly BatteryModel[] = [
     notes: [],
   },
   { id: 'mg-mg4', makeId: 'mg', name: 'MG4', warranties: [MG_2021], notes: [MG_TRANSFER] },
-  { id: 'mg-zs', makeId: 'mg', name: 'ZS (Elektro)', warranties: [MG_2021], notes: [MG_TRANSFER] },
+  {
+    id: 'mg-zs',
+    makeId: 'mg',
+    name: 'ZS (Elektro)',
+    warranties: [MG_2021],
+    notes: [MG_ZS_BEFORE_2021, MG_TRANSFER],
+  },
   {
     id: 'mini-cooper',
     makeId: 'mini',
@@ -580,12 +593,22 @@ export const WARRANTY_TRANSFER = {
   source: ADAC_BATTERY,
 } as const;
 
+/** What the warranty usually requires, whatever the table names as exclusions. */
+export const WARRANTY_CONDITIONS = {
+  text: 'Die Garantie setzt meist voraus, dass das Auto rechtzeitig nach Herstellervorschrift gewartet wurde. Unsachgemäße Arbeiten oder Instandsetzungen und Nachrüstungen können sie ausschließen – auch eine Anhängerkupplung, wenn ab Werk keine Anhängelast in der Zulassungsbescheinigung eingetragen ist.',
+  source: ADAC_BATTERY,
+} as const;
+
 /** Rented batteries: what a buyer of such a car has to do. */
 export const RENTED_BATTERY = {
   text: 'Bei vielen frühen Elektroautos wurde der Akku nur gemietet. Wer so ein Auto kauft, muss den Mietvertrag übernehmen oder den Akku beim Hersteller zum Restwert kaufen – im März 2022 meist zwischen 1.000 und 6.000 Euro. Neuwagen bot damals schon seit 2021 kein Hersteller mehr mit Miet-Akku an.',
   source: AMS_RENTAL,
-  /** Cars first registered up to this year may have one. */
-  untilYear: 2020,
+  /**
+   * Cars first registered up to this year may have one: Renault sold the Zoe with
+   * a rented battery until November 2020, and a car ordered then may have been
+   * registered in 2021.
+   */
+  untilYear: 2021,
 } as const;
 
 /** The ADAC's guide values: the state of health a battery should at least have. */
@@ -602,11 +625,14 @@ export interface YearMonth {
   month: number;
 }
 
-/** „05/2021“, „5.2021“, „5,2021“, „2021-05“, „05 2021“ or „052021“; null for anything else. */
+/** „05/2021“, „5.2021“, „5,2021“, „2021-05“, „05 2021“, „052021“ or „15.05.2021“; null otherwise. */
 export function parseYearMonth(text: string): YearMonth | null {
   const value = text.trim();
   const monthFirst =
-    /^(\d{1,2})\s*[./,\s-]\s*(\d{4})$/.exec(value) ?? /^(\d{2})(\d{4})$/.exec(value);
+    /^(\d{1,2})\s*[./,\s-]\s*(\d{4})$/.exec(value) ??
+    /^(\d{2})(\d{4})$/.exec(value) ??
+    // Field B of the registration certificate: day, month, year.
+    /^\d{1,2}\.(\d{1,2})\.(\d{4})$/.exec(value);
   const yearFirst = /^(\d{4})-(\d{1,2})$/.exec(value);
   const [year, month] = monthFirst
     ? [Number(monthFirst[2]), Number(monthFirst[1])]
