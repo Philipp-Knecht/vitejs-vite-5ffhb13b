@@ -84,6 +84,7 @@ protections of the listing site. The UI is German; code and documentation are En
 - [Stripe configuration](#stripe-configuration)
 - [Analytics configuration](#analytics-configuration)
 - [Model wish list](#model-wish-list)
+- [Privatkauf-Begleiter](#privatkauf-begleiter)
 - [Architecture](#architecture)
 - [Security](#security)
 - [Legal](#legal)
@@ -131,6 +132,7 @@ or a short cookie secret). Only `VITE_*` variables are compiled into the browser
 | Own ads           | `SPONSOR_ADS`                                                                                                                                                         | See [Ads sold directly](#ads-sold-directly).                                                   |
 | E-mail            | `EMAIL_TRANSPORT` (`none`/`smtp`/`console`), `SMTP_URL`, `EMAIL_FROM`                                                                                                 | Needed for password reset; without e-mail the feature is shown as unavailable.                 |
 | Operations        | `ANALYTICS_ENABLED`, `SERVE_WEB`, `WEB_DIST_DIR`, `ANON_RETENTION_DAYS`, `HOSTING_PROVIDER`, `OPERATOR_EMAILS`                                                        | `HOSTING_PROVIDER=render` names Render in the privacy policy (detected automatically there).   |
+| Privatkauf        | `PRIVATE_SALE_ENABLED`                                                                                                                                                | Off in production unless `true`: switch it on once the operator has approved the legal texts.  |
 | Web (build time)  | `VITE_IMPRINT_NAME`, `VITE_IMPRINT_ADDRESS` (lines separated by `\|`), `VITE_CONTACT_EMAIL`, `VITE_CONTACT_PHONE`, `VITE_ADS_PROVIDER`                                | The imprint is legally required in Germany; the server reads the same values for contracts.    |
 | Tests             | `TEST_DATABASE_URL`, `E2E_DATABASE_URL`                                                                                                                               | Defaults: `kaufcheck_test` and `kaufcheck_e2e` on localhost.                                   |
 
@@ -641,6 +643,23 @@ are not verified at sign-up, so create the operator account before setting its a
 remove the address before deleting that account. Models are added to the knowledge only by
 research with sources, as before. Known limit: a free-text row stays separate when the catalog
 later adds that model.
+
+## Privatkauf-Begleiter
+
+The shared private sale (Phase 1, see `ROADMAP.md`). Behind `PRIVATE_SALE_ENABLED`: off in
+production until the operator has approved the privacy policy and terms for it, on in development
+and tests; without it the `/api/sales` routes do not exist. One side starts a sale with an account
+(`POST /api/sales`, side and a label such as "VW Golf 7") and gets an invitation link once:
+`<PUBLIC_SITE_URL>/kauf/einladung#<token>`, the token in the fragment so that it never
+reaches server logs or other sites as a referrer. The link is valid for 14 days and only one person
+can accept it; the other side needs no account and gets the cookie `kc_sale`, scoped to
+`/api/sales/<id>`, with its own token. Only SHA-256 hashes of both tokens are stored. The owner can
+make a new link (the old one stops working), remove the other side or delete the sale; the other
+side can leave. Whoever has no access gets 404, as for a sale that does not exist. An account can
+have 10 open sales. The maintenance (every 6 hours) deletes a sale with everything in it 30 days
+after it was completed, at the latest 90 days after the last change by either side; both sides see
+the date. Code: `private-sale-service.ts`, `private-sale-routes.ts`, schemas in
+`packages/shared/src/schemas/private-sale.ts`.
 
 ## Architecture
 

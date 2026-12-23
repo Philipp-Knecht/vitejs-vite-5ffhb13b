@@ -268,6 +268,11 @@ const EnvSchema = z
     SPONSOR_ADS: SponsorAdsSchema,
 
     ANALYTICS_ENABLED: booleanString.default(true),
+    /**
+     * The Privatkauf-Begleiter (shared private sale). Off in production unless set:
+     * it goes live only once the operator has approved its legal texts.
+     */
+    PRIVATE_SALE_ENABLED: booleanString.optional(),
     /** The operator's accounts (comma separated e-mail addresses): they may open the operator pages. */
     OPERATOR_EMAILS: z
       .string()
@@ -458,6 +463,8 @@ export interface AppConfig {
   /** `vinUrl` holds `{vin}` where a listing's FIN goes. */
   affiliateVehicleHistory: { url: string; name: string; vinUrl: string | null } | null;
   analyticsEnabled: boolean;
+  /** The Privatkauf-Begleiter is available (API routes and the pages). */
+  privateSaleEnabled: boolean;
   /** Accounts that may open the operator pages (lower case). */
   operatorEmails: string[];
   serveWeb: boolean;
@@ -635,6 +642,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
           }
         : null,
     analyticsEnabled: env.ANALYTICS_ENABLED,
+    privateSaleEnabled: env.PRIVATE_SALE_ENABLED ?? !production,
     operatorEmails: env.OPERATOR_EMAILS,
     serveWeb: env.SERVE_WEB ?? production,
     webDistDir: env.WEB_DIST_DIR ?? path.resolve(apiRoot, '../web/dist'),
@@ -662,6 +670,7 @@ export function describeConfig(config: AppConfig): Record<string, unknown> {
     affiliateVehicleHistory: config.affiliateVehicleHistory !== null,
     sponsorAds: config.sponsorAds.length,
     analytics: config.analyticsEnabled,
+    privateSale: config.privateSaleEnabled,
     serveWeb: config.serveWeb,
   };
 }

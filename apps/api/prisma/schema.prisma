@@ -55,6 +55,7 @@ model User {
   /// The account address was confirmed for reminders (accounts are not verified at sign-up).
   remindersConfirmedAt  DateTime?
   reminderConfirmTokens ReminderConfirmToken[]
+  privateSales          PrivateSale[]
 }
 
 model Session {
@@ -461,4 +462,32 @@ model ModelDemand {
   /// YYYY-MM-DD in German time.
   firstDay  String
   lastDay   String
+}
+
+/// Privatkauf-Begleiter: a private car sale that seller and buyer go through together.
+/// The account that starts it invites the other side by link; the guest needs no account.
+/// The whole sale is deleted 30 days after it was completed, at the latest 90 days after
+/// the last change (see maintenance).
+model PrivateSale {
+  id              String    @id @default(uuid()) @db.Uuid
+  ownerId         String    @db.Uuid
+  owner           User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// `seller` or `buyer`: the owner's side; the guest takes the other one.
+  ownerSide       String
+  /// What both sides see as the sale's name, e.g. "VW Golf 7".
+  label           String
+  /// SHA-256 of the open invitation; the token itself is only in the link.
+  inviteTokenHash String?   @unique
+  inviteExpiresAt DateTime?
+  /// SHA-256 of the guest's access token; the token itself is only in the guest's cookie.
+  guestTokenHash  String?   @unique
+  guestJoinedAt   DateTime?
+  completedAt     DateTime?
+  /// The last change by either side (not a mere view).
+  lastActivityAt  DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([completedAt])
+  @@index([lastActivityAt])
 }

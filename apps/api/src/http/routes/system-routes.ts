@@ -41,6 +41,7 @@ export function systemRoutes(app: FastifyInstance, services: Services): void {
         passwordReset: auth.passwordResetEnabled,
         reminders: services.reminders.available,
         analytics: analytics.isEnabled,
+        privateSale: config.privateSaleEnabled,
         chat: services.chat
           ? {
               isMock: services.chat.model.isMock,

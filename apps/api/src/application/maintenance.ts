@@ -1,3 +1,7 @@
+import {
+  PRIVATE_SALE_DAYS_AFTER_ACTIVITY,
+  PRIVATE_SALE_DAYS_AFTER_COMPLETION,
+} from '@kaufcheck/shared';
 import type { Db } from '../infrastructure/db/client';
 
 export interface MaintenanceReport {
@@ -9,6 +13,7 @@ export interface MaintenanceReport {
   oldUsage: number;
   oldAnalyticsEvents: number;
   oldChatUsage: number;
+  privateSales: number;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -47,6 +52,23 @@ export async function runMaintenance(
   // Daily chat counts are only needed for the day itself.
   const chatCutoff = new Date(now.getTime() - 7 * DAY_MS).toISOString().slice(0, 10);
   const oldChatUsage = await db.chatUsage.deleteMany({ where: { day: { lt: chatCutoff } } });
+  // Privatkauf-Begleiter: the whole sale, 30 days after completion or 90 days after the last change.
+  const privateSales = await db.privateSale.deleteMany({
+    where: {
+      OR: [
+        {
+          completedAt: {
+            lt: new Date(now.getTime() - PRIVATE_SALE_DAYS_AFTER_COMPLETION * DAY_MS),
+          },
+        },
+        {
+          lastActivityAt: {
+            lt: new Date(now.getTime() - PRIVATE_SALE_DAYS_AFTER_ACTIVITY * DAY_MS),
+          },
+        },
+      ],
+    },
+  });
 
   return {
     expiredSessions: expiredSessions.count,
@@ -57,5 +79,6 @@ export async function runMaintenance(
     oldUsage: oldUsage.count,
     oldAnalyticsEvents: oldAnalyticsEvents.count,
     oldChatUsage: oldChatUsage.count,
+    privateSales: privateSales.count,
   };
 }
