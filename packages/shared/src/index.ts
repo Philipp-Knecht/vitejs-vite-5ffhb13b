@@ -15,6 +15,7 @@ export * from './schemas/api';
 export * from './schemas/contracts';
 export * from './schemas/chat';
 export * from './schemas/private-sale';
+export * from './schemas/private-sale-contract';
 export * from './legal';
 export * from './message';
 export * from './negotiation';

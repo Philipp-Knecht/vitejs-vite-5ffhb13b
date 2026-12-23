@@ -447,21 +447,21 @@ model ChatUsage {
 model ModelDemand {
   /// "<make id>|<catalog model id>", or "<make id>|~<folded model text>" for a model the
   /// catalog does not know.
-  key       String  @id
-  makeId    String
+  key      String  @id
+  makeId   String
   /// The catalog model, when the catalog knows it.
-  modelId   String?
+  modelId  String?
   /// The model as the catalog names it, or as first asked for (cleaned, a few words).
-  model     String
+  model    String
   /// Asked about in the chat (model_info).
-  asked     Int     @default(0)
+  asked    Int     @default(0)
   /// Searched for in the chat (search_cars).
-  searched  Int     @default(0)
+  searched Int     @default(0)
   /// In a listing that was checked.
-  analysed  Int     @default(0)
+  analysed Int     @default(0)
   /// YYYY-MM-DD in German time.
-  firstDay  String
-  lastDay   String
+  firstDay String
+  lastDay  String
 }
 
 /// Privatkauf-Begleiter: a private car sale that seller and buyer go through together.
@@ -483,6 +483,12 @@ model PrivateSale {
   guestTokenHash  String?   @unique
   guestJoinedAt   DateTime?
   completedAt     DateTime?
+  /// The seller's part of the contract: their details, the car and the terms (no ID number).
+  sellerPart      Json?
+  sellerPartAt    DateTime?
+  /// The buyer's part of the contract: their details (no ID number).
+  buyerPart       Json?
+  buyerPartAt     DateTime?
   /// The last change by either side (not a mere view).
   lastActivityAt  DateTime  @default(now())
   createdAt       DateTime  @default(now())

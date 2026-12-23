@@ -1,17 +1,24 @@
 import {
   otherSide,
+  PrivateSaleBuyerPartSchema,
+  privateSalePartErrors,
+  PrivateSaleSellerPartSchema,
   PRIVATE_SALE_INVITE_DAYS,
   PRIVATE_SALE_MAX_OPEN,
   privateSaleDeleteAt,
   privateSaleInviteUrl,
   type PrivateSaleCreate,
   type PrivateSaleCreated,
+  type PrivateSaleDetail,
   type PrivateSaleDto,
   type PrivateSaleInvite,
   type PrivateSaleInvitePreview,
+  type PrivateSalePart,
+  type PrivateSaleParts,
   type PrivateSalesResponse,
   type SaleSide,
 } from '@kaufcheck/shared';
+import { Prisma } from '../generated/prisma/client';
 import type { Db } from '../infrastructure/db/client';
 import { randomToken, sha256 } from '../lib/crypto';
 import { AppError } from '../lib/errors';
@@ -32,9 +39,34 @@ interface SaleRow {
   guestTokenHash: string | null;
   guestJoinedAt: Date | null;
   completedAt: Date | null;
+  sellerPart: Prisma.JsonValue | null;
+  sellerPartAt: Date | null;
+  buyerPart: Prisma.JsonValue | null;
+  buyerPartAt: Date | null;
   lastActivityAt: Date;
   createdAt: Date;
 }
+
+/** What a side saved, read back through its schema: anything else counts as not filled in. */
+function partsOf(row: SaleRow): PrivateSaleParts {
+  const seller = PrivateSaleSellerPartSchema.safeParse(row.sellerPart);
+  const buyer = PrivateSaleBuyerPartSchema.safeParse(row.buyerPart);
+  return {
+    seller:
+      seller.success && row.sellerPartAt
+        ? { values: seller.data, updatedAt: row.sellerPartAt.toISOString() }
+        : null,
+    buyer:
+      buyer.success && row.buyerPartAt
+        ? { values: buyer.data, updatedAt: row.buyerPartAt.toISOString() }
+        : null,
+  };
+}
+
+const completed = () =>
+  new AppError('FORBIDDEN', {
+    message: 'Dieser Kauf ist abgeschlossen; ändern lässt er sich nicht mehr.',
+  });
 
 const asSide = (value: string): SaleSide => (value === 'buyer' ? 'buyer' : 'seller');
 
@@ -98,6 +130,10 @@ export class PrivateSaleService {
       completedAt: row.completedAt?.toISOString() ?? null,
       deleteAt: privateSaleDeleteAt(row.completedAt, row.lastActivityAt).toISOString(),
     };
+  }
+
+  private toDetail(row: SaleRow, access: SaleAccess): PrivateSaleDetail {
+    return { ...this.toDto(row, access), parts: partsOf(row) };
   }
 
   /** A new invitation: the token is returned once, only its hash is stored. */
@@ -176,16 +212,63 @@ export class PrivateSaleService {
         },
       });
     });
-    return { sale: this.toDto(row, 'owner'), invite: this.inviteDto(invite) };
+    return { sale: this.toDetail(row, 'owner'), invite: this.inviteDto(invite) };
   }
 
   async get(
     actor: Actor,
     id: string,
     guestToken: string | undefined,
-  ): Promise<{ sale: PrivateSaleDto; access: SaleAccess }> {
+  ): Promise<{ sale: PrivateSaleDetail; access: SaleAccess }> {
     const { row, access } = await this.load(actor, id, guestToken);
-    return { sale: this.toDto(row, access), access };
+    return { sale: this.toDetail(row, access), access };
+  }
+
+  /**
+   * Saves the caller's own part of the contract; `parse` checks the input against the
+   * side's schema. Then the contract's own checks, as for the PDF.
+   */
+  async savePart(
+    actor: Actor,
+    id: string,
+    guestToken: string | undefined,
+    parse: (side: SaleSide) => PrivateSalePart,
+  ): Promise<{ sale: PrivateSaleDetail; access: SaleAccess }> {
+    const { row, access } = await this.load(actor, id, guestToken);
+    if (row.completedAt) throw completed();
+    const ownerSide = asSide(row.ownerSide);
+    const side = access === 'owner' ? ownerSide : otherSide(ownerSide);
+    const values = parse(side);
+    const errors = privateSalePartErrors(side, values, this.now());
+    const first = Object.values(errors)[0];
+    if (first)
+      throw new AppError('VALIDATION_ERROR', {
+        message: first,
+        details: {
+          fieldErrors: Object.fromEntries(
+            Object.entries(errors).map(([field, message]) => [field, [message]]),
+          ),
+        },
+      });
+    const now = this.now();
+    const json = values as Prisma.InputJsonValue;
+    // Not after the sale was completed, and for a guest only while still the guest.
+    const { count } = await this.db.privateSale.updateMany({
+      where: {
+        id: row.id,
+        completedAt: null,
+        ...(access === 'guest' ? { guestTokenHash: row.guestTokenHash } : {}),
+      },
+      data:
+        side === 'seller'
+          ? { sellerPart: json, sellerPartAt: now, lastActivityAt: now }
+          : { buyerPart: json, buyerPartAt: now, lastActivityAt: now },
+    });
+    if (count === 0) {
+      const { row: current } = await this.load(actor, id, guestToken);
+      throw current.completedAt ? completed() : notFound();
+    }
+    return this.get(actor, id, guestToken);
   }
 
   /** A new link for the other side; the previous one stops working. */
@@ -273,10 +356,15 @@ export class PrivateSaleService {
    */
   async removeGuest(actor: Actor, id: string, guestToken: string | undefined): Promise<SaleAccess> {
     const { row, access } = await this.load(actor, id, guestToken);
-    // Removes only the guest that was there when the request came, not one who joined since.
+    const guestSide = otherSide(asSide(row.ownerSide));
+    // Removes only the guest that was there when the request came, not one who joined since,
+    // and with them what they filled in.
     await this.db.privateSale.updateMany({
       where: { id: row.id, guestTokenHash: row.guestTokenHash },
       data: {
+        ...(guestSide === 'seller'
+          ? { sellerPart: Prisma.DbNull, sellerPartAt: null }
+          : { buyerPart: Prisma.DbNull, buyerPartAt: null }),
         guestTokenHash: null,
         guestJoinedAt: null,
         inviteTokenHash: null,

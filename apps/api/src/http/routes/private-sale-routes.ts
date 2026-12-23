@@ -1,4 +1,9 @@
-import { PrivateSaleCreateSchema, PrivateSaleInviteTokenSchema } from '@kaufcheck/shared';
+import {
+  PrivateSaleBuyerPartSchema,
+  PrivateSaleCreateSchema,
+  PrivateSaleInviteTokenSchema,
+  PrivateSaleSellerPartSchema,
+} from '@kaufcheck/shared';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Services } from '../../container';
 import { isAppError } from '../../lib/errors';
@@ -28,6 +33,16 @@ export function privateSaleRoutes(app: FastifyInstance, services: Services): voi
       expires: new Date(deleteAt.getTime() + COOKIE_GRACE_MS),
     });
   const limit = { rateLimit: { max: 20, timeWindow: '1 minute' } };
+  /** The sale was deleted or the guest removed: the cookie has no use any more. */
+  const clearIfGone = (
+    reply: FastifyReply,
+    id: string,
+    token: string | undefined,
+    error: unknown,
+  ) => {
+    if (token && isUuid(id) && isAppError(error) && error.code === 'NOT_FOUND')
+      reply.clearCookie(SALE_COOKIE, cookieFor(id));
+  };
 
   app.get('/api/sales', async (request) => privateSales.list(request.actor));
 
@@ -57,12 +72,33 @@ export function privateSaleRoutes(app: FastifyInstance, services: Services): voi
         setGuestCookie(reply, sale.id, token, new Date(sale.deleteAt));
       return sale;
     } catch (error) {
-      // The sale was deleted or the guest removed: the cookie has no use any more.
-      if (token && isUuid(id) && isAppError(error) && error.code === 'NOT_FOUND')
-        reply.clearCookie(SALE_COOKIE, cookieFor(id));
+      clearIfGone(reply, id, token, error);
       throw error;
     }
   });
+
+  // Each side saves its own part of the contract.
+  app.put<{ Params: { id: string } }>(
+    '/api/sales/:id/part',
+    { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const { id } = request.params;
+      const token = request.cookies[SALE_COOKIE];
+      try {
+        const { sale, access } = await privateSales.savePart(request.actor, id, token, (side) =>
+          side === 'seller'
+            ? parseInput(PrivateSaleSellerPartSchema, request.body)
+            : parseInput(PrivateSaleBuyerPartSchema, request.body),
+        );
+        if (access === 'guest' && token)
+          setGuestCookie(reply, sale.id, token, new Date(sale.deleteAt));
+        return sale;
+      } catch (error) {
+        clearIfGone(reply, id, token, error);
+        throw error;
+      }
+    },
+  );
 
   app.post<{ Params: { id: string } }>(
     '/api/sales/:id/invite',

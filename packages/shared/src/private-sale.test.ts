@@ -6,6 +6,15 @@ import {
   privateSaleDeleteAt,
   privateSaleInviteUrl,
 } from './schemas/private-sale';
+import {
+  EMPTY_BUYER_PART,
+  EMPTY_SELLER_PART,
+  PrivateSaleBuyerPartSchema,
+  privateSaleContract,
+  privateSalePartErrors,
+  PrivateSaleSellerPartSchema,
+} from './schemas/private-sale-contract';
+import { EMPTY_SALE_CONTRACT } from './sale-contract';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -75,5 +84,55 @@ describe('private sale', () => {
       expect(PrivateSaleCreateSchema.safeParse({ side: 'buyer', label }).success, label).toBe(true);
     expect(otherSide('buyer')).toBe('seller');
     expect(otherSide('seller')).toBe('buyer');
+  });
+});
+
+describe('the contract of a shared sale', () => {
+  it('puts both parts together; ID numbers only come from the PDF form', () => {
+    const seller = {
+      ...EMPTY_SELLER_PART,
+      party: { ...EMPTY_SELLER_PART.party, name: 'Erika Musterfrau' },
+      price: '8500',
+    };
+    const buyer = { party: { ...EMPTY_BUYER_PART.party, name: 'Max Mustermann' } };
+    const values = privateSaleContract(seller, buyer, { seller: 'L01X00T47', buyer: '' });
+    expect(values).toEqual({
+      ...EMPTY_SALE_CONTRACT,
+      seller: { ...EMPTY_SALE_CONTRACT.seller, name: 'Erika Musterfrau', idNumber: 'L01X00T47' },
+      buyer: { ...EMPTY_SALE_CONTRACT.buyer, name: 'Max Mustermann' },
+      price: '8500',
+    });
+    // What nobody filled in stays empty: a line to fill in by hand.
+    expect(privateSaleContract(null, null)).toEqual(EMPTY_SALE_CONTRACT);
+  });
+
+  it('checks a part as the contract does, by the part’s own fields', () => {
+    const seller = {
+      ...EMPTY_SELLER_PART,
+      party: { ...EMPTY_SELLER_PART.party, birthDate: '2999-01-01' },
+      price: '0',
+      vin: 'WVWZZZ1KZOW000001',
+    };
+    expect(Object.keys(privateSalePartErrors('seller', seller)).sort()).toEqual([
+      'party.birthDate',
+      'price',
+      'vin',
+    ]);
+    const buyer = { party: { ...EMPTY_BUYER_PART.party, name: 'x'.repeat(101) } };
+    expect(privateSalePartErrors('buyer', buyer)).toEqual({
+      'party.name': 'Bitte höchstens 100 Zeichen.',
+    });
+    expect(privateSalePartErrors('buyer', EMPTY_BUYER_PART)).toEqual({});
+  });
+
+  it('keeps no ID number and lists each document once', () => {
+    const parsed = PrivateSaleSellerPartSchema.parse({
+      ...EMPTY_SELLER_PART,
+      party: { ...EMPTY_SELLER_PART.party, idNumber: 'L01X00T47' },
+      documents: ['manual', 'registrationPart1', 'manual'],
+    });
+    expect(parsed.party).not.toHaveProperty('idNumber');
+    expect(parsed.documents).toEqual(['registrationPart1', 'manual']);
+    expect(PrivateSaleBuyerPartSchema.safeParse({}).success).toBe(false);
   });
 });
