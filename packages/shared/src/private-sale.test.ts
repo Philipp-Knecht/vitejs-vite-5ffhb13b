@@ -168,7 +168,7 @@ describe('the contract of a shared sale', () => {
       fuel: 'steam',
       price: '8500',
       answers: { damageOwn: 'no', somethingOld: 'yes' },
-      documents: ['manual', 'oldPaper'],
+      documents: ['manual', 'oldPaper', 42],
     };
     expect(restoreSellerPart(stored)).toEqual({
       ...EMPTY_SELLER_PART,

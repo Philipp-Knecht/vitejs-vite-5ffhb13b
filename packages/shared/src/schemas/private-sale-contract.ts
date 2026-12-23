@@ -92,7 +92,7 @@ export const PrivateSaleSellerPartSchema = z.object({
   // Each document once, in the order of the contract.
   // Unknown ones are left out, e.g. one no longer in the contract.
   documents: z
-    .array(z.string().max(40))
+    .array(z.unknown())
     .max(CONTRACT_DOCUMENTS.length * 2)
     .transform((documents) =>
       CONTRACT_DOCUMENTS.filter((document) => documents.includes(document)),

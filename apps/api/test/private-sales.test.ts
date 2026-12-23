@@ -192,8 +192,10 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     const row = await built.services.db.privateSale.findUniqueOrThrow({ where: { id: sale.id } });
     expect(JSON.stringify(row.sellerPart)).not.toContain('L01X00T47');
     expect(JSON.stringify(row.sellerPart)).not.toContain('1980');
-    // Personal data stays out of every cache.
+    // Personal data stays out of every cache, however the address is written.
     expect(saved.headers['cache-control']).toBe('private, no-store');
+    for (const url of [`/api/%73ales/${sale.id}`, '/api/sales?x=1'])
+      expect((await owner.get(url)).headers['cache-control'], url).toBe('private, no-store');
 
     // Only the own side's part, checked as for the contract.
     expect((await owner.put(`/api/sales/${sale.id}/part`, EMPTY_BUYER_PART)).statusCode).toBe(400);

@@ -212,7 +212,8 @@ export type SaleContractErrors = Partial<Record<SaleContractField, string>>;
 
 /**
  * Characters that only make sense on screen: control characters, the soft
- * hyphen and the marks that change the writing direction.
+ * hyphen and the marks that change the writing direction. Global (`g`): for
+ * `replace` only, as `test` and `exec` would carry state between calls.
  */
 export const INVISIBLE =
   // eslint-disable-next-line no-control-regex

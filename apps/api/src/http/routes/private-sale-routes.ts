@@ -22,7 +22,8 @@ export function privateSaleRoutes(app: FastifyInstance, services: Services): voi
 
   // The answers carry both sides' details: never into a shared or the browser's disk cache.
   app.addHook('onRequest', async (request, reply) => {
-    if (request.url === '/api/sales' || request.url.startsWith('/api/sales/'))
+    // By the route, not the address: a query string or an encoded path changes nothing.
+    if (request.routeOptions.url?.startsWith('/api/sales'))
       reply.header('cache-control', 'private, no-store');
   });
 
