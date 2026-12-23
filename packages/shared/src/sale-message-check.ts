@@ -106,7 +106,7 @@ const MONEY = String.raw`\b(?:zahlung\p{L}*|geld|betrag|bezahl\p{L}*|überweisun
 /** What a link for the money trick is for: confirming, releasing or receiving the money. */
 // The verb, not the noun: „bestätige den Empfang“, „um das Geld zu erhalten“ – but not „den
 // Empfang des Geldes bestätige ich“, nor „ich bestätige“: that is the honest receipt.
-const ACTION = String.raw`(?<!\bich\s+)\b(?:bestätig|freigeb|freischalt|entgegennehm|einlös|abruf|verifizier|empfange|empfängst|erhalte|erhältst)\p{L}*(?!\p{L})(?!\s+ich\b)`;
+const ACTION = String.raw`(?<!\bich\s+)\b(?:bestätig|frei(?:zu)?geb|frei(?:zu)?schalt|entgegen(?:zu)?nehm|ein(?:zu)?lös|ab(?:zu)?ruf|verifizier|empfange|empfängst|erhalte|erhältst)\p{L}*(?!\p{L})(?!\s+ich\b)`;
 /**
  * Money and what to do with it in one sentence: „um das Geld zu empfangen“, „bestätige die
  * Zahlung“ – but not „Nachricht erhalten, Bezahlung bar“.
@@ -386,7 +386,8 @@ const PURCHASE_REFUSED_BEFORE = rx(
   String.raw`\bkein\p{L}*\s+(?:kauf|verkauf|auto|wagen|fahrzeug)\p{L}*\s+$`,
 );
 /** „Ohne Probefahrt kaufe ich nicht“, „… werde ich das Auto nicht kaufen“, „… geht nichts“ */
-const REFUSAL = rx(String.raw`\b(?:nicht|nichts|nie|niemals)\b`);
+// The negation ends the clause: not „nehmen, da ich nicht kommen kann“.
+const REFUSAL = rx(String.raw`\b(?:nicht|nichts|nie|niemals)(?:\s+(?:kaufen|nehmen|holen))?\s*$`);
 const PURCHASE = rx(String.raw`\b(?:kauf|nehm|nimm|hol|geht|läuft|mach)\p{L}*`);
 const NO_CAR = rx(String.raw`\bkein\p{L}*\s+(?:auto|wagen|fahrzeug)\b`);
 function purchaseRefusedAfter(clause: string): boolean {
@@ -481,6 +482,14 @@ function sentencesOf(text: string, links: readonly RegExpMatchArray[]): Sentence
  * - or it stands nearly alone, and the sentences around it say so.
  * „Den Erhalt des Geldes bestätige ich im Vertrag“ is the honest receipt and no request.
  */
+/** What else one confirms: „Kannst du den Termin bestätigen?“ is no payment link. */
+const OTHER_OBJECT = rx(
+  String.raw`\b(?:termin|uhrzeit|treffen|treffpunkt|besichtigung|probefahrt|adresse|anschrift|nachricht|anfrage|e-?mail|nummer)\p{L}*`,
+);
+/** A sentence that asks to confirm, release or receive – and nothing but the money. */
+const asksForMoney = (sentence: string) =>
+  ACTION_WORD.test(sentence) && !OTHER_OBJECT.test(sentence);
+
 function isForMoney(sentences: readonly Sentence[], index: number): boolean {
   const at = sentences.findIndex((sentence) => index >= sentence.start && index < sentence.stop);
   const own = sentences[at];
@@ -490,12 +499,12 @@ function isForMoney(sentences: readonly Sentence[], index: number): boolean {
     .slice(Math.max(0, at - 2), at)
     .map((sentence) => sentence.text)
     .join(' ');
-  if (ACTION_WORD.test(own.text) && MONEY_WORD.test(before)) return true;
+  if (asksForMoney(own.text) && MONEY_WORD.test(before)) return true;
   if ((own.text.match(/\p{L}+/gu)?.length ?? 0) > 3) return false;
-  const around = [sentences[at - 2], sentences[at - 1], own, sentences[at + 1]]
-    .map((sentence) => sentence?.text ?? '')
-    .join(' ');
-  return MONEY_WORD.test(around) && ACTION_WORD.test(around);
+  const around = [sentences[at - 2], sentences[at - 1], own, sentences[at + 1]].map(
+    (sentence) => sentence?.text ?? '',
+  );
+  return MONEY_WORD.test(around.join(' ')) && around.some(asksForMoney);
 }
 
 function hostOf(link: string): string {

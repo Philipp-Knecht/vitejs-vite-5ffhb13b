@@ -88,6 +88,11 @@ describe('the message check of a private sale', () => {
       'paymentLink',
     ],
     ['Geh auf PayPal-Sicher.COM und bestätige die Zahlung.', 'paymentLink'],
+    // Separable verbs with „zu“.
+    ['Klicke auf den Link, um die Zahlung freizugeben.', 'paymentLink'],
+    ['Um das Geld abzurufen, öffne diesen Link: https://kl-sicher.shop/x7', 'paymentLink'],
+    ['Die Zahlung ist da. Um sie freizuschalten: https://kl-sicher.shop/x7', 'paymentLink'],
+    ['Ich würde das Auto auch ohne Besichtigung nehmen da ich nicht kommen kann.', 'noViewing'],
   ])('names „%s“ as %s', (message, kind) => {
     expect(kinds(message)).toContain(kind);
   });
@@ -176,6 +181,13 @@ describe('the message check of a private sale', () => {
     expect(
       kinds('Fotos: https://photos.example.com/abc Schlüssel gibt es nach Geldeingang.'),
     ).toEqual(['link']);
+    // Confirming a date is no payment link.
+    for (const message of [
+      'Ich bezahle bar bei Übergabe. Kannst du mir den Termin bestätigen? Hier die Anzeige: https://suchen.mobile.de/auto/123',
+      'Ich bezahle bar. Kannst du den Termin bestätigen, hier nochmal die Anzeige: https://suchen.mobile.de/auto/123',
+      'Bezahlung natürlich bar. Kannst du mir den Termin bestätigen?\nhttps://suchen.mobile.de/auto/123',
+    ])
+      expect(kinds(message)).toEqual(['link']);
     // The receipt in the first person is no request.
     expect(
       kinds('Den Erhalt des Geldes bestätige ich im Vertrag.\nhttps://suchen.mobile.de/auto/123'),
