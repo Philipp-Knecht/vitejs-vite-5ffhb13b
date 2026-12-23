@@ -539,7 +539,11 @@ export function usePrivateSale(id: string, enabled = true, { live = false } = {}
     ...privateSaleQuery(id),
     enabled,
     refetchOnWindowFocus: live,
-    refetchInterval: live ? 30_000 : false,
+    // A sale that is gone stays gone: no more asking.
+    refetchInterval: (query) =>
+      live && !(query.state.error instanceof ApiRequestError && query.state.error.status === 404)
+        ? 30_000
+        : false,
   });
 }
 
@@ -601,7 +605,9 @@ export function useSavePrivateSalePart(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (part: PrivateSalePart) => api.put<PrivateSaleDetail>(`${salePath(id)}/part`, part),
-    onSuccess: (sale) => {
+    onSuccess: async (sale) => {
+      // A reload on its way may have been read before the save: its answer would be older.
+      await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
       queryClient.setQueryData(queryKeys.privateSale(id), sale);
       return queryClient.invalidateQueries({ queryKey: queryKeys.privateSales });
     },

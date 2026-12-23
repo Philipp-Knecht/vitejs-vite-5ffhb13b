@@ -45,9 +45,13 @@ const OPEN = 'offen – kreuzt ihr vor der Unterschrift auf dem Papier an';
  * The seller's part as this form offers it. Anything else (which only the API would take) stays
  * out of the PDF, so that it holds nothing the buyer has not seen here.
  */
+const offeredParty = (party: PrivateSaleParty): PrivateSaleParty => ({
+  ...party,
+  representative: '',
+});
 const offered = (part: PrivateSaleSellerPart): PrivateSaleSellerPart => ({
   ...EMPTY_SELLER_PART,
-  party: part.party,
+  party: offeredParty(part.party),
   make: part.make,
   model: part.model,
   vin: part.vin,
@@ -106,7 +110,7 @@ function PartyFields({
         />
         <TextField
           label="Straße, Hausnummer"
-          autoComplete="street-address"
+          autoComplete="address-line1"
           maxLength={CONTRACT_LIMITS.line}
           {...field('street')}
         />
@@ -511,9 +515,10 @@ function ContractPdf({ sale, unsaved }: { sale: PrivateSaleDetail; unsaved: bool
       }
       const empty = { idNumber: '', birthDate: '' };
       const seller = fresh.parts.seller?.values;
+      const buyer = fresh.parts.buyer?.values;
       const values = privateSaleContract(
         seller ? offered(seller) : null,
-        fresh.parts.buyer?.values ?? null,
+        buyer ? { party: offeredParty(buyer.party) } : null,
         side === 'seller' ? { seller: paper, buyer: empty } : { seller: empty, buyer: paper },
       );
       const found = validateSaleContract(values);
