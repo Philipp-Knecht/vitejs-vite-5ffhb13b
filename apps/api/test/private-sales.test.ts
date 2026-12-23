@@ -1,10 +1,13 @@
-import type {
-  PrivateSaleCreated,
-  PrivateSaleDto,
-  PrivateSaleInvite,
-  PrivateSaleInvitePreview,
-  PrivateSalesResponse,
-  PublicConfig,
+import {
+  EMPTY_BUYER_PART,
+  EMPTY_SELLER_PART,
+  type PrivateSaleCreated,
+  type PrivateSaleDetail,
+  type PrivateSaleDto,
+  type PrivateSaleInvite,
+  type PrivateSaleInvitePreview,
+  type PrivateSalesResponse,
+  type PublicConfig,
 } from '@kaufcheck/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BuiltApp } from '../src/app';
@@ -145,6 +148,116 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect((await client().post('/api/sales/invitations/preview', { token })).statusCode).toBe(404);
     // A new link only once the guest is gone.
     expect((await owner.post(`/api/sales/${sale.id}/invite`)).statusCode).toBe(403);
+  });
+
+  it('lets each side fill in its own part of the contract, without ID numbers or birth dates', async () => {
+    const { owner, sale, token } = await ownerWithSale('seller');
+    const guest = client();
+    expect((await guest.post('/api/sales/invitations/accept', { token })).statusCode).toBe(200);
+    expect(sale.parts).toEqual({ seller: null, buyer: null });
+
+    const sellerPart = {
+      ...EMPTY_SELLER_PART,
+      party: {
+        ...EMPTY_SELLER_PART.party,
+        name: 'Erika Musterfrau',
+        idNumber: 'L01X00T47',
+        birthDate: '1980-05-01',
+      },
+      make: 'Volkswagen',
+      model: 'Golf',
+      vin: 'WVWZZZ1KZAW000001',
+      price: '8500',
+      documents: ['registrationPart2', 'registrationPart1', 'registrationPart1'],
+    };
+    clock = new Date(start.getTime() + 2 * DAY_MS);
+    const saved = await owner.put(`/api/sales/${sale.id}/part`, sellerPart);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const detail = saved.json<PrivateSaleDetail>();
+    expect(detail.parts.buyer).toBeNull();
+    expect(detail.parts.seller).toEqual({
+      values: {
+        ...EMPTY_SELLER_PART,
+        party: { ...EMPTY_SELLER_PART.party, name: 'Erika Musterfrau' },
+        make: 'Volkswagen',
+        model: 'Golf',
+        vin: 'WVWZZZ1KZAW000001',
+        price: '8500',
+        documents: ['registrationPart1', 'registrationPart2'],
+      },
+      updatedAt: clock.toISOString(),
+    });
+    expect(detail.lastActivityAt).toBe(clock.toISOString());
+    // The ID number and the birth date are never stored.
+    const row = await built.services.db.privateSale.findUniqueOrThrow({ where: { id: sale.id } });
+    expect(JSON.stringify(row.sellerPart)).not.toContain('L01X00T47');
+    expect(JSON.stringify(row.sellerPart)).not.toContain('1980');
+    // Personal data stays out of every cache, however the address is written.
+    expect(saved.headers['cache-control']).toBe('private, no-store');
+    for (const url of [`/api/%73ales/${sale.id}`, '/api/sales?x=1'])
+      expect((await owner.get(url)).headers['cache-control'], url).toBe('private, no-store');
+
+    // Only the own side's part, checked as for the contract.
+    expect((await owner.put(`/api/sales/${sale.id}/part`, EMPTY_BUYER_PART)).statusCode).toBe(400);
+    const wrong = await owner.put(`/api/sales/${sale.id}/part`, {
+      ...EMPTY_SELLER_PART,
+      price: 'zwölf',
+      party: { ...EMPTY_SELLER_PART.party, name: 'x'.repeat(101) },
+    });
+    expect(wrong.statusCode).toBe(400);
+    expect(errorOf(wrong).details?.fieldErrors).toMatchObject({
+      price: [expect.stringContaining('ganzen Euro')],
+      'party.name': [expect.stringContaining('höchstens 100 Zeichen')],
+    });
+
+    // The guest fills in the buyer's part; the cookie follows the new deletion date.
+    clock = new Date(start.getTime() + 10 * DAY_MS);
+    // A character the database would refuse is dropped, as in the PDF.
+    const buyerPart = { party: { ...EMPTY_BUYER_PART.party, name: 'Max Mustermann\u0000' } };
+    const fromGuest = await guest.put(`/api/sales/${sale.id}/part`, buyerPart);
+    expect(fromGuest.statusCode, fromGuest.body).toBe(200);
+    expect(fromGuest.json<PrivateSaleDetail>().parts.buyer?.values.party.name).toBe(
+      'Max Mustermann',
+    );
+    const cookie = fromGuest.cookies.find((item) => item.name === 'kc_sale');
+    expect((cookie as { expires?: Date }).expires?.toISOString()).toBe(
+      new Date(clock.getTime() + 91 * DAY_MS).toISOString(),
+    );
+    // Both sides see both parts.
+    for (const side of [owner, guest]) {
+      const seen = (await side.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
+      expect(seen.parts.seller?.values.party.name).toBe('Erika Musterfrau');
+      expect(seen.parts.buyer?.values.party.name).toBe('Max Mustermann');
+    }
+    // Nobody else.
+    expect((await client().put(`/api/sales/${sale.id}/part`, buyerPart)).statusCode).toBe(404);
+
+    // A part saved before the contract changed is still read, field by field.
+    const { keys: _keys, ...older } = EMPTY_SELLER_PART;
+    await built.services.db.privateSale.update({
+      where: { id: sale.id },
+      data: { sellerPart: { ...older, party: { name: 'Erika Musterfrau' }, fuel: 'steam' } },
+    });
+    const restored = (await owner.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
+    expect(restored.parts.seller?.values).toEqual({
+      ...EMPTY_SELLER_PART,
+      party: { ...EMPTY_SELLER_PART.party, name: 'Erika Musterfrau' },
+    });
+
+    // A removed guest's part goes with them.
+    expect((await owner.delete(`/api/sales/${sale.id}/guest`)).statusCode).toBe(204);
+    const after = (await owner.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
+    expect(after.parts.buyer).toBeNull();
+    expect(after.parts.seller).not.toBeNull();
+
+    // A completed sale stays as it is.
+    await built.services.db.privateSale.update({
+      where: { id: sale.id },
+      data: { completedAt: clock },
+    });
+    const late = await owner.put(`/api/sales/${sale.id}/part`, EMPTY_SELLER_PART);
+    expect(late.statusCode).toBe(403);
+    expect(errorOf(late).message).toContain('abgeschlossen');
   });
 
   it('shows a sale to nobody else', async () => {

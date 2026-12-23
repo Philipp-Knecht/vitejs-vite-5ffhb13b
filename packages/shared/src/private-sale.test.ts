@@ -6,6 +6,17 @@ import {
   privateSaleDeleteAt,
   privateSaleInviteUrl,
 } from './schemas/private-sale';
+import {
+  EMPTY_BUYER_PART,
+  EMPTY_SELLER_PART,
+  PrivateSaleBuyerPartSchema,
+  privateSaleContract,
+  privateSalePartErrors,
+  PrivateSaleSellerPartSchema,
+  restoreBuyerPart,
+  restoreSellerPart,
+} from './schemas/private-sale-contract';
+import { EMPTY_SALE_CONTRACT } from './sale-contract';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -75,5 +86,99 @@ describe('private sale', () => {
       expect(PrivateSaleCreateSchema.safeParse({ side: 'buyer', label }).success, label).toBe(true);
     expect(otherSide('buyer')).toBe('seller');
     expect(otherSide('seller')).toBe('buyer');
+  });
+});
+
+describe('the contract of a shared sale', () => {
+  it('puts both parts together; ID numbers and birth dates only come from the PDF form', () => {
+    const seller = {
+      ...EMPTY_SELLER_PART,
+      party: { ...EMPTY_SELLER_PART.party, name: 'Erika Musterfrau' },
+      price: '8500',
+    };
+    const buyer = { party: { ...EMPTY_BUYER_PART.party, name: 'Max Mustermann' } };
+    const values = privateSaleContract(seller, buyer, {
+      seller: { idNumber: 'L01X00T47', birthDate: '1980-05-01' },
+      buyer: { idNumber: '', birthDate: '' },
+    });
+    expect(values).toEqual({
+      ...EMPTY_SALE_CONTRACT,
+      seller: {
+        ...EMPTY_SALE_CONTRACT.seller,
+        name: 'Erika Musterfrau',
+        idNumber: 'L01X00T47',
+        birthDate: '1980-05-01',
+      },
+      buyer: { ...EMPTY_SALE_CONTRACT.buyer, name: 'Max Mustermann' },
+      price: '8500',
+    });
+    // What nobody filled in stays empty: a line to fill in by hand.
+    expect(privateSaleContract(null, null)).toEqual(EMPTY_SALE_CONTRACT);
+  });
+
+  it('checks a part as the contract does, by the part’s own fields', () => {
+    const seller = {
+      ...EMPTY_SELLER_PART,
+      party: { ...EMPTY_SELLER_PART.party, email: 'x'.repeat(101) },
+      price: '0',
+      vin: 'WVWZZZ1KZOW000001',
+    };
+    expect(Object.keys(privateSalePartErrors('seller', seller)).sort()).toEqual([
+      'party.email',
+      'price',
+      'vin',
+    ]);
+    const buyer = { party: { ...EMPTY_BUYER_PART.party, name: 'x'.repeat(101) } };
+    expect(privateSalePartErrors('buyer', buyer)).toEqual({
+      'party.name': 'Bitte höchstens 100 Zeichen.',
+    });
+    expect(privateSalePartErrors('buyer', EMPTY_BUYER_PART)).toEqual({});
+  });
+
+  it('keeps no ID number or birth date and lists each document once', () => {
+    const parsed = PrivateSaleSellerPartSchema.parse({
+      ...EMPTY_SELLER_PART,
+      party: { ...EMPTY_SELLER_PART.party, idNumber: 'L01X00T47', birthDate: '1980-05-01' },
+      documents: ['manual', 'registrationPart1', 'manual'],
+    });
+    expect(parsed.party).not.toHaveProperty('idNumber');
+    expect(parsed.party).not.toHaveProperty('birthDate');
+    expect(parsed.documents).toEqual(['registrationPart1', 'manual']);
+    expect(PrivateSaleBuyerPartSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('drops what only makes sense on screen, and characters the database refuses', () => {
+    const parsed = PrivateSaleBuyerPartSchema.parse({
+      party: {
+        ...EMPTY_BUYER_PART.party,
+        name: 'Max\u0000 \u202EMustermann\uD800',
+        street: 'Hauptstr. 1\n',
+      },
+    });
+    expect(parsed.party.name).toBe('Max Mustermann');
+    // Spaces and line breaks stay as typed.
+    expect(parsed.party.street).toBe('Hauptstr. 1\n');
+  });
+
+  it('reads a part saved before the contract changed, field by field', () => {
+    const { keys: _keys, ...withoutKeys } = EMPTY_SELLER_PART;
+    const stored = {
+      ...withoutKeys,
+      party: { name: 'Erika Musterfrau' },
+      fuel: 'steam',
+      price: '8500',
+      answers: { damageOwn: 'no', somethingOld: 'yes' },
+      documents: ['manual', 'oldPaper', 42],
+    };
+    expect(restoreSellerPart(stored)).toEqual({
+      ...EMPTY_SELLER_PART,
+      party: { ...EMPTY_SELLER_PART.party, name: 'Erika Musterfrau' },
+      price: '8500',
+      answers: { ...EMPTY_SELLER_PART.answers, damageOwn: 'no' },
+      documents: ['manual'],
+    });
+    expect(restoreSellerPart(null)).toBeNull();
+    expect(restoreBuyerPart('x')).toBeNull();
+    expect(restoreBuyerPart({})).toEqual(EMPTY_BUYER_PART);
   });
 });
