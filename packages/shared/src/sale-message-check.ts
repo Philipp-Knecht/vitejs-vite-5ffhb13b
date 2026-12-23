@@ -101,6 +101,8 @@ interface Rule extends Omit<MessageSignal, 'quote'> {
    * condition: „Ich kaufe kein Auto ohne Probefahrt“ asks to see the car.
    */
   conditional?: boolean;
+  /** Whether a match is the honest way after all, from its clause and its sentence. */
+  honest?: (clause: string, sentence: string) => boolean;
 }
 
 const MONEY = String.raw`\b(?:zahlung\p{L}*|geld|betrag|bezahl\p{L}*|überweisung\p{L}*|kaufpreis|gutschrift)`;
@@ -162,26 +164,47 @@ const CONFIRM_PAYMENT = {
   sources: [SOURCES.consumer],
 } as const satisfies Omit<MessageSignal, 'quote'>;
 /** „Du musst … nur noch“, „Sie müssen …“ */
-const YOU_MUST = String.raw`\b(?:musst|müsst|sollst|solltest|(?:sie\s+)?(?:müssen|sollten)(?:\s+sie)?|ihr\s+müsst)\s+(?:du\s+|ihr\s+)?${gap(5)}`;
+const YOU_MUST = String.raw`\b(?:musst|müsst|müsstest|müsstet|sollst|solltest|brauchst|bräuchtest|(?:sie\s+)?(?:müssen|müssten|sollten)(?:\s+sie)?|sie\s+(?:brauchen|bräuchten)|(?:brauchen|bräuchten)\s+sie|ihr\s+müsst)\s+(?:du\s+|ihr\s+)?${gap(5)}`;
 /** „Bestätige einfach die Zahlung …“, „Bitte bestätigen Sie die Zahlung …“, „Gib das Geld … frei“ */
 const PAYMENT_OBJECT = String.raw`(?:${THE_MONEY}|den\s+(?:erhalt|empfang|eingang))\b`;
 const PLEASE_DO = [
   String.raw`(?<!\bich\s+)\b(?:bestätige|bestätigen\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}`,
   // „Gib die Zahlung … frei“, „Nimm das Geld … an“ – not „Gib mir den Kaufpreis per PayPal“.
-  String.raw`\b(?:gib|gebt|geben\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}[^.!?\n]{0,40}\bfrei\b`,
-  String.raw`\b(?:nimm|nehmt|nehmen\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}[^.!?\n]{0,40}\ban\b`,
+  String.raw`\b(?:gib|gebt|geben\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}\s+${gap(5)}frei\b`,
+  String.raw`\b(?:nimm|nehmt|nehmen\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}\s+${gap(5)}an\b`,
 ];
 /**
  * The receipt in the contract and cash at the handover are the honest way: „… im Vertrag
  * bestätigen“, „das Geld bei der Übergabe annehmen und nachzählen“.
  */
-const HONEST_WAY = String.raw`(?!.*(?:\b(?:im|in\s+dem|den|dem)\s+\p{L}*vertrag|\bbei\s+der\s+\p{L}*übergabe|\bbar\b|\bbargeld|\bbarzahlung|\bvor\s+ort\b|\bquittung|\bquittier|\bunterschr|\bnachzähl|\bzähl|\b\p{L}*banking))`;
+const HONEST_PLACE = rx(
+  String.raw`\b(?:im|in\s+dem|auf\s+dem|dem)\s+\p{L}*vertrag|\bbei\s+der\s+\p{L}*übergabe|\bbar\b|\bbargeld|\bbarzahlung|\bvor\s+ort\b|\bquittung|\bquittier|\bunterschr|\bschriftlich|\bnachzähl|\bzähl`,
+);
 /**
  * Confirming to someone is agreeing, not receiving: „Du musst mir nur noch den Kaufpreis
  * bestätigen“, „Bestätige mir bitte den Eingang des Geldes“.
  */
-const TO_ME = String.raw`(?!.*(?:\b(?:mir|uns)\b.*\bbestätig|\bbestätig\p{L}*(?:\s+\p{L}+){0,2}?\s+(?:mir|uns)\b))`;
-const NOT_CONTRACT = rx(String.raw`^${HONEST_WAY}${TO_ME}`);
+const TO_ME = rx(
+  String.raw`\b(?:mir|uns)\b.*\bbestätig|\bbestätig\p{L}*(?:\s+(?:bitte|doch|mal|kurz|noch))*\s+(?:mir|uns)\b`,
+);
+/** „den Kaufpreis bestätigen“ agrees on the price. */
+const PRICE_AGREED = rx(
+  String.raw`\bden\s+kaufpreis\b.*\bbestätig|\bbestätig\p{L}*\s+(?:\p{L}+\s+){0,3}?den\s+kaufpreis\b`,
+);
+/** The buyer's own transfer: „Gib die Zahlung in deiner Banking-App frei“. */
+const OWN_BANKING = rx(String.raw`\b\p{L}*-?banking`);
+/** Money said to come to you: then the banking app or the price is the trick. */
+const RECEIVING = rx(
+  String.raw`\b(?:ankomm\p{L}*|angekommen|erhalt\p{L}*|erhältst|empfang\p{L}*|bekomm\p{L}*|bekommst|gutgeschrieben|unterwegs|zahlungsanforderung\p{L}*|geschickt|überwiesen|bei\s+dir|auf\s+dein\p{L}*)\b`,
+);
+/**
+ * A request to confirm the money that is the honest way after all. Only the clause of the
+ * request counts: „…, dann schicke ich dir den Kaufvertrag“ hides nothing.
+ */
+function honestConfirm(clause: string, sentence: string): boolean {
+  if (HONEST_PLACE.test(clause) || TO_ME.test(clause)) return true;
+  return !RECEIVING.test(sentence) && (OWN_BANKING.test(clause) || PRICE_AGREED.test(clause));
+}
 /** Where such a request leads: „in der E-Mail von Kleinanzeigen“, „in der App“. */
 const CHANNEL = String.raw`\b(?:e-?mail|mail|sms|app|link|seite|kleinanzeigen|paypal)\b`;
 
@@ -211,21 +234,23 @@ const RULES: readonly Rule[] = [
     sources: [...CONFIRM_PAYMENT.sources],
     // Not „die Überweisung freigeben“: that is how the buyer pays.
     pattern: rx(String.raw`${YOU_MUST}${THE_MONEY}\s+${gap(5)}(?:${ACTION}|${ACCEPT})`),
-    sentence: NOT_CONTRACT,
+    honest: honestConfirm,
   },
   {
     ...CONFIRM_PAYMENT,
     sources: [...CONFIRM_PAYMENT.sources],
     // Told to do it, and where: „Bestätige einfach die Zahlung in der Mail“.
     pattern: rx(PLEASE_DO),
-    sentence: rx(String.raw`^${HONEST_WAY}${TO_ME}(?=.*${CHANNEL})`),
+    sentence: rx(CHANNEL),
+    honest: honestConfirm,
   },
   {
     ...CONFIRM_PAYMENT,
     sources: [...CONFIRM_PAYMENT.sources],
     // „Das Geld ist unterwegs, du musst es nur noch freigeben.“
     pattern: rx(String.raw`${YOU_MUST}(?:es|sie)\s+${gap(5)}(?:${ACTION}|${ACCEPT})`),
-    sentence: rx(String.raw`^${HONEST_WAY}${TO_ME}(?=.*${MONEY})`),
+    sentence: rx(MONEY),
+    honest: honestConfirm,
   },
   {
     kind: 'qrCode',
@@ -390,7 +415,8 @@ const RULES: readonly Rule[] = [
     pattern: rx([
       String.raw`\b${PERSON}\b[^.!?\n]{0,40}\b(?:ab(?:hol|geholt)\p{L}*|holt\b[^.!?\n]{0,30}\bab\b|holen\b[^.!?\n]{0,30}\bab\b)`,
       // The verb first: „Am Samstag holt mein Fahrer das Auto ab.“
-      String.raw`\bhol(?:t|en)\s+(?:\p{L}+\s+){0,2}?${PERSON}\b[^.!?\n]{0,40}\bab\b`,
+      // Not „holt mich mein Bruder ab“, „holen meinen Bruder ab“.
+      String.raw`\bhol(?:t|en)\s+(?:(?!(?:mich|dich|uns|euch|meinen|deinen|seinen|ihren|unseren)\b)\p{L}+\s+){0,2}?${PERSON}\b[^.!?\n]{0,40}\bab\b`,
     ]),
   },
   {
@@ -499,6 +525,17 @@ function clauseAfter(text: string, end: number): string {
   return /^\s*[?:]/.test(after) ? after.slice(0, 16) : (after.split(/[.!?\n,;]/)[0] ?? '');
 }
 
+/** The clause around a match: from the comma before it to the comma after it. */
+function clauseAround(text: string, index: number, end: number): string {
+  const before =
+    text
+      .slice(Math.max(0, index - 200), index)
+      .split(/[.!?\n,;:]/)
+      .at(-1) ?? '';
+  const after = text.slice(end, end + 200).split(/[.!?\n,;]/)[0] ?? '';
+  return before + text.slice(index, end) + after;
+}
+
 function firstSign(rule: Rule, text: string): { index: number; length: number } | null {
   // The last sentence looked at, and whether it has what the rule needs: matches come in
   // order, and a sentence can hold many.
@@ -512,6 +549,10 @@ function firstSign(rule: Rule, text: string): { index: number; length: number } 
         last = { start, stop, fits: rule.sentence.test(text.slice(start, stop)) };
       }
       if (!last.fits) continue;
+    }
+    if (rule.honest) {
+      const sentence = text.slice(...sentenceBounds(text, sign.index, sign.length));
+      if (rule.honest(clauseAround(text, sign.index, end), sentence)) continue;
     }
     const before = clauseBefore(text, sign.index);
     if (

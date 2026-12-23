@@ -128,6 +128,34 @@ describe('the message check of a private sale', () => {
       'confirmPayment',
     ],
     ['Scanne den Barcode in der App und bestätige die Zahlung.', 'confirmPayment'],
+    // Something else in another clause hides nothing.
+    ...[
+      'Schick mir deine E-Mail-Adresse, dann musst du die Zahlung nur noch bestätigen.',
+      'Gib mir deine E-Mail, dann bekommst du eine Mail von Kleinanzeigen und musst die Zahlung nur noch bestätigen.',
+      'Bei mir wurde das Geld schon abgebucht, du musst die Zahlung nur noch bestätigen.',
+      'Bei mir steht die Zahlung schon als erledigt, bitte bestätige die Zahlung in der Mail von Kleinanzeigen.',
+      'Lass uns das über Kleinanzeigen machen, du musst die Zahlung dann nur noch bestätigen.',
+      'Das Geld ist von mir schon unterwegs, du musst es nur noch bestätigen.',
+      'Du musst die Zahlung bestätigen und mir dann Bescheid geben.',
+      'Du musst die Zahlung nur noch bestätigen und uns die Papiere schicken.',
+      'Sie müssen die Zahlung nur noch bestätigen, dann schicke ich Ihnen den Kaufvertrag.',
+      'Du musst die Zahlung nur noch in der App bestätigen, den Kaufvertrag schicke ich dir per Post.',
+      'Bestätige die Zahlung über die Mail von Kleinanzeigen, den Vertrag bekommst du dann vom Fahrer.',
+      'Sie müssen die Zahlung nur noch bestätigen, dann sehen wir uns bei der Übergabe.',
+      'Du musst die Zahlung nur noch bestätigen, dann sehen wir uns vor Ort.',
+      'Bestätige die Zahlung in der App, dann bekommst du eine Quittung per Mail.',
+      // Approving a payment request in the banking app to receive money.
+      'Du musst die Zahlung nur noch in deiner Banking-App bestätigen, damit das Geld bei dir ankommt.',
+      'Sie müssen den Betrag nur noch im Online-Banking freigeben, um das Geld zu erhalten.',
+      'Bestätige die Zahlung in deiner Banking-App, dann bekommst du das Geld.',
+      'Das Geld ist unterwegs, du musst es nur noch in deinem Onlinebanking freigeben.',
+      'Ich habe dir eine Zahlungsanforderung geschickt, du musst die Zahlung nur noch im Online-Banking bestätigen, dann ist das Geld bei dir.',
+      // Polite.
+      'Sie müssten nur noch die Zahlung bestätigen.',
+      'Sie müssten lediglich die Zahlung in der E-Mail von Kleinanzeigen bestätigen.',
+      'Du müsstest das Geld nur noch in der App freigeben.',
+      'Du brauchst die Zahlung nur noch zu bestätigen.',
+    ].map((message): [string, MessageSignalKind] => [message, 'confirmPayment']),
     ['Am Samstag holt mein Fahrer das Auto ab.', 'thirdParty'],
     ['Dann holt mein Bruder das Auto ab.', 'thirdParty'],
     [
@@ -200,6 +228,13 @@ describe('the message check of a private sale', () => {
     'Bei der Geldübergabe musst du das Geld annehmen und den Empfang quittieren.',
     'Gib die Zahlung in deiner Banking-App frei, sobald du vor dem Auto stehst.',
     'Gib mir den Kaufpreis per PayPal.',
+    'Sie müssen nur noch den Kaufpreis bestätigen, dann ist das Auto für Sie reserviert.',
+    'Bitte bestätigen Sie den Kaufpreis per E-Mail, dann reserviere ich das Auto.',
+    'Gib die Zahlung nicht in der App frei.',
+    'Nimm den Kaufpreis nicht per PayPal an.',
+    'Du musst die Zahlung dann noch schriftlich bestätigen.',
+    'Am Samstag holt mich mein Bruder vom Bahnhof ab, dann komme ich zur Besichtigung.',
+    'Wir holen meinen Bruder vom Bahnhof ab und kommen dann vorbei.',
   ])('finds nothing in „%s“', (message) => {
     expect(kinds(message)).toEqual([]);
   });
