@@ -2182,3 +2182,78 @@
 .sale-invitation h2 {
   overflow-wrap: anywhere;
 }
+
+.sale-contract-section {
+  margin-block: 24px;
+  display: grid;
+  gap: 12px;
+}
+
+.sale-contract-section h2,
+.sale-contract-section h3,
+.sale-contract-section h4,
+.sale-contract-section p {
+  margin: 0;
+}
+
+.sale-contract-section h3 {
+  margin-top: 12px;
+}
+
+.sale-contract-section h4 {
+  margin-top: 8px;
+  font-size: 1rem;
+}
+
+.sale-part__toggle > summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 1.1rem;
+  padding-block: 6px;
+}
+
+.sale-part {
+  margin-block: 12px 0;
+}
+
+.sale-part__save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.sale-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.sale-facts div {
+  display: grid;
+  gap: 2px;
+}
+
+@media (min-width: 40em) {
+  .sale-facts div {
+    grid-template-columns: minmax(10em, 2fr) 3fr;
+    gap: 16px;
+  }
+}
+
+.sale-facts dt {
+  color: var(--c-text-2);
+}
+
+.sale-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.sale-contract-section__pdf {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-top: 12px;
+}

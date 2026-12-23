@@ -179,6 +179,12 @@ class ContractWriter {
     this.y += this.lineHeight(11) + 4;
   }
 
+  /** A small line under the title, e.g. when the details in it were saved. */
+  note(text: string) {
+    this.write(this.split(text, 8, CONTENT_WIDTH), PAGE.margin, 8, false, true);
+    this.y += 3;
+  }
+
   heading(text: string) {
     this.y += 3;
     this.write(this.split(text, 11, CONTENT_WIDTH, true), PAGE.margin, 11, true);
@@ -419,6 +425,7 @@ function keptWith(blocks: ContractBlock[], index: number): ContractBlock[] {
 export function buildSaleContractPdf(
   values: SaleContractValues,
   fonts: ContractFonts | null,
+  note?: string,
 ): jsPDF {
   const w = new ContractWriter(fonts);
   const blocks = saleContractBlocks(values);
@@ -427,6 +434,7 @@ export function buildSaleContractPdf(
       w.keep(w.measure(() => keptWith(blocks, index).forEach((item) => render(w, item))));
     }
     render(w, block);
+    if (note && block.kind === 'title') w.note(note);
   });
   w.footer(
     'Vertragsmuster von KaufCheck, keine Rechtsberatung',

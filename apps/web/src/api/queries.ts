@@ -23,7 +23,8 @@ import type {
   PublicConfig,
   PrivateSaleCreate,
   PrivateSaleCreated,
-  PrivateSaleDto,
+  PrivateSaleDetail,
+  PrivateSalePart,
   PrivateSaleInvite,
   PrivateSaleInvitePreview,
   PrivateSaleJoined,
@@ -36,7 +37,13 @@ import type {
   SaveSearchRequest,
   WithdrawalRequest,
 } from '@kaufcheck/shared';
-import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  QueryClient,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { deleteAllChats } from '../features/chat/chat-store';
 import { clearSaleContractDraft } from '../features/sale-contract/draft';
 import { clearListingTextDraft } from '../features/selling/draft';
@@ -517,12 +524,33 @@ export function usePrivateSales(enabled: boolean) {
 }
 
 /** One sale, for its owner or for the guest whose browser holds the access cookie. */
-export function usePrivateSale(id: string, enabled = true) {
-  return useQuery({
+const privateSaleQuery = (id: string) =>
+  queryOptions({
     queryKey: queryKeys.privateSale(id),
-    queryFn: ({ signal }) => api.get<PrivateSaleDto>(salePath(id), signal),
-    enabled,
+    queryFn: ({ signal }) => api.get<PrivateSaleDetail>(salePath(id), signal),
   });
+
+/**
+ * One sale with both parts. `live` keeps it current on its own page: the other side may save
+ * meanwhile, so it is loaded again when the tab comes back and every 30 s while it is in view.
+ */
+export function usePrivateSale(id: string, enabled = true, { live = false } = {}) {
+  return useQuery({
+    ...privateSaleQuery(id),
+    enabled,
+    refetchOnWindowFocus: live,
+    // A sale that is gone stays gone: no more asking.
+    refetchInterval: (query) =>
+      live && !(query.state.error instanceof ApiRequestError && query.state.error.status === 404)
+        ? 30_000
+        : false,
+  });
+}
+
+/** Loads the sale afresh, e.g. right before its contract is printed. */
+export function useFetchPrivateSale(id: string) {
+  const queryClient = useQueryClient();
+  return () => queryClient.fetchQuery({ ...privateSaleQuery(id), staleTime: 0 });
 }
 
 export function useCreatePrivateSale() {
@@ -543,7 +571,7 @@ export function useRenewPrivateSaleInvite() {
     mutationFn: (id: string) => api.post<PrivateSaleInvite>(`${salePath(id)}/invite`),
     onSuccess: (invite, id) => {
       // At once, so that the page shows the new link before the sale is loaded again.
-      queryClient.setQueryData<PrivateSaleDto>(queryKeys.privateSale(id), (sale) =>
+      queryClient.setQueryData<PrivateSaleDetail>(queryKeys.privateSale(id), (sale) =>
         sale ? { ...sale, counterpart: 'invited', inviteExpiresAt: invite.expiresAt } : sale,
       );
       return Promise.all([
@@ -563,11 +591,25 @@ export function useRemovePrivateSaleGuest() {
       // A guest who left no longer sees the sale: loading it again would only answer 404
       // while the page navigates away.
       const left =
-        queryClient.getQueryData<PrivateSaleDto>(queryKeys.privateSale(id))?.access === 'guest';
+        queryClient.getQueryData<PrivateSaleDetail>(queryKeys.privateSale(id))?.access === 'guest';
       return Promise.all([
         left ? undefined : queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.privateSales }),
       ]);
+    },
+  });
+}
+
+/** Saves the caller's own part of the contract; the answer is the sale with both parts. */
+export function useSavePrivateSalePart(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (part: PrivateSalePart) => api.put<PrivateSaleDetail>(`${salePath(id)}/part`, part),
+    onSuccess: async (sale) => {
+      // A reload on its way may have been read before the save: its answer would be older.
+      await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
+      queryClient.setQueryData(queryKeys.privateSale(id), sale);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.privateSales });
     },
   });
 }

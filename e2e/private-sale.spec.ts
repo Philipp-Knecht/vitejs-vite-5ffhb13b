@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { expectNoHorizontalScroll, uniqueEmail } from './helpers';
 
@@ -120,6 +121,103 @@ test('a seller starts a sale and the buyer joins by link, without an account', a
   await page.getByRole('dialog').getByRole('button', { name: 'Kauf löschen' }).click();
   await expect(page).toHaveURL(/\/kauf$/);
   await expect(page.getByRole('link', { name: 'VW Golf 7, silber' })).toHaveCount(0);
+});
+
+test('each side fills in its part of the contract, and either makes the PDF for free', async ({
+  page,
+  browser,
+}) => {
+  await registerFromStart(page);
+  const link = await startSale(page, 'VW Golf 7');
+  const contract = page.getByRole('region', { name: 'Kaufvertrag' });
+  await expect(contract.getByText('Noch nichts gespeichert')).toBeVisible();
+
+  // The seller's part: their details, the car, its condition, the terms.
+  await contract.getByLabel('Name, Vorname').fill('Erika Musterfrau');
+  await contract.getByLabel('PLZ, Ort').fill('12345 Musterstadt');
+  await expect(contract.getByLabel('Telefon (freiwillig)')).toBeVisible();
+  // Birth date and ID number are not saved: they are typed in for the PDF only.
+  await expect(contract.locator('form').getByLabel(/Geburtsdatum|Ausweis/)).toHaveCount(0);
+  await contract.getByLabel('Hersteller').fill('VW');
+  await contract.getByLabel('Modell').fill('Golf');
+  await contract
+    .getByRole('group', { name: /während der Besitzzeit des Verkäufers einen Unfall/ })
+    .getByLabel('Nein', { exact: true })
+    .check();
+  await contract.getByLabel('Kaufpreis in Euro').fill('8.500 €');
+  await contract.getByRole('button', { name: 'Speichern' }).click();
+  await expect(contract.getByText(/Bitte gib den Preis in ganzen Euro an/)).toBeVisible();
+  await expect(contract.getByLabel('Kaufpreis in Euro')).toBeFocused();
+  await contract.getByLabel('Kaufpreis in Euro').fill('8500');
+  await contract.getByLabel('Bar bei der Übergabe').check();
+  await contract.getByRole('button', { name: 'Speichern' }).click();
+  await expect(
+    page.getByText('Gespeichert – die andere Seite sieht es, sobald sie dabei ist.'),
+  ).toBeVisible();
+  await expect(contract.getByRole('status').getByText(/^Gespeichert am /)).toBeVisible();
+  await expectAccessible(page);
+
+  // What is not saved yet does not go into the PDF, and the dialog says so.
+  await contract.getByLabel('Tachostand in km').fill('123000');
+  await expect(contract.getByText('Noch nicht gespeichert')).toBeVisible();
+  await contract.getByRole('button', { name: 'Vertrag als PDF' }).click();
+  await expect(page.getByRole('dialog').getByText(/noch nicht gespeichert sind/)).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click();
+  await contract.getByRole('button', { name: 'Speichern' }).click();
+  await expect(contract.getByRole('status').getByText(/^Gespeichert am /)).toBeVisible();
+
+  // The buyer sees the seller's part and the terms as the seller's proposal.
+  const buyerContext = await browser.newContext();
+  const buyer = await buyerContext.newPage();
+  await buyer.goto(link);
+  await buyer.getByRole('button', { name: 'Einladung annehmen' }).click();
+  await expect(buyer).toHaveURL(SALE_URL);
+  const buyerContract = buyer.getByRole('region', { name: 'Kaufvertrag' });
+  await expect(buyerContract.getByText('Erika Musterfrau')).toBeVisible();
+  await expect(buyerContract.getByText('VW Golf')).toBeVisible();
+  await expect(
+    buyerContract.getByRole('heading', { name: 'Vorschlag des Verkäufers für die Bedingungen' }),
+  ).toBeVisible();
+  await expect(buyerContract.getByText('8.500\u00A0€')).toBeVisible();
+  await expect(buyerContract.getByText('123.000 km')).toBeVisible();
+  // Questions the seller left open are shown as such, not left out.
+  await expect(
+    buyerContract.getByText('offen – kreuzt ihr vor der Unterschrift auf dem Papier an'),
+  ).toHaveCount(5);
+  await expect(buyerContract.getByText(/^Zuletzt geändert am /)).toBeVisible();
+  // The buyer only fills in their own details.
+  await expect(buyerContract.getByLabel('Kaufpreis in Euro')).toHaveCount(0);
+  await buyerContract.getByLabel('Name, Vorname').fill('Max Mustermann');
+  await buyerContract.getByRole('button', { name: 'Speichern' }).click();
+  await expect(buyerContract.getByRole('status').getByText(/^Gespeichert am /)).toBeVisible();
+  await expectAccessible(buyer);
+
+  // The PDF: the ID number is typed in for it only, and kept nowhere.
+  await buyerContract.getByRole('button', { name: 'Vertrag als PDF' }).click();
+  const dialog = buyer.getByRole('dialog', { name: 'Vertrag als PDF' });
+  await dialog.getByLabel('Deine Ausweis- oder Passnummer').fill('L01X00T47');
+  const downloading = buyer.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'PDF erstellen' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^kaufvertrag-vw-golf-\d{4}-\d{2}-\d{2}\.pdf$/);
+  expect(
+    readFileSync(await download.path())
+      .subarray(0, 5)
+      .toString(),
+  ).toBe('%PDF-');
+  await expect(dialog).toBeHidden();
+  const kept = await buyer.evaluate(() =>
+    JSON.stringify({ ...window.localStorage, ...window.sessionStorage }),
+  );
+  expect(kept).not.toContain('L01X00T47');
+  await buyerContract.getByRole('button', { name: 'Vertrag als PDF' }).click();
+  await expect(dialog.getByLabel('Deine Ausweis- oder Passnummer')).toHaveValue('');
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+
+  // The seller's open page shows the buyer's details when it is looked at again.
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(contract.getByText('Max Mustermann')).toBeVisible();
+  await buyerContext.close();
 });
 
 test('an incomplete invitation link says so', async ({ page }) => {
