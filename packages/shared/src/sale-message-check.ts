@@ -116,7 +116,9 @@ const ACTION = String.raw`(?<!\bich\s+)\b(?:bestätig|frei(?:zu|ge)?geb|frei(?:z
 /** Words that turn a phrase around: „nicht vorab zahlen“. */
 const NO = String.raw`(?:nicht|nie|niemals|nichts|kein\p{L}*)`;
 /** Up to `n` words that say no nothing: „die Zahlung nur noch in der Kleinanzeigen-App“. */
-const gap = (n: number) => String.raw`(?:(?!${NO}\b)[\p{L}\p{N}-]+\s+){0,${n}}?`;
+const gap = (n: number, stop = NO) => String.raw`(?:(?!${stop}\b)[\p{L}\p{N}-]+\s+){0,${n}}?`;
+/** No word that starts another clause: not „Nimm das Geld mit und ruf mich an“. */
+const SAME_CLAUSE = String.raw`(?:${NO}|und|oder|aber|sondern)`;
 /** The money as the object of the sentence. */
 const THE_MONEY = String.raw`(?:die\s+zahlung|das\s+geld|den\s+betrag|den\s+kaufpreis)`;
 /**
@@ -173,8 +175,8 @@ const PAYMENT_OBJECT = String.raw`(?:${THE_MONEY}|den\s+(?:erhalt|empfang|eingan
 const PLEASE_DO = [
   String.raw`(?<!\bich\s+)\b(?:bestätige|bestätigen\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}`,
   // „Gib die Zahlung … frei“, „Nimm das Geld … an“ – not „Gib mir den Kaufpreis per PayPal“.
-  String.raw`\b(?:gib|gebt|geben\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}\s+${gap(8)}frei\b`,
-  String.raw`\b(?:nimm|nehmt|nehmen\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}\s+${gap(8)}an\b`,
+  String.raw`\b(?:gib|gebt|geben\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}\s+${gap(8, SAME_CLAUSE)}frei\b`,
+  String.raw`\b(?:nimm|nehmt|nehmen\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}\s+${gap(8, SAME_CLAUSE)}an\b`,
 ];
 /**
  * The receipt in the contract and cash at the handover are the honest way: „… im Vertrag
@@ -187,11 +189,7 @@ const HONEST_PLACE = rx(
 const PRICE_AGREED = rx(
   String.raw`\bden\s+kaufpreis\b.*\bbestätig|\bbestätig\p{L}*\s+(?:\p{L}+\s+){0,3}?den\s+kaufpreis\b`,
 );
-/** The buyer's own transfer: „Gib die Zahlung in deiner Banking-App frei“. */
-const OWN_BANKING = rx(String.raw`\b\p{L}*-?banking`);
-/** Accepting money in the banking app is receiving it, never paying. */
-const ACCEPT_WORD = rx(String.raw`\b(?:an(?:zu)?nehm\p{L}*|nimm|nehmt|nehmen)\b`);
-/** Money said to come to you, in one clause: „Das Geld ist unterwegs“. */
+/** Money said to come to you, in one clause: „Das Geld ist unterwegs“ – then no price is agreed. */
 const RECEIVING = rx(
   String.raw`\b(?:ankomm\p{L}*|angekommen|erhalt\p{L}*|erhältst|empfang\p{L}*|bekomm\p{L}*|bekommst|gutgeschrieben|unterwegs|geschickt|überwiesen|bei\s+dir|auf\s+dein\p{L}*)\b`,
 );
@@ -199,7 +197,9 @@ const moneyComes = (context: string) =>
   context.split(/[.!?\n,;:]/).some((part) => RECEIVING.test(part) && MONEY_WORD.test(part));
 /** „Musst du die Zahlung noch freigeben?“ asks, it does not tell. */
 const ASKS =
-  /^\s*(?:musst|müsst|müsstest|brauchst|bräuchtest|sollst|solltest|müssen|müssten|sollten|brauchen|bräuchten)\s/iu;
+  /^\s*(?:(?:musst|müsstest|brauchst|bräuchtest|sollst|solltest)\s+du|müsst\s+ihr|(?:müssen|müssten|sollten|brauchen|bräuchten)\s+sie)\s/iu;
+/** Confirming to someone – not „die Zahlung von mir“, „bei uns“. */
+const TO_SOMEONE = rx(String.raw`(?<!\b(?:von|bei|mit|zu|an)\s+)\b(?:mir|uns)\b`);
 /**
  * A request to confirm the money that is the honest way after all. A place only counts in
  * the clause of the request: „…, dann schicke ich dir den Kaufvertrag“ hides nothing.
@@ -207,13 +207,10 @@ const ASKS =
  */
 function honestConfirm(match: string, clause: string, context: string): boolean {
   if (HONEST_PLACE.test(clause)) return true;
-  if (/\b(?:mir|uns)\b/iu.test(match) && /bestätig/iu.test(match)) return true;
+  if (TO_SOMEONE.test(match) && /bestätig/iu.test(match)) return true;
   if (ASKS.test(clause) && context.trimEnd().endsWith('?')) return true;
-  if (moneyComes(context)) return false;
-  return (
-    (OWN_BANKING.test(clause) && !ACCEPT_WORD.test(clause)) ||
-    (PRICE_AGREED.test(clause) && !CONFIRM_PLACE.test(clause))
-  );
+  // Not the buyer's own banking app either: the scam asks just that, and the text says so.
+  return PRICE_AGREED.test(clause) && !CONFIRM_PLACE.test(clause) && !moneyComes(context);
 }
 /** Where such a request leads: „in der E-Mail von Kleinanzeigen“, „in der App“. */
 const CHANNEL = String.raw`\b(?:e-?mail|mail|sms|app|link|seite|kleinanzeigen|paypal)\b`;
@@ -245,7 +242,9 @@ const RULES: readonly Rule[] = [
     ...CONFIRM_PAYMENT,
     sources: [...CONFIRM_PAYMENT.sources],
     // Not „die Überweisung freigeben“: that is how the buyer pays.
-    pattern: rx(String.raw`${YOU_MUST}${THE_MONEY}\s+${gap(5)}(?:${ACTION}|${ACCEPT})`),
+    pattern: rx(
+      String.raw`${YOU_MUST}${THE_MONEY}\s+${gap(8, SAME_CLAUSE)}(?:${ACTION}|${ACCEPT})`,
+    ),
     honest: honestConfirm,
   },
   {
@@ -260,7 +259,7 @@ const RULES: readonly Rule[] = [
     ...CONFIRM_PAYMENT,
     sources: [...CONFIRM_PAYMENT.sources],
     // „Das Geld ist unterwegs, du musst es nur noch freigeben.“
-    pattern: rx(String.raw`${YOU_MUST}(?:es|sie)\s+${gap(5)}(?:${ACTION}|${ACCEPT})`),
+    pattern: rx(String.raw`${YOU_MUST}(?:es|sie)\s+${gap(8, SAME_CLAUSE)}(?:${ACTION}|${ACCEPT})`),
     sentence: rx(MONEY),
     honest: honestConfirm,
   },

@@ -170,6 +170,16 @@ describe('the message check of a private sale', () => {
       'Schick mir deine E-Mail dann musst du die Zahlung nur noch bestätigen.',
       'Bei mir ist das Geld schon abgebucht und du musst die Zahlung nur noch bestätigen.',
       'Sie müssen den Kaufpreis nur noch in der Kleinanzeigen-App bestätigen.',
+      // The banking app, however the money is announced.
+      'Ich habe bezahlt. Sie müssen die Zahlung nur noch in Ihrem Online-Banking freigeben, dann wird sie Ihnen gutgeschrieben.',
+      'Ich habe dir 8.500 € per Wero geschickt, du musst die Zahlung nur noch in deiner Banking-App bestätigen.',
+      'Hab es dir eben überwiesen. Bestätige die Zahlung bitte in deiner Banking-App.',
+      'Sie müssen die Zahlung nur noch in Ihrem Online-Banking bestätigen. Danach wird Ihnen das Geld gutgeschrieben.',
+      // A statement with „?“, „von mir“.
+      'Musst nur noch die Zahlung bestätigen, ok?',
+      'Hab dir das Geld geschickt. Musst nur noch kurz die Zahlung bestätigen, okay?',
+      'Du musst die Zahlung von mir nur noch in der App bestätigen.',
+      'Sie müssen die Zahlung bei uns nur noch bestätigen.',
     ].map((message): [string, MessageSignalKind] => [message, 'confirmPayment']),
     ['Am Samstag holt mein Fahrer das Auto ab.', 'thirdParty'],
     ['Dann holt mein Bruder das Auto ab.', 'thirdParty'],
@@ -241,7 +251,6 @@ describe('the message check of a private sale', () => {
     'Bitte bestätige mir den Kaufpreis von 8.500 € kurz per E-Mail.',
     'Du musst die Zahlung dann noch im Kaufvertrag bestätigen.',
     'Bei der Geldübergabe musst du das Geld annehmen und den Empfang quittieren.',
-    'Gib die Zahlung in deiner Banking-App frei, sobald du vor dem Auto stehst.',
     'Gib mir den Kaufpreis per PayPal.',
     'Sie müssen nur noch den Kaufpreis bestätigen, dann ist das Auto für Sie reserviert.',
     'Bitte bestätigen Sie den Kaufpreis per E-Mail, dann reserviere ich das Auto.',
@@ -252,11 +261,10 @@ describe('the message check of a private sale', () => {
     'Wir holen meinen Bruder vom Bahnhof ab und kommen dann vorbei.',
     'Du musst nur noch den Kaufpreis bestätigen, dann bekommst du einen Termin.',
     'Sie müssen nur noch den Kaufpreis bestätigen, dann erhalten Sie die Adresse.',
-    'Gib die Zahlung in deiner Banking-App frei, sobald das Auto bei dir ist.',
-    'Gib die Zahlung in deiner Banking-App frei, wenn du die Papiere bekommst.',
     'Brauchst du die Zahlung als Überweisung bestätigt?',
     'Wir müssten nur noch die Zahlung abrufen.',
     'Müssen Sie die Zahlung noch freigeben?',
+    'Nimm das Geld mit und ruf mich an, wenn du da bist, oder schreib mir über die App.',
   ])('finds nothing in „%s“', (message) => {
     expect(kinds(message)).toEqual([]);
   });
@@ -332,6 +340,14 @@ describe('the message check of a private sale', () => {
     expect(checkSaleMessage('Ich zahle vorab 1.500 € Reservierungsgebühr.')[0]?.quote).toBe(
       'Ich zahle vorab 1.500 € Reservierungsgebühr.',
     );
+  });
+
+  it('warns the buyer releasing their own transfer too, and says how to tell', () => {
+    const [signal] = checkSaleMessage(
+      'Gib die Zahlung in deiner Banking-App frei, sobald du vor dem Auto stehst.',
+    );
+    expect(signal?.kind).toBe('confirmPayment');
+    expect(signal?.detail).toContain('Eine Überweisung, die du selbst schickst');
   });
 
   it('names the payment link alone, not also the request to confirm', () => {
