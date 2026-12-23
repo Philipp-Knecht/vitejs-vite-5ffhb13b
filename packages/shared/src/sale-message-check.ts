@@ -164,15 +164,29 @@ const CONFIRM_PAYMENT = {
 /** „Du musst … nur noch“, „Sie müssen …“ */
 const YOU_MUST = String.raw`\b(?:musst|müsst|sollst|solltest|(?:sie\s+)?(?:müssen|sollten)(?:\s+sie)?|ihr\s+müsst)\s+(?:du\s+|ihr\s+)?${gap(5)}`;
 /** „Bestätige einfach die Zahlung …“, „Bitte bestätigen Sie die Zahlung …“, „Gib das Geld … frei“ */
-const PLEASE_DO = String.raw`(?<!\bich\s+)\b(?:bestätige|bestätigt|bestätigen\s+sie|gib|gebt|geben\s+sie|nimm|nehmt|nehmen\s+sie)\s+${gap(3)}`;
+const PAYMENT_OBJECT = String.raw`(?:${THE_MONEY}|den\s+(?:erhalt|empfang|eingang))\b`;
+const PLEASE_DO = [
+  String.raw`(?<!\bich\s+)\b(?:bestätige|bestätigen\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}`,
+  // „Gib die Zahlung … frei“, „Nimm das Geld … an“ – not „Gib mir den Kaufpreis per PayPal“.
+  String.raw`\b(?:gib|gebt|geben\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}[^.!?\n]{0,40}\bfrei\b`,
+  String.raw`\b(?:nimm|nehmt|nehmen\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}[^.!?\n]{0,40}\ban\b`,
+];
 /**
  * The receipt in the contract and cash at the handover are the honest way: „… im Vertrag
  * bestätigen“, „das Geld bei der Übergabe annehmen und nachzählen“.
  */
-const HONEST_WAY = String.raw`(?!.*\b(?:vertrag|quittung|unterschr|bar|bargeld|übergabe|vor\s+ort|nachzähl|zähl))`;
-const NOT_CONTRACT = rx(String.raw`^${HONEST_WAY}`);
+const HONEST_WAY = String.raw`(?!.*(?:\b(?:im|in\s+dem|den|dem)\s+\p{L}*vertrag|\bbei\s+der\s+\p{L}*übergabe|\bbar\b|\bbargeld|\bbarzahlung|\bvor\s+ort\b|\bquittung|\bquittier|\bunterschr|\bnachzähl|\bzähl|\b\p{L}*banking))`;
+/**
+ * Confirming to someone is agreeing, not receiving: „Du musst mir nur noch den Kaufpreis
+ * bestätigen“, „Bestätige mir bitte den Eingang des Geldes“.
+ */
+const TO_ME = String.raw`(?!.*(?:\b(?:mir|uns)\b.*\bbestätig|\bbestätig\p{L}*(?:\s+\p{L}+){0,2}?\s+(?:mir|uns)\b))`;
+const NOT_CONTRACT = rx(String.raw`^${HONEST_WAY}${TO_ME}`);
 /** Where such a request leads: „in der E-Mail von Kleinanzeigen“, „in der App“. */
 const CHANNEL = String.raw`\b(?:e-?mail|mail|sms|app|link|seite|kleinanzeigen|paypal)\b`;
+
+/** Who else might come for the car. */
+const PERSON = String.raw`(?:fahrer(?:in)?|bote|botin|kurier|mitarbeiter(?:in)?|kollegin|kollegen?|bruder|schwester|cousine?|freund(?:in)?|bekannte[nr]?|vater|mutter|sohn|tochter|onkel|neffe)`;
 
 /** In order of the list shown: warnings first. A kind may have more than one rule. */
 const RULES: readonly Rule[] = [
@@ -203,15 +217,15 @@ const RULES: readonly Rule[] = [
     ...CONFIRM_PAYMENT,
     sources: [...CONFIRM_PAYMENT.sources],
     // Told to do it, and where: „Bestätige einfach die Zahlung in der Mail“.
-    pattern: rx(String.raw`${PLEASE_DO}(?:${THE_MONEY}|den\s+(?:erhalt|empfang|eingang))\b`),
-    sentence: rx(String.raw`^${HONEST_WAY}(?=.*${CHANNEL})`),
+    pattern: rx(PLEASE_DO),
+    sentence: rx(String.raw`^${HONEST_WAY}${TO_ME}(?=.*${CHANNEL})`),
   },
   {
     ...CONFIRM_PAYMENT,
     sources: [...CONFIRM_PAYMENT.sources],
     // „Das Geld ist unterwegs, du musst es nur noch freigeben.“
     pattern: rx(String.raw`${YOU_MUST}(?:es|sie)\s+${gap(5)}(?:${ACTION}|${ACCEPT})`),
-    sentence: rx(String.raw`^${HONEST_WAY}(?=.*${MONEY})`),
+    sentence: rx(String.raw`^${HONEST_WAY}${TO_ME}(?=.*${MONEY})`),
   },
   {
     kind: 'qrCode',
@@ -373,9 +387,11 @@ const RULES: readonly Rule[] = [
     detail:
       'Soll eine andere Person das Auto abholen, kann das harmlos sein. Die Polizei beschreibt aber eine Masche, bei der das Auto an Dritte übergeben wird, bevor das Geld wirklich da ist. Gib Auto, Schlüssel und Papiere erst heraus, wenn der Kaufpreis bar bezahlt oder auf deinem Konto gutgeschrieben ist.',
     sources: [SOURCES.thirdParty],
-    pattern: rx(
-      String.raw`\b(?:fahrer(?:in)?|bote|botin|kurier|mitarbeiter(?:in)?|kollegin|kollegen?|bruder|schwester|cousine?|freund(?:in)?|bekannte[nr]?|vater|mutter|sohn|tochter|onkel|neffe)\b[^.!?\n]{0,40}\b(?:ab(?:hol|geholt)\p{L}*|holt\b[^.!?\n]{0,30}\bab\b|holen\b[^.!?\n]{0,30}\bab\b)`,
-    ),
+    pattern: rx([
+      String.raw`\b${PERSON}\b[^.!?\n]{0,40}\b(?:ab(?:hol|geholt)\p{L}*|holt\b[^.!?\n]{0,30}\bab\b|holen\b[^.!?\n]{0,30}\bab\b)`,
+      // The verb first: „Am Samstag holt mein Fahrer das Auto ab.“
+      String.raw`\bhol(?:t|en)\s+(?:\p{L}+\s+){0,2}?${PERSON}\b[^.!?\n]{0,40}\bab\b`,
+    ]),
   },
   {
     kind: 'abroad',

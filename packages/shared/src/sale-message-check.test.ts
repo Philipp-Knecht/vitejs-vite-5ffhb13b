@@ -119,6 +119,21 @@ describe('the message check of a private sale', () => {
     ],
     ['Bitte bestätigen Sie die Zahlung in der E-Mail von Kleinanzeigen.', 'confirmPayment'],
     ['Bestätige einfach die Zahlung in der Mail, dann ist das Geld bei dir.', 'confirmPayment'],
+    [
+      'Sie müssen die Zahlung nur noch bestätigen, dann können wir die Übergabe machen.',
+      'confirmPayment',
+    ],
+    [
+      'Du musst das Geld nur noch in der App freigeben, dann holt mein Fahrer das Auto zur Übergabe ab.',
+      'confirmPayment',
+    ],
+    ['Scanne den Barcode in der App und bestätige die Zahlung.', 'confirmPayment'],
+    ['Am Samstag holt mein Fahrer das Auto ab.', 'thirdParty'],
+    ['Dann holt mein Bruder das Auto ab.', 'thirdParty'],
+    [
+      'Du musst das Geld nur noch in der App freigeben, dann holt mein Fahrer das Auto zur Übergabe ab.',
+      'thirdParty',
+    ],
   ])('names „%s“ as %s', (message, kind) => {
     expect(kinds(message)).toContain(kind);
   });
@@ -177,6 +192,14 @@ describe('the message check of a private sale', () => {
     'Du musst die Überweisung noch freigeben.',
     'Du musst den Kaufpreis nicht annehmen, wenn er dir zu niedrig ist.',
     'Kannst du mir bestätigen, dass das Geld angekommen ist?',
+    // Agreeing on the price, the contract as a compound, the buyer's own banking.
+    'Du musst mir nur noch den Kaufpreis bestätigen, dann reserviere ich dir das Auto.',
+    'Sie müssen mir nur noch den Kaufpreis bestätigen, dann ist das Auto für Sie reserviert.',
+    'Bitte bestätige mir den Kaufpreis von 8.500 € kurz per E-Mail.',
+    'Du musst die Zahlung dann noch im Kaufvertrag bestätigen.',
+    'Bei der Geldübergabe musst du das Geld annehmen und den Empfang quittieren.',
+    'Gib die Zahlung in deiner Banking-App frei, sobald du vor dem Auto stehst.',
+    'Gib mir den Kaufpreis per PayPal.',
   ])('finds nothing in „%s“', (message) => {
     expect(kinds(message)).toEqual([]);
   });
