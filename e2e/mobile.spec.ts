@@ -122,9 +122,13 @@ test('a swipe right opens the menu, a swipe left closes it', async ({ page }) =>
   // On another page, too, but not from a form field: there the finger chooses a value.
   await page.goto('/auto-finden');
   await expect(page.getByRole('button', { name: 'Menü öffnen' })).toBeVisible();
+  // A swipe the menu leaves alone can make Chrome itself go back a page (its swipe back,
+  // which the home page switches off): that is the browser's, not the menu's.
+  await page.addStyleTag({ content: 'html { overscroll-behavior-x: none; }' });
   const field = await page.getByLabel('Marke').boundingBox();
   await swipe((field?.x ?? 0) + 10, 320, (field?.y ?? 0) + 10);
   await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(/\/auto-finden$/);
   await swipe(60, 320, 250);
   await expect(menu).toBeVisible();
 });
