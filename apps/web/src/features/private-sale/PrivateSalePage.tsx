@@ -1,4 +1,9 @@
-import { otherSide, type PrivateSaleDto, type PrivateSaleInvite } from '@kaufcheck/shared';
+import {
+  otherSide,
+  type PrivateSaleDetail,
+  type PrivateSaleDto,
+  type PrivateSaleInvite,
+} from '@kaufcheck/shared';
 import { Copy, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
@@ -29,6 +34,7 @@ import {
   SIDE_LABEL,
   YOU_DO,
 } from './sale-text';
+import { SaleContractSection } from './SaleContract';
 
 const META = appPageMeta('Gemeinsamer Kauf');
 
@@ -194,7 +200,7 @@ function SaleView({
   sale,
   initialInvite,
 }: {
-  sale: PrivateSaleDto;
+  sale: PrivateSaleDetail;
   initialInvite: PrivateSaleInvite | null;
 }) {
   const navigate = useNavigate();
@@ -276,6 +282,8 @@ function SaleView({
         </section>
       )}
 
+      <SaleContractSection sale={sale} />
+
       <section className="sale-steps" aria-labelledby="sale-steps-title">
         <h2 id="sale-steps-title">Die Schritte</h2>
         <p className="muted">Die Schritte bauen wir gerade; sie erscheinen hier nach und nach.</p>
@@ -319,7 +327,7 @@ function SaleView({
       <Confirm
         open={confirming === 'remove-guest'}
         title={`${other} entfernen?`}
-        text={`Der ${other} kommt dann nicht mehr in diesen Kauf. Danach kannst du jemand anderen einladen.`}
+        text={`Der ${other} kommt dann nicht mehr in diesen Kauf, und die Angaben des ${other}s im Kaufvertrag werden gelöscht. Danach kannst du jemand anderen einladen.`}
         action={`${other} entfernen`}
         busy={removeGuest.isPending}
         error={removeGuest.error}
@@ -329,7 +337,7 @@ function SaleView({
       <Confirm
         open={confirming === 'leave'}
         title="Kauf verlassen?"
-        text="Du kommst dann nicht mehr in diesen Kauf. Zurück geht es nur mit einem neuen Link der anderen Seite."
+        text="Du kommst dann nicht mehr in diesen Kauf, und deine Angaben im Kaufvertrag werden gelöscht. Zurück geht es nur mit einem neuen Link der anderen Seite."
         action="Kauf verlassen"
         busy={removeGuest.isPending}
         error={removeGuest.error}

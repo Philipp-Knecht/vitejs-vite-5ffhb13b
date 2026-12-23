@@ -683,6 +683,13 @@ deleted with its access; a completed sale can no longer be changed. Every `/api/
 `private, no-store`, and the guest's cookie is renewed with the deletion date on every response to
 the guest. Code: `packages/shared/src/schemas/private-sale-contract.ts`.
 
+On `/kauf/<id>` each side fills in its part in a form (`SaleContract.tsx`), lighter than the one at
+`/kaufvertrag`: what it leaves out is left blank in the PDF, to fill in by hand. The other side's
+part is shown with the time it was last changed; to the buyer, the terms are the seller's proposal.
+Either side makes the PDF in the browser with `buildSaleContractPdf`, which prints when each part
+was saved. Their own birth date and ID number are typed into a dialog for that PDF only: they are
+kept neither on our server nor in the browser, and are empty again the next time.
+
 ## Architecture
 
 ```

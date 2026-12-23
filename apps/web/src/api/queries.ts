@@ -23,7 +23,8 @@ import type {
   PublicConfig,
   PrivateSaleCreate,
   PrivateSaleCreated,
-  PrivateSaleDto,
+  PrivateSaleDetail,
+  PrivateSalePart,
   PrivateSaleInvite,
   PrivateSaleInvitePreview,
   PrivateSaleJoined,
@@ -520,7 +521,7 @@ export function usePrivateSales(enabled: boolean) {
 export function usePrivateSale(id: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.privateSale(id),
-    queryFn: ({ signal }) => api.get<PrivateSaleDto>(salePath(id), signal),
+    queryFn: ({ signal }) => api.get<PrivateSaleDetail>(salePath(id), signal),
     enabled,
   });
 }
@@ -543,7 +544,7 @@ export function useRenewPrivateSaleInvite() {
     mutationFn: (id: string) => api.post<PrivateSaleInvite>(`${salePath(id)}/invite`),
     onSuccess: (invite, id) => {
       // At once, so that the page shows the new link before the sale is loaded again.
-      queryClient.setQueryData<PrivateSaleDto>(queryKeys.privateSale(id), (sale) =>
+      queryClient.setQueryData<PrivateSaleDetail>(queryKeys.privateSale(id), (sale) =>
         sale ? { ...sale, counterpart: 'invited', inviteExpiresAt: invite.expiresAt } : sale,
       );
       return Promise.all([
@@ -563,11 +564,23 @@ export function useRemovePrivateSaleGuest() {
       // A guest who left no longer sees the sale: loading it again would only answer 404
       // while the page navigates away.
       const left =
-        queryClient.getQueryData<PrivateSaleDto>(queryKeys.privateSale(id))?.access === 'guest';
+        queryClient.getQueryData<PrivateSaleDetail>(queryKeys.privateSale(id))?.access === 'guest';
       return Promise.all([
         left ? undefined : queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.privateSales }),
       ]);
+    },
+  });
+}
+
+/** Saves the caller's own part of the contract; the answer is the sale with both parts. */
+export function useSavePrivateSalePart(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (part: PrivateSalePart) => api.put<PrivateSaleDetail>(`${salePath(id)}/part`, part),
+    onSuccess: (sale) => {
+      queryClient.setQueryData(queryKeys.privateSale(id), sale);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.privateSales });
     },
   });
 }
