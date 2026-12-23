@@ -1,8 +1,8 @@
 import {
   otherSide,
-  PrivateSaleBuyerPartSchema,
   privateSalePartErrors,
-  PrivateSaleSellerPartSchema,
+  restoreBuyerPart,
+  restoreSellerPart,
   PRIVATE_SALE_INVITE_DAYS,
   PRIVATE_SALE_MAX_OPEN,
   privateSaleDeleteAt,
@@ -47,19 +47,17 @@ interface SaleRow {
   createdAt: Date;
 }
 
-/** What a side saved, read back through its schema: anything else counts as not filled in. */
+/** What each side saved, read field by field (see restoreSellerPart). */
 function partsOf(row: SaleRow): PrivateSaleParts {
-  const seller = PrivateSaleSellerPartSchema.safeParse(row.sellerPart);
-  const buyer = PrivateSaleBuyerPartSchema.safeParse(row.buyerPart);
+  const seller = restoreSellerPart(row.sellerPart);
+  const buyer = restoreBuyerPart(row.buyerPart);
   return {
     seller:
-      seller.success && row.sellerPartAt
-        ? { values: seller.data, updatedAt: row.sellerPartAt.toISOString() }
+      seller && row.sellerPartAt
+        ? { values: seller, updatedAt: row.sellerPartAt.toISOString() }
         : null,
     buyer:
-      buyer.success && row.buyerPartAt
-        ? { values: buyer.data, updatedAt: row.buyerPartAt.toISOString() }
-        : null,
+      buyer && row.buyerPartAt ? { values: buyer, updatedAt: row.buyerPartAt.toISOString() } : null,
   };
 }
 

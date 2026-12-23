@@ -675,11 +675,13 @@ The purchase contract is free here (the standalone form at `/kaufvertrag` stays 
 saves its own part with `PUT /api/sales/<id>/part`: the seller their details, the car, the
 statements about its condition and the terms (price, payment, handover); the buyer their details.
 Both see both parts. A part is checked as the contract is (`validateSaleContract`); nothing is
-required, as an empty field becomes a line to fill in by hand. ID numbers are never stored: they are
-typed in for the PDF only. When the owner removes the other side, or the other side leaves, that
-side's part is deleted with its access; a completed sale can no longer be changed. The guest's
-cookie is renewed with the deletion date on every response to the guest. Code:
-`packages/shared/src/schemas/private-sale-contract.ts`.
+required, as an empty field becomes a line to fill in by hand. ID numbers and birth dates are never
+stored: they are typed in for the PDF only. Control characters and marks that change the writing
+direction are dropped on saving, as in the PDF; a part saved before the contract changed is read
+field by field. When the owner removes the other side, or the other side leaves, that side's part is
+deleted with its access; a completed sale can no longer be changed. Every `/api/sales` response is
+`private, no-store`, and the guest's cookie is renewed with the deletion date on every response to
+the guest. Code: `packages/shared/src/schemas/private-sale-contract.ts`.
 
 ## Architecture
 

@@ -4,6 +4,7 @@ import {
   CONTRACT_DOCUMENTS,
   CONTRACT_STATEMENTS,
   EMPTY_SALE_CONTRACT,
+  INVISIBLE,
   validateSaleContract,
   type ContractParty,
   type ContractStatement,
@@ -13,13 +14,25 @@ import {
 /**
  * The purchase contract of a shared private sale: each side fills in its own part.
  * The seller describes the car and sets the terms; the buyer gives their details.
- * The ID numbers are never stored: they are typed in for the PDF only.
+ * ID numbers and birth dates are never stored: they are typed in for the PDF only.
  */
 
-/** Raw lengths: the contract's own limits are checked by validateSaleContract. */
-const line = z.string().max(400);
-const short = z.string().max(40);
-const text = z.string().max(6000);
+/** A surrogate without its pair: not a character, and the database refuses it. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/**
+ * Raw lengths (the contract's own limits are checked by validateSaleContract). What only
+ * makes sense on screen goes, as in the PDF: control characters, marks that change the
+ * writing direction; line breaks and spaces stay as typed.
+ */
+const stored = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .transform((value) => value.replace(INVISIBLE, '').replace(LONE_SURROGATE, ''));
+const line = stored(400);
+const short = stored(40);
+const text = stored(6000);
 
 const byStatement = <T extends z.ZodType>(schema: T) =>
   z.object(
@@ -29,13 +42,15 @@ const byStatement = <T extends z.ZodType>(schema: T) =>
     >,
   );
 
-export type PrivateSaleParty = Omit<ContractParty, 'idNumber'>;
+/** Only on paper: typed in for the PDF, never stored. */
+export type PaperOnly = Pick<ContractParty, 'idNumber' | 'birthDate'>;
+export type PrivateSaleParty = Omit<ContractParty, keyof PaperOnly>;
+const NO_PAPER_ONLY: PaperOnly = { idNumber: '', birthDate: '' };
 
 const PartySchema = z.object({
   name: line,
   street: line,
   city: line,
-  birthDate: short,
   phone: line,
   email: line,
   representative: line,
@@ -75,8 +90,9 @@ export const PrivateSaleSellerPartSchema = z.object({
   registration: z.enum(['', 'deregistered', 'registered']),
   reRegisterBy: short,
   // Each document once, in the order of the contract.
+  // Unknown ones are left out, e.g. one no longer in the contract.
   documents: z
-    .array(z.enum(CONTRACT_DOCUMENTS))
+    .array(z.string().max(40))
     .max(CONTRACT_DOCUMENTS.length * 2)
     .transform((documents) =>
       CONTRACT_DOCUMENTS.filter((document) => documents.includes(document)),
@@ -90,7 +106,11 @@ export type PrivateSaleSellerPart = z.infer<typeof PrivateSaleSellerPartSchema>;
 
 export type PrivateSalePart = PrivateSaleSellerPart | PrivateSaleBuyerPart;
 
-const partyOf = ({ idNumber: _idNumber, ...party }: ContractParty): PrivateSaleParty => party;
+const partyOf = ({
+  idNumber: _idNumber,
+  birthDate: _birthDate,
+  ...party
+}: ContractParty): PrivateSaleParty => party;
 const { seller: _seller, buyer: _buyer, ...emptyTerms } = EMPTY_SALE_CONTRACT;
 
 export const EMPTY_SELLER_PART: PrivateSaleSellerPart = {
@@ -113,19 +133,19 @@ export type PrivateSaleParts = z.infer<typeof PrivateSalePartsSchema>;
 
 /**
  * The whole contract from both parts; what a side has not filled in stays empty and
- * becomes a line to fill in by hand. ID numbers come only from the PDF form.
+ * becomes a line to fill in by hand. ID numbers and birth dates come only from the PDF form.
  */
 export function privateSaleContract(
   seller: PrivateSaleSellerPart | null,
   buyer: PrivateSaleBuyerPart | null,
-  idNumbers: { seller: string; buyer: string } = { seller: '', buyer: '' },
+  paper: { seller: PaperOnly; buyer: PaperOnly } = { seller: NO_PAPER_ONLY, buyer: NO_PAPER_ONLY },
 ): SaleContractValues {
   const { party: sellerParty, ...terms } = seller ?? EMPTY_SELLER_PART;
   const buyerParty = (buyer ?? EMPTY_BUYER_PART).party;
   return {
     ...terms,
-    seller: { ...sellerParty, idNumber: idNumbers.seller },
-    buyer: { ...buyerParty, idNumber: idNumbers.buyer },
+    seller: { ...sellerParty, ...paper.seller },
+    buyer: { ...buyerParty, ...paper.buyer },
   };
 }
 
@@ -149,4 +169,41 @@ export function privateSalePartErrors(
     else if (side === 'seller' && !field.startsWith('buyer.')) errors[field] = message;
   }
   return errors;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Reads a part as stored, field by field: what no longer fits the contract (a field that
+ * came later, a choice that was dropped) is empty, the rest stays. So a part saved before
+ * the contract changed is still shown, and saved again as a whole.
+ */
+function restore<T extends Record<string, unknown>>(
+  schema: z.ZodObject,
+  empty: T,
+  value: unknown,
+): T {
+  const source = isRecord(value) ? value : {};
+  const result: Record<string, unknown> = { ...empty };
+  const shape = schema.shape as Record<string, z.ZodType | undefined>;
+  for (const [key, fallback] of Object.entries(empty)) {
+    const field = shape[key];
+    if (!field) continue;
+    if (isRecord(fallback) && field instanceof z.ZodObject)
+      result[key] = restore(field, fallback, source[key]);
+    else {
+      const parsed = field.safeParse(source[key]);
+      if (parsed.success) result[key] = parsed.data;
+    }
+  }
+  return result as T;
+}
+
+export function restoreSellerPart(value: unknown): PrivateSaleSellerPart | null {
+  return isRecord(value) ? restore(PrivateSaleSellerPartSchema, EMPTY_SELLER_PART, value) : null;
+}
+
+export function restoreBuyerPart(value: unknown): PrivateSaleBuyerPart | null {
+  return isRecord(value) ? restore(PrivateSaleBuyerPartSchema, EMPTY_BUYER_PART, value) : null;
 }

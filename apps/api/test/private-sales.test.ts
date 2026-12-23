@@ -150,7 +150,7 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect((await owner.post(`/api/sales/${sale.id}/invite`)).statusCode).toBe(403);
   });
 
-  it('lets each side fill in its own part of the contract, without ID numbers', async () => {
+  it('lets each side fill in its own part of the contract, without ID numbers or birth dates', async () => {
     const { owner, sale, token } = await ownerWithSale('seller');
     const guest = client();
     expect((await guest.post('/api/sales/invitations/accept', { token })).statusCode).toBe(200);
@@ -158,7 +158,12 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
 
     const sellerPart = {
       ...EMPTY_SELLER_PART,
-      party: { ...EMPTY_SELLER_PART.party, name: 'Erika Musterfrau', idNumber: 'L01X00T47' },
+      party: {
+        ...EMPTY_SELLER_PART.party,
+        name: 'Erika Musterfrau',
+        idNumber: 'L01X00T47',
+        birthDate: '1980-05-01',
+      },
       make: 'Volkswagen',
       model: 'Golf',
       vin: 'WVWZZZ1KZAW000001',
@@ -183,28 +188,35 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
       updatedAt: clock.toISOString(),
     });
     expect(detail.lastActivityAt).toBe(clock.toISOString());
-    // The ID number is never stored.
+    // The ID number and the birth date are never stored.
     const row = await built.services.db.privateSale.findUniqueOrThrow({ where: { id: sale.id } });
     expect(JSON.stringify(row.sellerPart)).not.toContain('L01X00T47');
+    expect(JSON.stringify(row.sellerPart)).not.toContain('1980');
+    // Personal data stays out of every cache.
+    expect(saved.headers['cache-control']).toBe('private, no-store');
 
     // Only the own side's part, checked as for the contract.
     expect((await owner.put(`/api/sales/${sale.id}/part`, EMPTY_BUYER_PART)).statusCode).toBe(400);
     const wrong = await owner.put(`/api/sales/${sale.id}/part`, {
       ...EMPTY_SELLER_PART,
       price: 'zwölf',
-      party: { ...EMPTY_SELLER_PART.party, birthDate: '2999-01-01' },
+      party: { ...EMPTY_SELLER_PART.party, name: 'x'.repeat(101) },
     });
     expect(wrong.statusCode).toBe(400);
     expect(errorOf(wrong).details?.fieldErrors).toMatchObject({
       price: [expect.stringContaining('ganzen Euro')],
-      'party.birthDate': [expect.stringContaining('Geburtsdatum')],
+      'party.name': [expect.stringContaining('höchstens 100 Zeichen')],
     });
 
     // The guest fills in the buyer's part; the cookie follows the new deletion date.
     clock = new Date(start.getTime() + 10 * DAY_MS);
-    const buyerPart = { party: { ...EMPTY_BUYER_PART.party, name: 'Max Mustermann' } };
+    // A character the database would refuse is dropped, as in the PDF.
+    const buyerPart = { party: { ...EMPTY_BUYER_PART.party, name: 'Max Mustermann\u0000' } };
     const fromGuest = await guest.put(`/api/sales/${sale.id}/part`, buyerPart);
     expect(fromGuest.statusCode, fromGuest.body).toBe(200);
+    expect(fromGuest.json<PrivateSaleDetail>().parts.buyer?.values.party.name).toBe(
+      'Max Mustermann',
+    );
     const cookie = fromGuest.cookies.find((item) => item.name === 'kc_sale');
     expect((cookie as { expires?: Date }).expires?.toISOString()).toBe(
       new Date(clock.getTime() + 91 * DAY_MS).toISOString(),
@@ -217,6 +229,18 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     }
     // Nobody else.
     expect((await client().put(`/api/sales/${sale.id}/part`, buyerPart)).statusCode).toBe(404);
+
+    // A part saved before the contract changed is still read, field by field.
+    const { keys: _keys, ...older } = EMPTY_SELLER_PART;
+    await built.services.db.privateSale.update({
+      where: { id: sale.id },
+      data: { sellerPart: { ...older, party: { name: 'Erika Musterfrau' }, fuel: 'steam' } },
+    });
+    const restored = (await owner.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
+    expect(restored.parts.seller?.values).toEqual({
+      ...EMPTY_SELLER_PART,
+      party: { ...EMPTY_SELLER_PART.party, name: 'Erika Musterfrau' },
+    });
 
     // A removed guest's part goes with them.
     expect((await owner.delete(`/api/sales/${sale.id}/guest`)).statusCode).toBe(204);
