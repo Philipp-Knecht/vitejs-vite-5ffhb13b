@@ -54,6 +54,18 @@ describe('the message check of a private sale', () => {
     ['Ich verkaufe nur ohne Besichtigung.', 'noViewing'],
     ['Abholung ohne Vorkasse kein Problem? Nein, nur mit Vorkasse.', 'prepayment'],
     ['Ich habe dir die Zahlungsbestätigung per Link geschickt, bitte klick drauf.', 'paymentLink'],
+    [
+      'Bestätige hier den Empfang des Geldes:\nhttps://kleinanzeigen-zahlung.shop/x7',
+      'paymentLink',
+    ],
+    [
+      'Das Geld wartet auf dich. https://kleinanzeigen-zahlung.shop/x7 Einfach bestätigen.',
+      'paymentLink',
+    ],
+    ['Geh auf PAYPAL-SICHER.COM und bestätige die Zahlung.', 'paymentLink'],
+    ['Ich kann nicht kommen und kaufe ohne Besichtigung.', 'noViewing'],
+    ['Ich kaufe ohne Probefahrt, weil ich keine Zeit habe.', 'noViewing'],
+    ['Ich kaufe ohne Probefahrt weil ich keine Zeit habe.', 'noViewing'],
   ])('names „%s“ as %s', (message, kind) => {
     expect(kinds(message)).toContain(kind);
   });
@@ -98,6 +110,7 @@ describe('the message check of a private sale', () => {
     'Meine E-Mail ist max.mustermann@gmx.de, schreib mir gern.',
     'Schick mir den Vertrag an max@web.de, die Zahlung bestätige ich dann bei der Übergabe.',
     'Zustand top.Info zur Ausstattung folgt morgen.',
+    'Ohne Besichtigung kaufe ich kein Auto.',
   ])('finds nothing in „%s“', (message) => {
     expect(kinds(message)).toEqual([]);
   });
@@ -109,10 +122,10 @@ describe('the message check of a private sale', () => {
     expect(
       kinds('Hier ist das Inserat: https://www.example.de/auto/123', 'kaufcheck-app.de'),
     ).toEqual(['link']);
-    // A link in a sentence about receiving money.
+    // A link about receiving money, also on its own after the sentence that says so.
     expect(
       kinds(
-        'Das Geld ist da, du musst es nur noch hier bestätigen: kleinanzeigen-zahlung.shop/x7',
+        'Das Geld ist da, du musst es nur noch bestätigen. kleinanzeigen-zahlung.shop/x7',
         'kaufcheck-app.de',
       ),
     ).toEqual(['paymentLink']);
@@ -129,6 +142,13 @@ describe('the message check of a private sale', () => {
         'Ich habe deine Anzeige auf https://www.mobile.de/x gesehen. Bezahlung bar, den Erhalt des Geldes bestätige ich dir im Vertrag.',
         'kaufcheck-app.de',
       ),
+    ).toEqual(['link']);
+    // Paying after the money has arrived is the honest way.
+    expect(
+      kinds('Hier der Link zur Anzeige: https://www.mobile.de/x Übergabe nach Zahlungseingang.'),
+    ).toEqual(['link']);
+    expect(
+      kinds('Fotos: https://photos.example.com/abc Schlüssel gibt es nach Geldeingang.'),
     ).toEqual(['link']);
   });
 

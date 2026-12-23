@@ -96,8 +96,8 @@ interface Rule extends Omit<MessageSignal, 'quote'> {
   /** If set, the sentence of a match must also contain this. */
   sentence?: RegExp;
   /**
-   * The match holds „ohne“, so any other negation in its clause turns it into a condition:
-   * „Ich kaufe kein Auto ohne Probefahrt“ asks to see the car.
+   * The match holds „ohne“, so a negation of the purchase around it turns it into a
+   * condition: „Ich kaufe kein Auto ohne Probefahrt“ asks to see the car.
    */
   conditional?: boolean;
 }
@@ -112,8 +112,8 @@ const ACTION = String.raw`\b(?:bestätig|freigeb|freischalt|empfang|erhalt|entge
 const MONEY_ACTION = rx([
   String.raw`${MONEY}[^.!?\n]{0,60}${ACTION}`,
   String.raw`${ACTION}[^.!?\n,;]{0,40}${MONEY}`,
-  // In one word: „die Zahlungsbestätigung per Link“.
-  String.raw`\b(?:zahlungs|geld|überweisungs)(?:bestätigung|freigabe|eingang|empfang)\p{L}*`,
+  // In one word: „die Zahlungsbestätigung per Link“ – not „nach Zahlungseingang“, the honest way.
+  String.raw`\b(?:zahlungs|geld|überweisungs)(?:bestätigung|freigabe)\p{L}*`,
 ]);
 /** Words that turn a phrase around: „nicht vorab zahlen“. */
 const NO = String.raw`(?:nicht|nie|niemals|nichts|kein\p{L}*)`;
@@ -345,17 +345,21 @@ const LINK_RULE: Omit<MessageSignal, 'quote'> = {
   sources: [SOURCES.consumer],
 };
 
+const ENDINGS = 'de|com|net|org|eu|info|shop|online|site|app|io|me|co|top|xyz|live|click|link|pay';
 /** A web address, also without „https://“ and without a path: „paypal-sicherheit.com“. */
 const LINK = rx(
   [
     String.raw`\b[hH][tT][tT][pP][sS]?:\/\/[^\s<>"'„“]+`,
     String.raw`\b[wW][wW][wW]\.[^\s<>"'„“]+`,
     // Not the end of an e-mail address („max@web.de“), and with the ending in small letters,
-    // so that „top.Info“ after a missing space is no link.
-    String.raw`(?<![@\p{L}\p{N}._%+-])(?:[\p{L}\p{N}][\p{L}\p{N}-]*\.)+(?:de|com|net|org|eu|info|shop|online|site|app|io|me|co|top|xyz|live|click|link|pay)\b(?:\/[^\s<>"'„“]*)?`,
+    // so that „top.Info“ after a missing space is no link – or all in capitals.
+    String.raw`(?<![@\p{L}\p{N}._%+-])(?:[\p{L}\p{N}][\p{L}\p{N}-]*\.)+(?:${ENDINGS})\b(?:\/[^\s<>"'„“]*)?`,
+    String.raw`(?<![@\p{L}\p{N}._%+-])(?:[\p{Lu}\p{N}][\p{Lu}\p{N}-]*\.)+(?:${ENDINGS.toUpperCase()})\b(?:\/[^\s<>"'„“]*)?`,
   ],
   'gu',
 );
+const MONEY_WORD = rx(MONEY);
+const ACTION_WORD = rx(ACTION);
 
 const NEGATION = String.raw`(?:kein\p{L}*|nicht|nie|niemals|keinesfalls|ohne|auf\s+keinen\s+fall)`;
 const FILLER = String.raw`(?:per|mit|über|via|als|auf|an|um|einen?|einem|einer|den|die|das|der|dem|im|zur|zum|bitte|gern|so|wie)`;
@@ -374,6 +378,15 @@ const NEGATED_AFTER = rx([
   String.raw`^\s+(?:nie|niemals|keinesfalls)\b`,
   String.raw`^\s+nicht\s+(?:auf|drauf|darauf)\b`,
 ]);
+
+/** „kein Auto ohne Probefahrt“, „Kein Kauf ohne Besichtigung“ */
+const PURCHASE_REFUSED_BEFORE = rx(
+  String.raw`\bkein\p{L}*\s+(?:kauf|verkauf|auto|wagen|fahrzeug)\p{L}*\s+$`,
+);
+/** „Ohne Probefahrt kaufe ich nicht“, „… kaufe ich kein Auto“ */
+const PURCHASE_REFUSED_AFTER = rx(
+  String.raw`^\s+(?:\p{L}+\s+){0,3}?(?:nicht|nie|niemals|kein\p{L}*\s+(?:auto|wagen|fahrzeug)\p{L}*)\s*$`,
+);
 
 /** Start and end of the sentence around a match. */
 function sentenceBounds(text: string, index: number, length: number): [number, number] {
@@ -418,7 +431,7 @@ function firstSign(rule: Rule, text: string): { index: number; length: number } 
     const before = clauseBefore(text, sign.index);
     if (
       rule.conditional &&
-      (OTHER_NEGATION.test(before) || OTHER_NEGATION.test(clauseAfter(text, end)))
+      (PURCHASE_REFUSED_BEFORE.test(before) || PURCHASE_REFUSED_AFTER.test(clauseAfter(text, end)))
     )
       continue;
     const negation = NEGATED_BEFORE.exec(before);
@@ -435,6 +448,23 @@ function firstSign(rule: Rule, text: string): { index: number; length: number } 
     return sign;
   }
   return null;
+}
+
+/**
+ * Whether a link is for receiving or confirming money – the payment link trick. Its own
+ * sentence has to say so; „den Erhalt des Geldes bestätige ich im Vertrag“ elsewhere is the
+ * honest receipt. Only a link that stands nearly alone („Das Geld ist da, bitte bestätigen.“,
+ * then the link on its own) takes the sentences around it.
+ */
+function isForMoney(text: string, index: number, length: number): boolean {
+  const [start, stop] = sentenceBounds(text, index, length);
+  if (MONEY_ACTION.test(text.slice(start, stop))) return true;
+  const rest = `${text.slice(start, index)} ${text.slice(index + length, stop)}`;
+  if ((rest.match(/\p{L}+/gu)?.length ?? 0) > 3) return false;
+  const from = start > 0 ? sentenceBounds(text, start - 1, 0)[0] : start;
+  const to = stop < text.length ? sentenceBounds(text, stop, 0)[1] : stop;
+  const around = text.slice(from, to);
+  return MONEY_WORD.test(around) && ACTION_WORD.test(around);
 }
 
 function hostOf(link: string): string {
@@ -465,12 +495,7 @@ export function checkSaleMessage(message: string, ownHost?: string): MessageSign
     return !own || (host !== own && !host.endsWith(`.${own}`));
   });
   if (foreign.length > 0 && !found.some((signal) => signal.kind === 'paymentLink')) {
-    // A link in a sentence about receiving or confirming money is the payment link trick.
-    // Only in its own sentence: „den Erhalt des Geldes bestätige ich im Vertrag“ elsewhere in
-    // the message is the honest receipt.
-    const forMoney = foreign.find((match) =>
-      MONEY_ACTION.test(text.slice(...sentenceBounds(text, match.index, match[0].length))),
-    );
+    const forMoney = foreign.find((match) => isForMoney(text, match.index, match[0].length));
     // A bare site name („auf mobile.de gesehen“) is no link to warn of, unless it is for money.
     const link =
       forMoney ??
