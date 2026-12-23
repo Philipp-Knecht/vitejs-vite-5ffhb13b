@@ -180,6 +180,11 @@ describe('the message check of a private sale', () => {
       'Hab dir das Geld geschickt. Musst nur noch kurz die Zahlung bestätigen, okay?',
       'Du musst die Zahlung von mir nur noch in der App bestätigen.',
       'Sie müssen die Zahlung bei uns nur noch bestätigen.',
+      // Two verbs.
+      'Du musst die Zahlung nur noch öffnen und bestätigen.',
+      'Sie müssen die Zahlung nur noch ansehen und freigeben, dann ist das Geld bei Ihnen.',
+      'Das Geld ist unterwegs, du musst es nur noch öffnen und annehmen.',
+      'Du musst die Zahlung nur noch in der App öffnen und bestätigen.',
     ].map((message): [string, MessageSignalKind] => [message, 'confirmPayment']),
     ['Am Samstag holt mein Fahrer das Auto ab.', 'thirdParty'],
     ['Dann holt mein Bruder das Auto ab.', 'thirdParty'],
@@ -265,6 +270,8 @@ describe('the message check of a private sale', () => {
     'Wir müssten nur noch die Zahlung abrufen.',
     'Müssen Sie die Zahlung noch freigeben?',
     'Nimm das Geld mit und ruf mich an, wenn du da bist, oder schreib mir über die App.',
+    'Du musst den Betrag am Samstag mitbringen damit ich ihn dir bestätigen kann.',
+    'Du musst das Geld bei Abholung nur noch entgegennehmen.',
   ])('finds nothing in „%s“', (message) => {
     expect(kinds(message)).toEqual([]);
   });

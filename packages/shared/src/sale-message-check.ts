@@ -117,8 +117,11 @@ const ACTION = String.raw`(?<!\bich\s+)\b(?:bestätig|frei(?:zu|ge)?geb|frei(?:z
 const NO = String.raw`(?:nicht|nie|niemals|nichts|kein\p{L}*)`;
 /** Up to `n` words that say no nothing: „die Zahlung nur noch in der Kleinanzeigen-App“. */
 const gap = (n: number, stop = NO) => String.raw`(?:(?!${stop}\b)[\p{L}\p{N}-]+\s+){0,${n}}?`;
-/** No word that starts another clause: not „Nimm das Geld mit und ruf mich an“. */
-const SAME_CLAUSE = String.raw`(?:${NO}|und|oder|aber|sondern)`;
+/**
+ * No word that starts another clause: not „Nimm das Geld mit und ruf mich an“, nor „… mitbringen
+ * damit ich ihn dir bestätigen kann“.
+ */
+const SAME_CLAUSE = String.raw`(?:${NO}|und|oder|aber|sondern|damit|bevor|wenn|weil|dass|sobald|ob)`;
 /** The money as the object of the sentence. */
 const THE_MONEY = String.raw`(?:die\s+zahlung|das\s+geld|den\s+betrag|den\s+kaufpreis)`;
 /**
@@ -183,7 +186,7 @@ const PLEASE_DO = [
  * bestätigen“, „das Geld bei der Übergabe annehmen und nachzählen“.
  */
 const HONEST_PLACE = rx(
-  String.raw`\b(?:im|in\s+dem|auf\s+dem|dem)\s+\p{L}*vertrag|\bbei\s+der\s+\p{L}*übergabe|\bbar\b|\bbargeld|\bbarzahlung|\bvor\s+ort\b|\bquittung|\bquittier|\bunterschr|\bschriftlich|\bnachzähl|\bzähl`,
+  String.raw`\b(?:im|in\s+dem|auf\s+dem|dem)\s+\p{L}*vertrag|\bbei\s+(?:der\s+)?\p{L}*(?:übergabe|abholung)|\bbar\b|\bbargeld|\bbarzahlung|\bvor\s+ort\b|\bquittung|\bquittier|\bunterschr|\bschriftlich|\bnachzähl|\bzähl`,
 );
 /** „den Kaufpreis bestätigen“ agrees on the price – not „… in der App bestätigen“. */
 const PRICE_AGREED = rx(
@@ -243,7 +246,7 @@ const RULES: readonly Rule[] = [
     sources: [...CONFIRM_PAYMENT.sources],
     // Not „die Überweisung freigeben“: that is how the buyer pays.
     pattern: rx(
-      String.raw`${YOU_MUST}${THE_MONEY}\s+${gap(8, SAME_CLAUSE)}(?:${ACTION}|${ACCEPT})`,
+      String.raw`${YOU_MUST}${THE_MONEY}\s+${gap(8, SAME_CLAUSE)}(?:und\s+)?(?:${ACTION}|${ACCEPT})`,
     ),
     honest: honestConfirm,
   },
@@ -259,7 +262,9 @@ const RULES: readonly Rule[] = [
     ...CONFIRM_PAYMENT,
     sources: [...CONFIRM_PAYMENT.sources],
     // „Das Geld ist unterwegs, du musst es nur noch freigeben.“
-    pattern: rx(String.raw`${YOU_MUST}(?:es|sie)\s+${gap(8, SAME_CLAUSE)}(?:${ACTION}|${ACCEPT})`),
+    pattern: rx(
+      String.raw`${YOU_MUST}(?:es|sie)\s+${gap(8, SAME_CLAUSE)}(?:und\s+)?(?:${ACTION}|${ACCEPT})`,
+    ),
     sentence: rx(MONEY),
     honest: honestConfirm,
   },
