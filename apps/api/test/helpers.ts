@@ -85,6 +85,7 @@ const TABLES = [
   'SponsorAdStat',
   'ChatUsage',
   'ModelDemand',
+  'PrivateSale',
   'Order',
   'ContractNotice',
 ];

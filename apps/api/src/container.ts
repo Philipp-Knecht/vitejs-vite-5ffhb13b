@@ -10,6 +10,7 @@ import { ContractService } from './application/contract-service';
 import { SavedListingService } from './application/saved-listing-service';
 import { OwnedCarService } from './application/owned-car-service';
 import { CarLogService } from './application/car-log-service';
+import { PrivateSaleService } from './application/private-sale-service';
 import { ReminderService } from './application/reminder-service';
 import { SavedSearchService } from './application/saved-search-service';
 import { ModelDemandService } from './application/model-demand-service';
@@ -63,6 +64,7 @@ export interface Services {
   savedSearches: SavedSearchService;
   ownedCars: OwnedCarService;
   carLog: CarLogService;
+  privateSales: PrivateSaleService;
   reminders: ReminderService;
   billing: BillingService;
   account: AccountService;
@@ -207,6 +209,7 @@ export function createServices(
   const savedSearches = new SavedSearchService(db, analytics, now);
   const ownedCars = new OwnedCarService(db, analytics, now);
   const carLog = new CarLogService(db, now);
+  const privateSales = new PrivateSaleService(db, { siteUrl: config.publicSiteUrl, now });
   const reminders = new ReminderService(
     db,
     email,
@@ -239,6 +242,7 @@ export function createServices(
     savedSearches,
     ownedCars,
     carLog,
+    privateSales,
     reminders,
     billing,
     account,

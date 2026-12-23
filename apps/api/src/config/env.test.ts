@@ -215,6 +215,16 @@ describe('loadConfig', () => {
     expect(config.fetch.userAgent).toBe('KaufCheckBot/1.0 (+https://kaufcheck.example/bot)');
   });
 
+  it('keeps the Privatkauf-Begleiter off in production until the operator switches it on', () => {
+    expect(loadConfig(PRODUCTION).privateSaleEnabled).toBe(false);
+    expect(loadConfig({ ...PRODUCTION, PRIVATE_SALE_ENABLED: 'true' }).privateSaleEnabled).toBe(
+      true,
+    );
+    expect(loadConfig(BASE).privateSaleEnabled).toBe(true);
+    expect(loadConfig({ ...BASE, PRIVATE_SALE_ENABLED: 'false' }).privateSaleEnabled).toBe(false);
+    expect(describeConfig(loadConfig(PRODUCTION)).privateSale).toBe(false);
+  });
+
   it.each([
     [{ PUBLIC_SITE_URL: undefined }, 'PUBLIC_SITE_URL'],
     [{ COOKIE_SECRET: 'short' }, 'COOKIE_SECRET'],

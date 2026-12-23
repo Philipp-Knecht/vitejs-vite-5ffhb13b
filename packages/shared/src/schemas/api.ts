@@ -543,6 +543,11 @@ export const PublicConfigSchema = z.object({
     /** E-mail reminders can be sent (e-mail and operator details configured). */
     reminders: z.boolean(),
     analytics: z.boolean(),
+    /**
+     * The Privatkauf-Begleiter is switched on (in production only once the operator has
+     * approved its legal texts); missing in configurations cached before it existed.
+     */
+    privateSale: z.boolean().optional(),
     /** The chat assistant; missing in configurations cached before it existed. */
     chat: z
       .object({

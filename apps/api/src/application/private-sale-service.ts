@@ -1,0 +1,299 @@
+import {
+  otherSide,
+  PRIVATE_SALE_INVITE_DAYS,
+  PRIVATE_SALE_MAX_OPEN,
+  privateSaleDeleteAt,
+  privateSaleInviteUrl,
+  type PrivateSaleCreate,
+  type PrivateSaleCreated,
+  type PrivateSaleDto,
+  type PrivateSaleInvite,
+  type PrivateSaleInvitePreview,
+  type PrivateSalesResponse,
+  type SaleSide,
+} from '@kaufcheck/shared';
+import type { Db } from '../infrastructure/db/client';
+import { randomToken, sha256 } from '../lib/crypto';
+import { AppError } from '../lib/errors';
+import { isUuid } from '../repositories/analysis-repository';
+import type { Actor } from './actor';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export type SaleAccess = 'owner' | 'guest';
+
+interface SaleRow {
+  id: string;
+  ownerId: string;
+  ownerSide: string;
+  label: string;
+  inviteTokenHash: string | null;
+  inviteExpiresAt: Date | null;
+  guestTokenHash: string | null;
+  guestJoinedAt: Date | null;
+  completedAt: Date | null;
+  lastActivityAt: Date;
+  createdAt: Date;
+}
+
+const asSide = (value: string): SaleSide => (value === 'buyer' ? 'buyer' : 'seller');
+
+const notFound = () =>
+  new AppError('NOT_FOUND', {
+    message:
+      'Diesen Kauf haben wir nicht gefunden. Vielleicht wurde er gelöscht, du bist nicht angemeldet, oder du hast die Einladung in einem anderen Browser angenommen.',
+  });
+
+const invalidInvite = () =>
+  new AppError('NOT_FOUND', {
+    message:
+      'Dieser Einladungslink gilt nicht (mehr). Bitte die andere Seite, dir einen neuen Link zu schicken.',
+  });
+
+const signInFirst = () =>
+  new AppError('UNAUTHENTICATED', {
+    message: 'Melde dich an, um einen gemeinsamen Kauf anzulegen.',
+  });
+
+function requireUser(actor: Actor): string {
+  if (!actor.userId) throw signInFirst();
+  return actor.userId;
+}
+
+/**
+ * Privatkauf-Begleiter: sales that seller and buyer go through together.
+ * The owner (an account) invites the other side by a link that is shown once;
+ * whoever accepts it becomes the guest and gets an access token in a cookie
+ * that only this sale's API paths receive. Only hashes of both tokens are stored.
+ */
+export class PrivateSaleService {
+  constructor(
+    private readonly db: Db,
+    private readonly options: { siteUrl: string; now: () => Date },
+  ) {}
+
+  private now(): Date {
+    return this.options.now();
+  }
+
+  private toDto(row: SaleRow, access: SaleAccess): PrivateSaleDto {
+    const now = this.now();
+    const ownerSide = asSide(row.ownerSide);
+    const inviteOpen =
+      row.inviteTokenHash !== null &&
+      row.inviteExpiresAt !== null &&
+      row.inviteExpiresAt.getTime() > now.getTime();
+    return {
+      id: row.id,
+      label: row.label,
+      you: access === 'owner' ? ownerSide : otherSide(ownerSide),
+      access,
+      counterpart: row.guestJoinedAt ? 'joined' : inviteOpen ? 'invited' : 'none',
+      inviteExpiresAt:
+        access === 'owner' && inviteOpen && row.inviteExpiresAt
+          ? row.inviteExpiresAt.toISOString()
+          : null,
+      createdAt: row.createdAt.toISOString(),
+      lastActivityAt: row.lastActivityAt.toISOString(),
+      completedAt: row.completedAt?.toISOString() ?? null,
+      deleteAt: privateSaleDeleteAt(row.completedAt, row.lastActivityAt).toISOString(),
+    };
+  }
+
+  /** A new invitation: the token is returned once, only its hash is stored. */
+  private newInvite(): { token: string; hash: string; expiresAt: Date } {
+    const token = randomToken(32);
+    return {
+      token,
+      hash: sha256(token),
+      expiresAt: new Date(this.now().getTime() + PRIVATE_SALE_INVITE_DAYS * DAY_MS),
+    };
+  }
+
+  private inviteDto(invite: { token: string; expiresAt: Date }): PrivateSaleInvite {
+    return {
+      url: privateSaleInviteUrl(this.options.siteUrl, invite.token),
+      expiresAt: invite.expiresAt.toISOString(),
+    };
+  }
+
+  /** Who may open the sale: its owner, or the guest with the token from the cookie. */
+  private accessOf(actor: Actor, row: SaleRow, guestToken: string | undefined): SaleAccess | null {
+    if (actor.userId && actor.userId === row.ownerId) return 'owner';
+    if (guestToken && row.guestTokenHash && sha256(guestToken) === row.guestTokenHash)
+      return 'guest';
+    return null;
+  }
+
+  private async load(
+    actor: Actor,
+    id: string,
+    guestToken: string | undefined,
+  ): Promise<{ row: SaleRow; access: SaleAccess }> {
+    if (!isUuid(id)) throw notFound();
+    const row = await this.db.privateSale.findUnique({ where: { id } });
+    const access = row ? this.accessOf(actor, row, guestToken) : null;
+    // Without access the sale looks the same as one that does not exist.
+    if (!row || !access) throw notFound();
+    return { row, access };
+  }
+
+  async list(actor: Actor): Promise<PrivateSalesResponse> {
+    const userId = requireUser(actor);
+    const rows = await this.db.privateSale.findMany({
+      where: { ownerId: userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return { items: rows.map((row) => this.toDto(row, 'owner')), limit: PRIVATE_SALE_MAX_OPEN };
+  }
+
+  async create(actor: Actor, input: PrivateSaleCreate): Promise<PrivateSaleCreated> {
+    const userId = requireUser(actor);
+    const invite = this.newInvite();
+    const now = this.now();
+    const row = await this.db.$transaction(async (tx) => {
+      // Locks the user so that parallel requests cannot pass the limit together.
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
+      // The account was deleted in the meantime.
+      if (locked.length === 0) throw signInFirst();
+      const open = await tx.privateSale.count({ where: { ownerId: userId, completedAt: null } });
+      if (open >= PRIVATE_SALE_MAX_OPEN)
+        // Not a plan limit: the same for every account.
+        throw new AppError('FORBIDDEN', {
+          message: `Du kannst bis zu ${PRIVATE_SALE_MAX_OPEN} offene Käufe gleichzeitig haben. Lösche einen, um Platz zu schaffen.`,
+          details: { limit: PRIVATE_SALE_MAX_OPEN, used: open },
+        });
+      return tx.privateSale.create({
+        data: {
+          ownerId: userId,
+          ownerSide: input.side,
+          label: input.label,
+          inviteTokenHash: invite.hash,
+          inviteExpiresAt: invite.expiresAt,
+          lastActivityAt: now,
+          createdAt: now,
+        },
+      });
+    });
+    return { sale: this.toDto(row, 'owner'), invite: this.inviteDto(invite) };
+  }
+
+  async get(
+    actor: Actor,
+    id: string,
+    guestToken: string | undefined,
+  ): Promise<{ sale: PrivateSaleDto; access: SaleAccess }> {
+    const { row, access } = await this.load(actor, id, guestToken);
+    return { sale: this.toDto(row, access), access };
+  }
+
+  /** A new link for the other side; the previous one stops working. */
+  async invite(actor: Actor, id: string): Promise<PrivateSaleInvite> {
+    const { row, access } = await this.load(actor, id, undefined);
+    if (access !== 'owner') throw notFound();
+    if (row.completedAt)
+      throw new AppError('FORBIDDEN', { message: 'Dieser Kauf ist schon abgeschlossen.' });
+    const invite = this.newInvite();
+    // Only while nobody has joined, also if someone accepts in this very moment.
+    const { count } = await this.db.privateSale.updateMany({
+      where: { id: row.id, guestJoinedAt: null, completedAt: null },
+      data: {
+        inviteTokenHash: invite.hash,
+        inviteExpiresAt: invite.expiresAt,
+        lastActivityAt: this.now(),
+      },
+    });
+    if (count === 0)
+      throw new AppError('FORBIDDEN', {
+        message:
+          'Die andere Seite ist schon dabei. Soll jemand anderes beitreten, entferne sie zuerst.',
+      });
+    return this.inviteDto(invite);
+  }
+
+  private async openInvite(token: string): Promise<SaleRow> {
+    const row = await this.db.privateSale.findUnique({ where: { inviteTokenHash: sha256(token) } });
+    if (
+      !row ||
+      row.guestJoinedAt ||
+      row.completedAt ||
+      !row.inviteExpiresAt ||
+      row.inviteExpiresAt.getTime() <= this.now().getTime()
+    )
+      throw invalidInvite();
+    return row;
+  }
+
+  async previewInvite(actor: Actor, token: string): Promise<PrivateSaleInvitePreview> {
+    const row = await this.openInvite(token);
+    return {
+      label: row.label,
+      you: otherSide(asSide(row.ownerSide)),
+      expiresAt: row.inviteExpiresAt!.toISOString(),
+      own: actor.userId === row.ownerId,
+    };
+  }
+
+  /** Accepts an invitation: returns the guest's access token for the cookie, and when the sale is deleted. */
+  async acceptInvite(
+    actor: Actor,
+    token: string,
+  ): Promise<{ id: string; guestToken: string; deleteAt: Date }> {
+    const row = await this.openInvite(token);
+    if (actor.userId === row.ownerId)
+      throw new AppError('FORBIDDEN', {
+        message: 'Das ist dein eigener Kauf. Schick den Link an die andere Seite.',
+      });
+    const guestToken = randomToken(32);
+    const now = this.now();
+    // Only one person can accept: the link is used up in the same step.
+    const { count } = await this.db.privateSale.updateMany({
+      where: {
+        id: row.id,
+        inviteTokenHash: row.inviteTokenHash,
+        guestJoinedAt: null,
+        completedAt: null,
+      },
+      data: {
+        inviteTokenHash: null,
+        inviteExpiresAt: null,
+        guestTokenHash: sha256(guestToken),
+        guestJoinedAt: now,
+        lastActivityAt: now,
+      },
+    });
+    if (count === 0) throw invalidInvite();
+    return { id: row.id, guestToken, deleteAt: privateSaleDeleteAt(null, now) };
+  }
+
+  /**
+   * The owner removes the other side, or the guest leaves: the guest's access
+   * ends. Returns who did it, so that a leaving guest's cookie can be cleared.
+   */
+  async removeGuest(actor: Actor, id: string, guestToken: string | undefined): Promise<SaleAccess> {
+    const { row, access } = await this.load(actor, id, guestToken);
+    // Removes only the guest that was there when the request came, not one who joined since.
+    await this.db.privateSale.updateMany({
+      where: { id: row.id, guestTokenHash: row.guestTokenHash },
+      data: {
+        guestTokenHash: null,
+        guestJoinedAt: null,
+        inviteTokenHash: null,
+        inviteExpiresAt: null,
+        lastActivityAt: this.now(),
+      },
+    });
+    return access;
+  }
+
+  /** Deletes the sale with everything in it; only its owner can. */
+  async remove(actor: Actor, id: string, guestToken: string | undefined): Promise<void> {
+    const { row, access } = await this.load(actor, id, guestToken);
+    if (access !== 'owner')
+      throw new AppError('FORBIDDEN', {
+        message: 'Löschen kann nur, wer den Kauf angelegt hat. Du kannst ihn verlassen.',
+      });
+    await this.db.privateSale.delete({ where: { id: row.id } });
+  }
+}
