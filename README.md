@@ -695,9 +695,10 @@ transfer, with sources (Bundesbank, police, ADAC). It says that KaufCheck never 
 sale, works with no escrow service and never asks for bank or card data. A message check there looks
 at a pasted message for the arrangements behind known scams (payment links, QR codes, codes from
 text messages, card data, cheques, paying back too much, prepayment, vouchers, escrow, forwarders,
-buying unseen and a few milder signs), by fixed rules in `packages/shared/src/sale-message-
-check.ts`, without AI. It runs in the browser only: the message is neither sent nor stored. Every
-sign comes with advice and a source; no sign does not mean that a message is harmless.
+buying unseen and a few milder signs), by fixed rules in
+`packages/shared/src/sale-message-check.ts`, without AI. It runs in the browser only: the message is
+neither sent nor stored. Every sign comes with advice and a source; no sign does not mean that a
+message is harmless.
 
 ## Architecture
 

@@ -95,6 +95,11 @@ interface Rule extends Omit<MessageSignal, 'quote'> {
   pattern: RegExp;
   /** If set, the sentence of a match must also contain this. */
   sentence?: RegExp;
+  /**
+   * The match holds „ohne“, so any other negation in its clause turns it into a condition:
+   * „Ich kaufe kein Auto ohne Probefahrt“ asks to see the car.
+   */
+  conditional?: boolean;
 }
 
 const MONEY = String.raw`\b(?:zahlung\p{L}*|geld|betrag|bezahl\p{L}*|überweisung\p{L}*|kaufpreis|gutschrift)`;
@@ -107,6 +112,8 @@ const ACTION = String.raw`\b(?:bestätig|freigeb|freischalt|empfang|erhalt|entge
 const MONEY_ACTION = rx([
   String.raw`${MONEY}[^.!?\n]{0,60}${ACTION}`,
   String.raw`${ACTION}[^.!?\n,;]{0,40}${MONEY}`,
+  // In one word: „die Zahlungsbestätigung per Link“.
+  String.raw`\b(?:zahlungs|geld|überweisungs)(?:bestätigung|freigabe|eingang|empfang)\p{L}*`,
 ]);
 /** Words that turn a phrase around: „nicht vorab zahlen“. */
 const NO = String.raw`(?:nicht|nie|niemals|nichts|kein\p{L}*)`;
@@ -120,6 +127,15 @@ const PAYMENT_LINK = {
   detail:
     'Soll eine Zahlung über einen Link laufen, bestätigt oder empfangen werden, ist das eine häufige Masche, beschreibt die Verbraucherzentrale: Der Link führt auf eine nachgemachte Seite, die Karten- oder PayPal-Daten abgreift. Für Geld, das du bekommst, musst du nichts bestätigen und keine Kartendaten eingeben. Öffne einen solchen Link nicht; bezahlt wird bei der Übergabe.',
   sources: [SOURCES.consumer],
+} as const satisfies Omit<MessageSignal, 'quote'>;
+
+const NO_VIEWING = {
+  kind: 'noViewing',
+  severity: 'warning',
+  title: 'Kauf ohne Ansehen',
+  detail:
+    'Soll das Auto ohne Besichtigung oder Probefahrt den Besitzer wechseln: Die Polizei nennt es als Anhaltspunkt für Betrug, wenn jemand ein Auto ungesehen kaufen will. Trefft euch, schaut euch das Auto gemeinsam an, und bezahlt und übergebt gleichzeitig.',
+  sources: [SOURCES.suspicious],
 } as const satisfies Omit<MessageSignal, 'quote'>;
 
 /** In order of the list shown: warnings first. A kind may have more than one rule. */
@@ -185,7 +201,7 @@ const RULES: readonly Rule[] = [
     severity: 'warning',
     title: 'Bezahlung mit Scheck',
     detail:
-      'Schecks können platzen, schreibt die Verbraucherzentrale, und beim Scheckbetrug ist am Ende das Geld weg (Polizei). Nimm nie einen Scheck über mehr als den Kaufpreis an. Der ADAC nennt nur den bestätigten Bundesbank-Scheck sicher, aber umständlich; einfacher ist bar oder eine Echtzeitüberweisung bei der Übergabe. Auto, Schlüssel und Papiere gibst du erst heraus, wenn das Geld bar bezahlt oder auf deinem Konto gutgeschrieben ist.',
+      'Schecks können platzen, schreibt die Verbraucherzentrale, und beim Scheckbetrug ist am Ende das Geld weg (Polizei). Nimm nie einen Scheck über mehr als den Kaufpreis an. Als sichere, aber wenig bekannte und etwas komplizierte Möglichkeit nennt der ADAC den bestätigten Bundesbank-Scheck; einfacher ist bar oder eine Echtzeitüberweisung bei der Übergabe. Auto, Schlüssel und Papiere gibst du erst heraus, wenn das Geld bar bezahlt oder auf deinem Konto gutgeschrieben ist.',
     sources: [SOURCES.cheque, SOURCES.consumer, SOURCES.adac],
     // Not „scheckheftgepflegt“: the word has to end there. Not the Bundesbank cheque either.
     pattern: rx(
@@ -257,17 +273,18 @@ const RULES: readonly Rule[] = [
     ),
   },
   {
-    kind: 'noViewing',
-    severity: 'warning',
-    title: 'Kauf ohne Ansehen',
-    detail:
-      'Soll das Auto ohne Besichtigung oder Probefahrt den Besitzer wechseln: Die Polizei nennt es als Anhaltspunkt für Betrug, wenn jemand ein Auto ungesehen kaufen will. Trefft euch, schaut euch das Auto gemeinsam an, und bezahlt und übergebt gleichzeitig.',
-    sources: [SOURCES.suspicious],
+    ...NO_VIEWING,
+    sources: [...NO_VIEWING.sources],
     pattern: rx([
       String.raw`\bungesehen\b`,
       String.raw`\b(?:besichtigung|probefahrt|anschauen|ansehen|angucken)\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:nicht\s+möglich|geht\s+(?:leider\s+)?nicht)\b`,
-      String.raw`\bohne\s+(?:vorherige\s+)?(?:besichtigung|probefahrt)\b`,
     ]),
+  },
+  {
+    ...NO_VIEWING,
+    sources: [...NO_VIEWING.sources],
+    pattern: rx(String.raw`\bohne\s+(?:vorherige\s+)?(?:besichtigung|probefahrt)\b`),
+    conditional: true,
   },
   {
     kind: 'friendsFamily',
@@ -285,7 +302,7 @@ const RULES: readonly Rule[] = [
     severity: 'notice',
     title: 'Fotos oder Kopien von Papieren',
     detail:
-      'Geht es um Fotos, Scans oder Kopien von Fahrzeugpapieren oder einem Ausweis: Die Polizei rät, Fahrzeug- oder Ausweispapiere nicht zu kopieren oder zu scannen, um sie per E-Mail an Kaufinteressenten zu schicken. Schick sie auch nicht per Messenger, sondern zeigt sie euch bei der Besichtigung vor Ort.',
+      'Geht es um Fotos, Scans oder Kopien von Fahrzeugpapieren oder einem Ausweis: Die Polizei rät, Fahrzeug- oder Ausweispapiere nicht zu kopieren oder zu scannen, um sie per E-Mail an Kaufinteressenten zu schicken. Schick sie auch nicht per Messenger; zeigt sie euch lieber bei der Besichtigung vor Ort.',
     sources: [SOURCES.documents],
     pattern: rx([
       String.raw`\b(?:kopie|foto|bild|scan|screenshot|aufnahme)\p{L}*\b[^.!?\n]{0,40}\b(?:fahrzeugbrief\p{L}*|fahrzeugschein\p{L}*|zulassungsbescheinigung\p{L}*|kfz-?brief\p{L}*|kfz-?schein\p{L}*|personalausweis\p{L}*|ausweis\p{L}*|reisepass\p{L}*|führerschein\p{L}*)`,
@@ -331,11 +348,13 @@ const LINK_RULE: Omit<MessageSignal, 'quote'> = {
 /** A web address, also without „https://“ and without a path: „paypal-sicherheit.com“. */
 const LINK = rx(
   [
-    String.raw`\bhttps?:\/\/[^\s<>"'„“]+`,
-    String.raw`\bwww\.[^\s<>"'„“]+`,
-    String.raw`\b(?:[\p{L}\p{N}-]+\.)+(?:de|com|net|org|eu|info|shop|online|site|app|io|me|co|top|xyz|live|click|link|pay)\b(?:\/[^\s<>"'„“]*)?`,
+    String.raw`\b[hH][tT][tT][pP][sS]?:\/\/[^\s<>"'„“]+`,
+    String.raw`\b[wW][wW][wW]\.[^\s<>"'„“]+`,
+    // Not the end of an e-mail address („max@web.de“), and with the ending in small letters,
+    // so that „top.Info“ after a missing space is no link.
+    String.raw`(?<![@\p{L}\p{N}._%+-])(?:[\p{L}\p{N}][\p{L}\p{N}-]*\.)+(?:de|com|net|org|eu|info|shop|online|site|app|io|me|co|top|xyz|live|click|link|pay)\b(?:\/[^\s<>"'„“]*)?`,
   ],
-  'giu',
+  'gu',
 );
 
 const NEGATION = String.raw`(?:kein\p{L}*|nicht|nie|niemals|keinesfalls|ohne|auf\s+keinen\s+fall)`;
@@ -345,7 +364,10 @@ const FILLER = String.raw`(?:per|mit|über|via|als|auf|an|um|einen?|einem|einer|
  * „nicht per Scheck“, „nie auf einen Link“.
  */
 const NEGATED_BEFORE = rx(String.raw`\b(${NEGATION})(?:\s+${FILLER}){0,2}\s*[„"]?$`);
-const OTHER_NEGATION = rx(String.raw`\b(?:nicht|nichts|nie|niemals|kein\p{L}*)\b`);
+/** A second negation; „kein Problem“ says yes. */
+const OTHER_NEGATION = rx(
+  String.raw`\b(?:nicht|nichts|nie|niemals|kein\p{L}*)\b(?!\s+(?:problem|sorge|thema|stress)\b)`,
+);
 /** Or right after it: „Vorkasse ist ausgeschlossen“, „Scheck? Nein.“, „Klick nie auf …“ */
 const NEGATED_AFTER = rx([
   String.raw`^[\s\-–?:!]*(?:(?:ist|sind|wird|werden|kommt|kommen)\s+)?(?:\p{L}+\s+){0,2}?(?:ausgeschlossen|nicht\s+(?:möglich|nötig|notwendig|erforderlich|gewünscht|akzeptiert|in\s+frage)|nein\b|lehne\p{L}*|kommt\s+nicht\s+in\s+frage)`,
@@ -394,6 +416,11 @@ function firstSign(rule: Rule, text: string): { index: number; length: number } 
       if (!last.fits) continue;
     }
     const before = clauseBefore(text, sign.index);
+    if (
+      rule.conditional &&
+      (OTHER_NEGATION.test(before) || OTHER_NEGATION.test(clauseAfter(text, end)))
+    )
+      continue;
     const negation = NEGATED_BEFORE.exec(before);
     if (negation) {
       // „Ohne Vorkasse geht es nicht“, „nicht ohne Vorkasse“: two negations make a demand.
@@ -433,19 +460,29 @@ export function checkSaleMessage(message: string, ownHost?: string): MessageSign
   }
 
   const own = ownHost?.toLowerCase();
-  const foreign = [...text.matchAll(LINK)].find((match) => {
+  const foreign = [...text.matchAll(LINK)].filter((match) => {
     const host = hostOf(match[0]);
     return !own || (host !== own && !host.endsWith(`.${own}`));
   });
-  if (foreign && !found.some((signal) => signal.kind === 'paymentLink')) {
-    const quote = quoteOf(text, foreign.index, foreign[0].length);
-    // A link in a message about receiving or confirming money is the payment link trick,
-    // wherever in the message that sentence stands.
-    found.push(
-      MONEY_ACTION.test(text)
-        ? { ...PAYMENT_LINK, sources: [...PAYMENT_LINK.sources], quote }
-        : { ...LINK_RULE, quote },
+  if (foreign.length > 0 && !found.some((signal) => signal.kind === 'paymentLink')) {
+    // A link in a sentence about receiving or confirming money is the payment link trick.
+    // Only in its own sentence: „den Erhalt des Geldes bestätige ich im Vertrag“ elsewhere in
+    // the message is the honest receipt.
+    const forMoney = foreign.find((match) =>
+      MONEY_ACTION.test(text.slice(...sentenceBounds(text, match.index, match[0].length))),
     );
+    // A bare site name („auf mobile.de gesehen“) is no link to warn of, unless it is for money.
+    const link =
+      forMoney ??
+      foreign.find((match) => /^(?:https?:\/\/|www\.)/i.test(match[0]) || match[0].includes('/'));
+    if (link) {
+      const quote = quoteOf(text, link.index, link[0].length);
+      found.push(
+        forMoney
+          ? { ...PAYMENT_LINK, sources: [...PAYMENT_LINK.sources], quote }
+          : { ...LINK_RULE, quote },
+      );
+    }
   }
 
   const kinds = [...RULES.map((rule) => rule.kind), 'link'];

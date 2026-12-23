@@ -51,6 +51,9 @@ describe('the message check of a private sale', () => {
     ['Klick auf den Link und bestätige die Zahlung.', 'paymentLink'],
     ['Geh auf paypal-sicherheit.com und bestätige die Zahlung.', 'paymentLink'],
     ['Schick mir deine Online-Banking-Zugangsdaten.', 'cardData'],
+    ['Ich verkaufe nur ohne Besichtigung.', 'noViewing'],
+    ['Abholung ohne Vorkasse kein Problem? Nein, nur mit Vorkasse.', 'prepayment'],
+    ['Ich habe dir die Zahlungsbestätigung per Link geschickt, bitte klick drauf.', 'paymentLink'],
   ])('names „%s“ as %s', (message, kind) => {
     expect(kinds(message)).toContain(kind);
   });
@@ -88,6 +91,13 @@ describe('the message check of a private sale', () => {
     'Bitte keine Vorkasse und auf keinen Fall Western Union.',
     'Ich zahle nicht per Scheck.',
     'Klick nie auf einen Link, um Geld zu empfangen.',
+    'Ich kaufe kein Auto ohne Probefahrt.',
+    'Kein Kauf ohne Besichtigung, bitte.',
+    'Ohne Probefahrt kaufe ich nicht.',
+    'Hallo, ich habe Ihre Anzeige auf mobile.de gesehen. Ist das Auto noch zu haben?',
+    'Meine E-Mail ist max.mustermann@gmx.de, schreib mir gern.',
+    'Schick mir den Vertrag an max@web.de, die Zahlung bestätige ich dann bei der Übergabe.',
+    'Zustand top.Info zur Ausstattung folgt morgen.',
   ])('finds nothing in „%s“', (message) => {
     expect(kinds(message)).toEqual([]);
   });
@@ -99,10 +109,10 @@ describe('the message check of a private sale', () => {
     expect(
       kinds('Hier ist das Inserat: https://www.example.de/auto/123', 'kaufcheck-app.de'),
     ).toEqual(['link']);
-    // A link in a message about receiving money, even with the words elsewhere.
+    // A link in a sentence about receiving money.
     expect(
       kinds(
-        'Das Geld ist da, du musst es nur noch bestätigen. kleinanzeigen-zahlung.shop/x7',
+        'Das Geld ist da, du musst es nur noch hier bestätigen: kleinanzeigen-zahlung.shop/x7',
         'kaufcheck-app.de',
       ),
     ).toEqual(['paymentLink']);
@@ -110,6 +120,13 @@ describe('the message check of a private sale', () => {
     expect(
       kinds(
         'Hier die Anzeige: https://www.mobile.de/fahrzeuge/details.html?id=1 Ich habe deine Nachricht erhalten, Bezahlung bar bei Übergabe.',
+        'kaufcheck-app.de',
+      ),
+    ).toEqual(['link']);
+    // The honest receipt in another sentence does not make a site name a payment link.
+    expect(
+      kinds(
+        'Ich habe deine Anzeige auf https://www.mobile.de/x gesehen. Bezahlung bar, den Erhalt des Geldes bestätige ich dir im Vertrag.',
         'kaufcheck-app.de',
       ),
     ).toEqual(['link']);
