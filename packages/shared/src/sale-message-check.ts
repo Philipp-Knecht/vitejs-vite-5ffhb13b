@@ -107,7 +107,18 @@ const MONEY = String.raw`\b(?:zahlung\p{L}*|geld|betrag|bezahl\p{L}*|überweisun
 /** What a link for the money trick is for: confirming, releasing or receiving the money. */
 // The verb, not the noun: „bestätige den Empfang“, „um das Geld zu erhalten“ – but not „den
 // Empfang des Geldes bestätige ich“, nor „ich bestätige“: that is the honest receipt.
-const ACTION = String.raw`(?<!\bich\s+)\b(?:bestätig|frei(?:zu|ge)?geb|frei(?:zu|ge)?schalt|entgegen(?:zu)?nehm|an(?:zu)?nehm|ein(?:zu)?lös|ab(?:zu)?ruf|verifizier|empfange|empfängst|erhalte|erhältst)\p{L}*(?!\p{L})(?!\s+ich\b)`;
+const ACTION = String.raw`(?<!\bich\s+)\b(?:bestätig|frei(?:zu|ge)?geb|frei(?:zu|ge)?schalt|entgegen(?:zu)?nehm|ein(?:zu)?lös|ab(?:zu)?ruf|verifizier|empfange|empfängst|erhalte|erhältst)\p{L}*(?!\p{L})(?!\s+ich\b)`;
+/** Words that turn a phrase around: „nicht vorab zahlen“. */
+const NO = String.raw`(?:nicht|nie|niemals|nichts|kein\p{L}*)`;
+/** Up to `n` words that say no nothing: „die Zahlung nur noch in der Kleinanzeigen-App“. */
+const gap = (n: number) => String.raw`(?:(?!${NO}\b)[\p{L}\p{N}-]+\s+){0,${n}}?`;
+/** The money as the object of the sentence. */
+const THE_MONEY = String.raw`(?:die\s+zahlung|das\s+geld|den\s+betrag|den\s+kaufpreis)`;
+/**
+ * Accepting the money, not an offer: „du musst es nur noch annehmen“, but not „Kannst du das
+ * annehmen?“ after a price.
+ */
+const ACCEPT = String.raw`\ban(?:zu)?nehm\p{L}*`;
 /**
  * Money and what to do with it in one sentence: „um das Geld zu empfangen“, „bestätige die
  * Zahlung“ – but not „Nachricht erhalten, Bezahlung bar“.
@@ -117,9 +128,9 @@ const MONEY_ACTION = rx([
   String.raw`${ACTION}[^.!?\n,;]{0,40}${MONEY}`,
   // In one word: „die Zahlungsbestätigung per Link“ – not „nach Zahlungseingang“, the honest way.
   String.raw`\b(?:zahlungs|geld|überweisungs)(?:bestätigung|freigabe)\p{L}*`,
+  String.raw`\b${THE_MONEY}\s+${gap(3)}${ACCEPT}`,
+  String.raw`${MONEY}[^.!?\n]{0,60}\b(?:es|sie)\s+${gap(3)}${ACCEPT}`,
 ]);
-/** Words that turn a phrase around: „nicht vorab zahlen“. */
-const NO = String.raw`(?:nicht|nie|niemals|nichts|kein\p{L}*)`;
 /** A word between „vorab“ and the payment; a sum such as „1.500“ counts as one. */
 const TOKEN = String.raw`(?!(?:${NO}|und|oder|aber|dann|sondern)\b)[\p{L}\p{N}€]+(?:[.,]\p{N}+)*`;
 
@@ -147,13 +158,21 @@ const CONFIRM_PAYMENT = {
   severity: 'warning',
   title: 'Aufforderung, eine Zahlung zu bestätigen',
   detail:
-    'Sollst du eine Zahlung bestätigen, freigeben oder annehmen, ist Vorsicht geboten. Die Verbraucherzentrale schreibt: Bei echten Zahlungsdiensten bekommst du Geld, ohne dafür etwas bestätigen zu müssen. Hinter solchen Aufforderungen steckt oft ein Link auf eine nachgemachte Seite, die Karten- oder PayPal-Daten abgreift. Bestätige nichts; ob Geld da ist, siehst du nur auf deinem eigenen Konto.',
+    'Sollst du Geld, das du bekommst, erst bestätigen, freigeben oder annehmen, ist Vorsicht geboten. Die Verbraucherzentrale schreibt: Bei echten Zahlungsdiensten bekommst du Geld, ohne dafür etwas bestätigen zu müssen. Sie beschreibt Maschen, bei denen ein Link auf eine gefälschte Zahlungsseite führt, die Kreditkarten- oder PayPal-Daten abfragt. Bestätige nichts; ob Geld da ist, siehst du nur auf deinem eigenen Konto. Eine Überweisung, die du selbst schickst, gibst du nur in deinem eigenen Onlinebanking frei.',
   sources: [SOURCES.consumer],
 } as const satisfies Omit<MessageSignal, 'quote'>;
 /** „Du musst … nur noch“, „Sie müssen …“ */
-const YOU_MUST = String.raw`\b(?:musst|müsst|sollst|solltest|müssen\s+sie|sollten\s+sie)\s+(?:du\s+|ihr\s+)?(?:\p{L}+\s+){0,5}?`;
-/** The receipt in the contract is the honest way: „… im Vertrag bestätigen“. */
-const NOT_CONTRACT = rx(String.raw`^(?!.*\b(?:vertrag|quittung|unterschr))`);
+const YOU_MUST = String.raw`\b(?:musst|müsst|sollst|solltest|(?:sie\s+)?(?:müssen|sollten)(?:\s+sie)?|ihr\s+müsst)\s+(?:du\s+|ihr\s+)?${gap(5)}`;
+/** „Bestätige einfach die Zahlung …“, „Bitte bestätigen Sie die Zahlung …“, „Gib das Geld … frei“ */
+const PLEASE_DO = String.raw`(?<!\bich\s+)\b(?:bestätige|bestätigt|bestätigen\s+sie|gib|gebt|geben\s+sie|nimm|nehmt|nehmen\s+sie)\s+${gap(3)}`;
+/**
+ * The receipt in the contract and cash at the handover are the honest way: „… im Vertrag
+ * bestätigen“, „das Geld bei der Übergabe annehmen und nachzählen“.
+ */
+const HONEST_WAY = String.raw`(?!.*\b(?:vertrag|quittung|unterschr|bar|bargeld|übergabe|vor\s+ort|nachzähl|zähl))`;
+const NOT_CONTRACT = rx(String.raw`^${HONEST_WAY}`);
+/** Where such a request leads: „in der E-Mail von Kleinanzeigen“, „in der App“. */
+const CHANNEL = String.raw`\b(?:e-?mail|mail|sms|app|link|seite|kleinanzeigen|paypal)\b`;
 
 /** In order of the list shown: warnings first. A kind may have more than one rule. */
 const RULES: readonly Rule[] = [
@@ -176,17 +195,23 @@ const RULES: readonly Rule[] = [
   {
     ...CONFIRM_PAYMENT,
     sources: [...CONFIRM_PAYMENT.sources],
-    pattern: rx(
-      String.raw`${YOU_MUST}(?:die\s+zahlung|das\s+geld|den\s+betrag|den\s+kaufpreis|die\s+überweisung)\s+(?:\p{L}+\s+){0,5}?${ACTION}`,
-    ),
+    // Not „die Überweisung freigeben“: that is how the buyer pays.
+    pattern: rx(String.raw`${YOU_MUST}${THE_MONEY}\s+${gap(5)}(?:${ACTION}|${ACCEPT})`),
     sentence: NOT_CONTRACT,
   },
   {
     ...CONFIRM_PAYMENT,
     sources: [...CONFIRM_PAYMENT.sources],
+    // Told to do it, and where: „Bestätige einfach die Zahlung in der Mail“.
+    pattern: rx(String.raw`${PLEASE_DO}(?:${THE_MONEY}|den\s+(?:erhalt|empfang|eingang))\b`),
+    sentence: rx(String.raw`^${HONEST_WAY}(?=.*${CHANNEL})`),
+  },
+  {
+    ...CONFIRM_PAYMENT,
+    sources: [...CONFIRM_PAYMENT.sources],
     // „Das Geld ist unterwegs, du musst es nur noch freigeben.“
-    pattern: rx(String.raw`${YOU_MUST}(?:es|sie)\s+(?:\p{L}+\s+){0,5}?${ACTION}`),
-    sentence: rx(String.raw`^(?!.*\b(?:vertrag|quittung|unterschr))(?=.*${MONEY})`),
+    pattern: rx(String.raw`${YOU_MUST}(?:es|sie)\s+${gap(5)}(?:${ACTION}|${ACCEPT})`),
+    sentence: rx(String.raw`^${HONEST_WAY}(?=.*${MONEY})`),
   },
   {
     kind: 'qrCode',
@@ -426,13 +451,19 @@ function purchaseRefusedAfter(clause: string): boolean {
   return NO_CAR.test(clause) || (REFUSAL.test(clause) && PURCHASE.test(clause));
 }
 
+/** Whether a sentence ends at a character: not at the dot of „8.500“. */
+function endsAt(text: string, at: number): boolean {
+  const char = text[at] ?? '';
+  if (char === '.') return !(/\d/.test(text[at - 1] ?? '') && /\d/.test(text[at + 1] ?? ''));
+  return char === '!' || char === '?' || char === '\n';
+}
+
 /** Start and end of the sentence around a match. */
 function sentenceBounds(text: string, index: number, length: number): [number, number] {
-  const boundary = /[.!?\n]/;
   let start = index;
-  while (start > 0 && !boundary.test(text[start - 1] ?? '')) start -= 1;
+  while (start > 0 && !endsAt(text, start - 1)) start -= 1;
   let end = index + length;
-  while (end < text.length && !boundary.test(text[end] ?? '')) end += 1;
+  while (end < text.length && !endsAt(text, end)) end += 1;
   return [start, Math.min(text.length, end + 1)];
 }
 
@@ -501,6 +532,10 @@ interface Sentence {
 function sentencesOf(text: string, links: readonly RegExpMatchArray[]): Sentence[] {
   const chars = text.split('');
   for (const link of links) chars.fill('#', link.index, (link.index ?? 0) + link[0].length);
+  // A sum such as „8.500“ ends no sentence.
+  chars.forEach((char, at) => {
+    if (char === '.' && !endsAt(text, at)) chars[at] = ',';
+  });
   return [...chars.join('').matchAll(/[^.!?\n]+/g)]
     .filter((match) => /[\p{L}#]/u.test(match[0]))
     .map((match) => ({ start: match.index, stop: match.index + match[0].length, text: match[0] }));

@@ -108,6 +108,17 @@ describe('the message check of a private sale', () => {
       'Ich habe bezahlt. Bitte bestätige per E-Mail den Erhalt: https://kl-sicher.shop/x7',
       'paymentLink',
     ],
+    // Formal, or told to do it right away.
+    [
+      'Ich habe über Kleinanzeigen bezahlt. Sie müssen die Zahlung nur noch bestätigen.',
+      'confirmPayment',
+    ],
+    [
+      'Sie müssen den Betrag nur noch freigeben, Sie haben eine E-Mail von Kleinanzeigen bekommen.',
+      'confirmPayment',
+    ],
+    ['Bitte bestätigen Sie die Zahlung in der E-Mail von Kleinanzeigen.', 'confirmPayment'],
+    ['Bestätige einfach die Zahlung in der Mail, dann ist das Geld bei dir.', 'confirmPayment'],
   ])('names „%s“ as %s', (message, kind) => {
     expect(kinds(message)).toContain(kind);
   });
@@ -161,6 +172,11 @@ describe('the message check of a private sale', () => {
     'Ohne Besichtigung würde ich es nicht nehmen wollen.',
     'Du musst mir dann die Zahlung im Vertrag bestätigen.',
     'Kannst du das Geld bei der Übergabe bestätigen?',
+    'Du musst das Geld bei der Übergabe annehmen und nachzählen.',
+    'Du solltest das Geld vor Ort annehmen und zählen.',
+    'Du musst die Überweisung noch freigeben.',
+    'Du musst den Kaufpreis nicht annehmen, wenn er dir zu niedrig ist.',
+    'Kannst du mir bestätigen, dass das Geld angekommen ist?',
   ])('finds nothing in „%s“', (message) => {
     expect(kinds(message)).toEqual([]);
   });
@@ -225,6 +241,17 @@ describe('the message check of a private sale', () => {
     ['https://kaufcheck-\u0430pp.de/kauf/1', ['link']],
   ])('takes %s for a link of KaufCheck or not', (link, expected) => {
     expect(kinds(`Hier: ${link}`, 'kaufcheck-app.de')).toEqual(expected);
+  });
+
+  it('reads a sum such as „8.500“ as part of its sentence', () => {
+    expect(
+      kinds(
+        'Ich biete dir 8.500 € als Kaufpreis an, kannst du das annehmen?\nhttps://suchen.mobile.de/auto/123',
+      ),
+    ).toEqual(['link']);
+    expect(checkSaleMessage('Ich zahle vorab 1.500 € Reservierungsgebühr.')[0]?.quote).toBe(
+      'Ich zahle vorab 1.500 € Reservierungsgebühr.',
+    );
   });
 
   it('names the payment link alone, not also the request to confirm', () => {
