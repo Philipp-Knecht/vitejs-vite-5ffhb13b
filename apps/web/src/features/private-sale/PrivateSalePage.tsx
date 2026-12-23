@@ -5,6 +5,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { ApiRequestError } from '../../api/client';
 import {
   useDeletePrivateSale,
+  useMe,
   usePrivateSale,
   useRemovePrivateSaleGuest,
   useRenewPrivateSaleInvite,
@@ -106,9 +107,11 @@ function Invitation({
   initial: PrivateSaleInvite | null;
 }) {
   const renew = useRenewPrivateSaleInvite();
-  const [invite, setInvite] = useState<PrivateSaleInvite | null>(initial);
+  const [made, setMade] = useState<PrivateSaleInvite | null>(initial);
+  // Only the link that is open now: not one used up or replaced in the meantime.
+  const invite = made && made.expiresAt === sale.inviteExpiresAt ? made : null;
   const other = SIDE_LABEL[otherSide(sale.you)];
-  const make = () => renew.mutate(sale.id, { onSuccess: (next) => setInvite(next) });
+  const make = () => renew.mutate(sale.id, { onSuccess: (next) => setMade(next) });
 
   return (
     <section className="card sale-invite" aria-labelledby="sale-invite-title">
@@ -261,8 +264,9 @@ function SaleView({
           <h2 id="sale-guest-title">Dein Zugang</h2>
           <p>
             Du bist über eine Einladung dabei, ohne Konto. Deshalb kommst du nur in diesem Browser
-            wieder hierher: Setz dir am besten ein Lesezeichen. Dein Zugang gilt bis zum{' '}
-            {formatDate(sale.deleteAt)}; jeder Besuch hier verlängert ihn, solange es den Kauf gibt.
+            wieder hierher: Setz dir am besten ein Lesezeichen. Dein Zugang gilt, solange es den
+            Kauf gibt – zurzeit bis zum {formatDate(sale.deleteAt)}. Schau ab und zu vorbei:
+            Verschiebt sich das Löschdatum, übernimmt dein Browser dabei das spätere.
           </p>
           <div>
             <Button variant="secondary" onClick={() => setConfirming('leave')}>
@@ -349,6 +353,7 @@ function SaleContent({ id }: { id: string }) {
   const sale = usePrivateSale(id, valid);
   const gone = !valid || (sale.error instanceof ApiRequestError && sale.error.status === 404);
   const access = sale.data?.access;
+  const signedIn = Boolean(useMe().data?.user);
 
   useEffect(() => {
     if (gone) forgetGuestSale(id);
@@ -356,13 +361,25 @@ function SaleContent({ id }: { id: string }) {
   }, [gone, access, id]);
 
   if (valid && sale.isPending) return <PageLoading />;
-  if (!sale.data)
+  // Also when an earlier answer is still cached: the sale was deleted or this browser removed.
+  if (gone || !sale.data)
     return (
       <div className="container page page--auth">
         <h1>Gemeinsamer Kauf</h1>
         <Alert
           tone={gone ? 'warning' : 'error'}
-          actions={<ButtonLink to={PRIVATE_SALE_PATH}>Zum Privatkauf-Begleiter</ButtonLink>}
+          actions={
+            <>
+              {gone && valid && !signedIn && (
+                <ButtonLink to="/anmelden" state={{ returnTo: location.pathname }}>
+                  Anmelden
+                </ButtonLink>
+              )}
+              <ButtonLink to={PRIVATE_SALE_PATH} variant={signedIn ? 'primary' : 'secondary'}>
+                Zum Privatkauf-Begleiter
+              </ButtonLink>
+            </>
+          }
         >
           <p>{gone && !valid ? 'Diesen Kauf haben wir nicht gefunden.' : errorText(sale.error)}</p>
         </Alert>

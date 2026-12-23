@@ -541,11 +541,16 @@ export function useRenewPrivateSaleInvite() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.post<PrivateSaleInvite>(`${salePath(id)}/invite`),
-    onSuccess: (_invite, id) =>
-      Promise.all([
+    onSuccess: (invite, id) => {
+      // At once, so that the page shows the new link before the sale is loaded again.
+      queryClient.setQueryData<PrivateSaleDto>(queryKeys.privateSale(id), (sale) =>
+        sale ? { ...sale, counterpart: 'invited', inviteExpiresAt: invite.expiresAt } : sale,
+      );
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.privateSales }),
-      ]),
+      ]);
+    },
   });
 }
 
@@ -554,11 +559,16 @@ export function useRemovePrivateSaleGuest() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.delete(`${salePath(id)}/guest`),
-    onSuccess: (_result, id) =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
+    onSuccess: (_result, id) => {
+      // A guest who left no longer sees the sale: loading it again would only answer 404
+      // while the page navigates away.
+      const left =
+        queryClient.getQueryData<PrivateSaleDto>(queryKeys.privateSale(id))?.access === 'guest';
+      return Promise.all([
+        left ? undefined : queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.privateSales }),
-      ]),
+      ]);
+    },
   });
 }
 
@@ -566,10 +576,9 @@ export function useDeletePrivateSale() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.delete(salePath(id)),
-    onSuccess: (_result, id) => {
-      queryClient.removeQueries({ queryKey: queryKeys.privateSale(id) });
-      return queryClient.invalidateQueries({ queryKey: queryKeys.privateSales });
-    },
+    // The sale's own query is left to expire: removing it while its page is still open
+    // would load it once more (404) before the page navigates away.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.privateSales }),
   });
 }
 

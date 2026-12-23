@@ -47,6 +47,32 @@ describe('private sale', () => {
       expect(PrivateSaleCreateSchema.safeParse({ side: 'buyer', label }).success, label).toBe(
         false,
       );
+    // Only the car: no link, address or number the other side would read on KaufCheck's page.
+    for (const label of [
+      'Golf, zahlen über https://example.com',
+      'Golf www.example.com',
+      'Golf sicher-kaufen.de',
+      'Golf, Mail an a@example.com',
+      'Golf, Tel. 0151 23456789',
+      'Golf +49 151 2345678',
+      'Golf 030/1234567',
+      'Golf, Tel. 0151 234 5678',
+      'Golf, zahlen über kauf-sicher.xyz',
+    ])
+      expect(PrivateSaleCreateSchema.safeParse({ side: 'buyer', label }).success, label).toBe(
+        false,
+      );
+    for (const label of [
+      'VW Golf 1.4 TSI, 06/2014, 142.000 km',
+      'Fiat 500 C',
+      'Peugeot 2008 PureTech 130',
+      'Mercedes-Benz E 220 d T-Modell',
+      'Golf + 18 Zoll Felgen',
+      'Ford Ka+ 70 PS, 2018',
+      'Mercedes EQA 250+ 2022',
+      'Audi A3 2.0 TDI, 2015, 105 000 km',
+    ])
+      expect(PrivateSaleCreateSchema.safeParse({ side: 'buyer', label }).success, label).toBe(true);
     expect(otherSide('buyer')).toBe('seller');
     expect(otherSide('seller')).toBe('buyer');
   });

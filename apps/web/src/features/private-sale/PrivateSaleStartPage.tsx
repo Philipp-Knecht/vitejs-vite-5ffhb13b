@@ -1,5 +1,6 @@
 import type { PrivateSaleDto, SaleSide } from '@kaufcheck/shared';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiRequestError } from '../../api/client';
 import { useCreatePrivateSale, useMe, usePrivateSale, usePrivateSales } from '../../api/queries';
@@ -28,7 +29,7 @@ function SaleRow({ sale }: { sale: PrivateSaleDto }) {
         {sale.label}
       </Link>
       <span className="muted">
-        {YOU_DO[sale.you]} · {COUNTERPART_STATE[sale.counterpart]} · gelöscht am{' '}
+        {YOU_DO[sale.you]} · {COUNTERPART_STATE[sale.counterpart]} · Löschung am{' '}
         {formatDate(sale.deleteAt)}
       </span>
     </li>
@@ -36,12 +37,14 @@ function SaleRow({ sale }: { sale: PrivateSaleDto }) {
 }
 
 /** A sale this browser joined by invitation; forgotten once the server no longer knows it. */
-function GuestSaleRow({ id }: { id: string }) {
+function GuestSaleRow({ id, onGone }: { id: string; onGone: (id: string) => void }) {
   const sale = usePrivateSale(id);
   const gone = sale.error instanceof ApiRequestError && sale.error.status === 404;
   useEffect(() => {
-    if (gone) forgetGuestSale(id);
-  }, [gone, id]);
+    if (!gone) return;
+    forgetGuestSale(id);
+    onGone(id);
+  }, [gone, id, onGone]);
   if (!sale.data) return null;
   return <SaleRow sale={sale.data} />;
 }
@@ -65,7 +68,11 @@ function NewSaleForm() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!side) {
-      setSideError('Bitte wähle, ob du verkaufst oder kaufst.');
+      // Rendered first, so that the first choice gets the focus with its message.
+      flushSync(() => setSideError('Bitte wähle, ob du verkaufst oder kaufst.'));
+      (event.currentTarget as HTMLFormElement)
+        .querySelector<HTMLInputElement>('input[name="sale-side"]')
+        ?.focus();
       return;
     }
     create.mutate(
@@ -82,10 +89,12 @@ function NewSaleForm() {
       <h2>Neuen Kauf anlegen</h2>
       <fieldset
         className="choice-group"
+        role="radiogroup"
+        aria-labelledby="sale-side-legend"
         aria-invalid={sideError ? true : undefined}
         aria-describedby={sideError ? 'sale-side-error' : undefined}
       >
-        <legend>Was hast du vor?</legend>
+        <legend id="sale-side-legend">Was hast du vor?</legend>
         {(['seller', 'buyer'] as const).map((value) => (
           <label className="choice" key={value}>
             <input
@@ -108,7 +117,7 @@ function NewSaleForm() {
       </fieldset>
       <TextField
         label="Um welches Auto geht es?"
-        hint="Zum Beispiel „VW Golf 7, silber“. Nenn nur das Auto, keine Namen oder Telefonnummern: Die andere Seite sieht das schon, bevor sie beitritt."
+        hint="Zum Beispiel „VW Golf 7, silber“. Nenn nur das Auto, keine Namen, Links oder Telefonnummern: Wer den Link hat, sieht das schon vor dem Beitritt."
         value={label}
         maxLength={60}
         onChange={(event) => setLabel(event.target.value)}
@@ -152,7 +161,11 @@ function StartContent() {
   const me = useMe();
   const signedIn = Boolean(me.data?.user);
   const sales = usePrivateSales(signedIn);
-  const [guestSales] = useState(readGuestSales);
+  const [guestSales, setGuestSales] = useState(readGuestSales);
+  const dropGuestSale = useCallback(
+    (gone: string) => setGuestSales((ids) => ids.filter((id) => id !== gone)),
+    [],
+  );
 
   if (me.isPending) return <PageLoading />;
   const own = sales.data?.items ?? [];
@@ -178,7 +191,7 @@ function StartContent() {
             {guestSales
               .filter((id) => !own.some((sale) => sale.id === id))
               .map((id) => (
-                <GuestSaleRow key={id} id={id} />
+                <GuestSaleRow key={id} id={id} onGone={dropGuestSale} />
               ))}
           </ul>
         </section>

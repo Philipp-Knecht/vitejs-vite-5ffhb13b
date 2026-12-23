@@ -51,10 +51,10 @@ export function RealLinkNotice() {
     <aside className="sale-notice" aria-label="Echte Links erkennen">
       <ShieldCheck aria-hidden size={20} className="sale-notice__icon" />
       <p>
-        Echte Links zu einem Kauf beginnen immer mit <strong>{REAL_LINK_START}</strong>. KaufCheck
-        nimmt nie Geld an, verweist nie auf eine Treuhand und fragt nie nach Bank- oder Kartendaten.
-        Schickt dir jemand einen anderen Link oder will die Zahlung über eine „Kaufabwicklung“
-        laufen lassen, ist das Betrug (
+        Echte Links zu einem Kauf beginnen immer mit <strong>{REAL_LINK_START}</strong>. Bei einem
+        Kauf nimmt KaufCheck nie Geld an, verweist nie auf eine Treuhand und fragt nie nach Bank-
+        oder Kartendaten. Kommt ein Link zu einem Kauf, der anders beginnt, oder eine
+        „Kaufabwicklung“ angeblich von KaufCheck, ist das Betrug (
         <Link to={`${PRIVATE_SALE_CONCEPT_PATH}#bezahlen`}>sicher bezahlen</Link>).
       </p>
     </aside>

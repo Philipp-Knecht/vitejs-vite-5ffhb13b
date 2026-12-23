@@ -1,5 +1,5 @@
 import { PrivateSaleInviteTokenSchema } from '@kaufcheck/shared';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiRequestError } from '../../api/client';
 import { useAcceptPrivateSaleInvite, usePreviewPrivateSaleInvite } from '../../api/queries';
@@ -14,6 +14,7 @@ import { RealLinkNotice, SaleGate } from './SaleShared';
 import {
   PRIVATE_SALE_PATH,
   privateSalePath,
+  readGuestSales,
   REAL_LINK_START,
   rememberGuestSale,
   SIDE_LABEL,
@@ -31,6 +32,7 @@ function InviteContent({ token }: { token: string }) {
   const navigate = useNavigate();
   const preview = usePreviewPrivateSaleInvite();
   const accept = useAcceptPrivateSaleInvite();
+  const [joinedBefore] = useState(() => readGuestSales().length > 0);
   const { mutate } = preview;
 
   useEffect(() => {
@@ -39,7 +41,22 @@ function InviteContent({ token }: { token: string }) {
 
   if (preview.isIdle || preview.isPending) return <PageLoading label="Einladung wird geprüft …" />;
   if (!preview.data)
-    return (
+    // Only for a link the server no longer knows, not for a failure that may pass.
+    return joinedBefore &&
+      preview.error instanceof ApiRequestError &&
+      preview.error.status === 404 ? (
+      // The used link is the guest's most likely way back.
+      <Alert
+        tone="info"
+        title="Diese Einladung gilt nicht mehr"
+        actions={<ButtonLink to={PRIVATE_SALE_PATH}>Zu deinen Käufen</ButtonLink>}
+      >
+        <p>
+          Bist du über diesen Link schon beigetreten? Dann findest du den Kauf in diesem Browser
+          unter „Deine Käufe“. Sonst bitte die andere Seite um einen neuen Link.
+        </p>
+      </Alert>
+    ) : (
       <Alert
         tone="warning"
         title="Diese Einladung gilt nicht"
@@ -77,7 +94,8 @@ function InviteContent({ token }: { token: string }) {
     <div className="stack">
       <section className="card sale-invitation" aria-labelledby="invitation-label">
         <p className="eyebrow">Du bist als {SIDE_LABEL[invitation.you]} eingeladen</p>
-        <h2 id="invitation-label">{invitation.label}</h2>
+        <p className="muted">So nennt die andere Seite das Auto:</p>
+        <h2 id="invitation-label">„{invitation.label}“</h2>
         <p>
           Die andere Seite hat diesen Kauf im Privatkauf-Begleiter von KaufCheck angelegt. Ihr geht
           ihn gemeinsam durch, vom Fahrzeug bis zur Ummeldung. Die Einladung gilt bis{' '}

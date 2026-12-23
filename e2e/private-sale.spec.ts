@@ -41,6 +41,14 @@ test('a seller starts a sale and the buyer joins by link, without an account', a
   await page.getByLabel('Um welches Auto geht es?').fill('VW Golf 7, silber');
   await page.getByRole('button', { name: 'Kauf anlegen und Link erhalten' }).click();
   await expect(page.getByText('Bitte wähle, ob du verkaufst oder kaufst.')).toBeVisible();
+  await expect(page.getByLabel('Ich verkaufe ein Auto')).toBeFocused();
+  // Only the car: no links or numbers that the other side would read on this site.
+  await page.getByLabel('Ich verkaufe ein Auto').check();
+  await page.getByLabel('Um welches Auto geht es?').fill('Golf, Tel. 0151 23456789');
+  await page.getByRole('button', { name: 'Kauf anlegen und Link erhalten' }).click();
+  await expect(
+    page.getByText('Bitte nenn nur das Auto, ohne Links, E-Mail-Adressen oder Telefonnummern.'),
+  ).toBeVisible();
   const link = await startSale(page, 'VW Golf 7, silber');
   await expect(page.getByRole('heading', { level: 1, name: 'VW Golf 7, silber' })).toBeVisible();
   await expect(
@@ -61,7 +69,8 @@ test('a seller starts a sale and the buyer joins by link, without an account', a
   const buyer = await buyerContext.newPage();
   await buyer.goto(link);
   await expect(buyer.getByText('Du bist als Käufer eingeladen')).toBeVisible();
-  await expect(buyer.getByRole('heading', { name: 'VW Golf 7, silber' })).toBeVisible();
+  await expect(buyer.getByText('So nennt die andere Seite das Auto:')).toBeVisible();
+  await expect(buyer.getByRole('heading', { name: '„VW Golf 7, silber“' })).toBeVisible();
   await expectAccessible(buyer);
   await buyer.getByRole('button', { name: 'Einladung annehmen' }).click();
   await expect(buyer).toHaveURL(SALE_URL);
@@ -78,6 +87,12 @@ test('a seller starts a sale and the buyer joins by link, without an account', a
   await other.goto(saleUrl);
   await expect(other.getByText(/Diesen Kauf haben wir nicht gefunden/)).toBeVisible();
   await otherContext.close();
+
+  // Back through the used link, the buyer is sent to the sales of this browser.
+  await buyer.goto(link);
+  await expect(buyer.getByText('Diese Einladung gilt nicht mehr')).toBeVisible();
+  await buyer.getByRole('link', { name: 'Zu deinen Käufen' }).click();
+  await expect(buyer).toHaveURL(/\/kauf$/);
 
   // Without an account the buyer finds the sale again in this browser.
   await buyer.goto('/kauf');
