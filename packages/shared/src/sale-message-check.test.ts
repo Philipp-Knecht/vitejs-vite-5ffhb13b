@@ -66,6 +66,28 @@ describe('the message check of a private sale', () => {
     ['Ich kann nicht kommen und kaufe ohne Besichtigung.', 'noViewing'],
     ['Ich kaufe ohne Probefahrt, weil ich keine Zeit habe.', 'noViewing'],
     ['Ich kaufe ohne Probefahrt weil ich keine Zeit habe.', 'noViewing'],
+    ['Ich nehme es ohne Besichtigung, keine Sorge.', 'noViewing'],
+    // The payment link trick as it is written, with a link that names no money.
+    ['Das Geld ist da, bitte bestätigen.\nhttps://kl-sicher.shop/x7', 'paymentLink'],
+    ['Das Geld ist da, bitte bestätigen.\n\nhttps://kl-sicher.shop/x7', 'paymentLink'],
+    ['https://kl-sicher.shop/x7\n\nDas Geld ist da, bitte bestätigen.', 'paymentLink'],
+    [
+      'Hallo, ich habe den Betrag über Kleinanzeigen bezahlt. Bitte bestätige den Erhalt unter: https://kl-sicher.shop/x7',
+      'paymentLink',
+    ],
+    [
+      'Ich habe bezahlt. Bitte bestätige den Erhalt unter folgendem Link: https://kl-sicher.shop/x7',
+      'paymentLink',
+    ],
+    [
+      'Ihre Zahlung ist eingegangen. Bitte bestätigen Sie den Empfang:\nhttps://kl-sicher.shop/x7',
+      'paymentLink',
+    ],
+    [
+      'Ich habe den Kaufpreis überwiesen. Hier ist dein Link zum Bestätigen: https://kl-sicher.shop/x7',
+      'paymentLink',
+    ],
+    ['Geh auf PayPal-Sicher.COM und bestätige die Zahlung.', 'paymentLink'],
   ])('names „%s“ as %s', (message, kind) => {
     expect(kinds(message)).toContain(kind);
   });
@@ -111,6 +133,10 @@ describe('the message check of a private sale', () => {
     'Schick mir den Vertrag an max@web.de, die Zahlung bestätige ich dann bei der Übergabe.',
     'Zustand top.Info zur Ausstattung folgt morgen.',
     'Ohne Besichtigung kaufe ich kein Auto.',
+    'Ohne Probefahrt werde ich das Auto nicht kaufen.',
+    'Ohne Besichtigung kaufe ich das Auto nicht.',
+    'Ohne Probefahrt geht bei mir gar nichts.',
+    'Den Empfang des Geldes bestätige ich im Vertrag, den Link zu KaufCheck hast du ja.',
   ])('finds nothing in „%s“', (message) => {
     expect(kinds(message)).toEqual([]);
   });
@@ -149,6 +175,10 @@ describe('the message check of a private sale', () => {
     ).toEqual(['link']);
     expect(
       kinds('Fotos: https://photos.example.com/abc Schlüssel gibt es nach Geldeingang.'),
+    ).toEqual(['link']);
+    // The receipt in the first person is no request.
+    expect(
+      kinds('Den Erhalt des Geldes bestätige ich im Vertrag.\nhttps://suchen.mobile.de/auto/123'),
     ).toEqual(['link']);
   });
 
