@@ -33,6 +33,21 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { ProPage } from './pages/ProPage';
 
 // Prerendered pages are imported eagerly (they are hydrated); app pages load on demand.
+const PrivateSaleStartPage = lazy(() =>
+  import('./features/private-sale/PrivateSaleStartPage').then((module) => ({
+    default: module.PrivateSaleStartPage,
+  })),
+);
+const PrivateSalePage = lazy(() =>
+  import('./features/private-sale/PrivateSalePage').then((module) => ({
+    default: module.PrivateSalePage,
+  })),
+);
+const PrivateSaleInvitePage = lazy(() =>
+  import('./features/private-sale/InvitePage').then((module) => ({
+    default: module.InvitePage,
+  })),
+);
 const TextInputPage = lazy(() =>
   import('./pages/TextInputPage').then((module) => ({ default: module.TextInputPage })),
 );
@@ -221,6 +236,9 @@ export function App({ queryClient }: { queryClient: QueryClient }) {
               <Route path="/inseratstext" element={<TextInputPage />} />
               <Route path="/analyse/:id" element={<ResultPage />} />
               <Route path="/meine-angebote" element={<SavedListingsPage />} />
+              <Route path="/kauf" element={<PrivateSaleStartPage />} />
+              <Route path="/kauf/einladung" element={<PrivateSaleInvitePage />} />
+              <Route path="/kauf/:id" element={<PrivateSalePage />} />
               <Route path="/mein-auto" element={<MyCarPage />} />
               <Route path="/mein-auto/:id/kostenbuch" element={<CarLogPage />} />
               <Route path="/mein-auto/:id/erinnerungen" element={<RemindersPage />} />

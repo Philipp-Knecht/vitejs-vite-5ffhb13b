@@ -21,6 +21,13 @@ import type {
   ReminderKind,
   OwnedCarsResponse,
   PublicConfig,
+  PrivateSaleCreate,
+  PrivateSaleCreated,
+  PrivateSaleDto,
+  PrivateSaleInvite,
+  PrivateSaleInvitePreview,
+  PrivateSaleJoined,
+  PrivateSalesResponse,
   RedirectResponse,
   SavedListingDto,
   SavedListingsResponse,
@@ -56,6 +63,8 @@ export const queryKeys = {
   order: (number: string) => ['order', number] as const,
   modelDemand: ['model-demand'] as const,
   operatorStats: ['operator-stats'] as const,
+  privateSales: ['private-sales'] as const,
+  privateSale: (id: string) => ['private-sale', id] as const,
 };
 
 export function createQueryClient(): QueryClient {
@@ -494,4 +503,86 @@ export function useSendWithdrawal() {
 
 export function usePortal() {
   return useMutation({ mutationFn: () => api.post<RedirectResponse>('/api/billing/portal') });
+}
+
+const salePath = (id: string) => `/api/sales/${encodeURIComponent(id)}`;
+
+/** Privatkauf-Begleiter: the sales the account started. */
+export function usePrivateSales(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.privateSales,
+    queryFn: ({ signal }) => api.get<PrivateSalesResponse>('/api/sales', signal),
+    enabled,
+  });
+}
+
+/** One sale, for its owner or for the guest whose browser holds the access cookie. */
+export function usePrivateSale(id: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.privateSale(id),
+    queryFn: ({ signal }) => api.get<PrivateSaleDto>(salePath(id), signal),
+    enabled,
+  });
+}
+
+export function useCreatePrivateSale() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PrivateSaleCreate) => api.post<PrivateSaleCreated>('/api/sales', input),
+    onSuccess: (created) => {
+      queryClient.setQueryData(queryKeys.privateSale(created.sale.id), created.sale);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.privateSales });
+    },
+  });
+}
+
+/** A new invitation link; the previous one stops working. */
+export function useRenewPrivateSaleInvite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post<PrivateSaleInvite>(`${salePath(id)}/invite`),
+    onSuccess: (_invite, id) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.privateSales }),
+      ]),
+  });
+}
+
+/** The owner removes the other side, or the guest leaves. */
+export function useRemovePrivateSaleGuest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`${salePath(id)}/guest`),
+    onSuccess: (_result, id) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.privateSales }),
+      ]),
+  });
+}
+
+export function useDeletePrivateSale() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(salePath(id)),
+    onSuccess: (_result, id) => {
+      queryClient.removeQueries({ queryKey: queryKeys.privateSale(id) });
+      return queryClient.invalidateQueries({ queryKey: queryKeys.privateSales });
+    },
+  });
+}
+
+export function usePreviewPrivateSaleInvite() {
+  return useMutation({
+    mutationFn: (token: string) =>
+      api.post<PrivateSaleInvitePreview>('/api/sales/invitations/preview', { token }),
+  });
+}
+
+export function useAcceptPrivateSaleInvite() {
+  return useMutation({
+    mutationFn: (token: string) =>
+      api.post<PrivateSaleJoined>('/api/sales/invitations/accept', { token }),
+  });
 }

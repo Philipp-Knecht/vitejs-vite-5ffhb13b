@@ -661,6 +661,16 @@ after it was completed, at the latest 90 days after the last change by either si
 the date. Code: `private-sale-service.ts`, `private-sale-routes.ts`, schemas in
 `packages/shared/src/schemas/private-sale.ts`.
 
+Pages (loaded on demand, `noindex`): `/kauf` to start a sale (with an account) and list the sales of
+the account and of this browser, `/kauf/<id>` for one sale (invitation link, the other side, the
+steps, the deletion date, leave, remove or delete) and `/kauf/einladung#<token>`, which shows the
+invitation and joins only on a click, so that link previews in messengers do not use it up. The link
+is shown once, right after it was made, and not kept in the browser history. A browser that joined
+keeps only the ids of those sales in `localStorage` (`kaufcheck:privatkauf-beigetreten`), so the
+other side finds them again without an account; access itself is the cookie. Every page says what
+real links look like and that KaufCheck never takes money. While the flag is off, the pages say that
+the feature is not available yet.
+
 ## Architecture
 
 ```

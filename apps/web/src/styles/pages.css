@@ -2070,3 +2070,115 @@
 .model-photo__credit.is-hidden {
   visibility: hidden;
 }
+
+/* ---------- Privatkauf-Begleiter ---------- */
+.sale-lead {
+  font-size: 1.05rem;
+  color: var(--c-text-2);
+}
+
+.sale-new,
+.sale-invite,
+.sale-counterpart,
+.sale-invitation {
+  display: grid;
+  gap: 14px;
+}
+
+.sale-new h2,
+.sale-invite h2,
+.sale-counterpart h2,
+.sale-invitation h2,
+.sale-new p,
+.sale-invite p,
+.sale-counterpart p,
+.sale-invitation p {
+  margin: 0;
+}
+
+.sale-invitation ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.sale-invite__link {
+  display: grid;
+  gap: 12px;
+}
+
+.sale-invite__link .input {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+.sale-notice {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 20px 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--c-primary-50);
+  border: 1px solid var(--c-primary-100);
+}
+
+.sale-notice p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sale-notice__icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--c-primary);
+}
+
+.sale-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sale-list__item {
+  display: grid;
+  gap: 2px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.sale-list__link {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sale-steps__list {
+  display: grid;
+  gap: 10px;
+  padding-left: 1.4em;
+}
+
+.sale-steps__list li::marker {
+  font-weight: 600;
+}
+
+.sale-steps__list span {
+  display: block;
+  color: var(--c-text-2);
+}
+
+.sale-retention {
+  margin-top: 24px;
+  display: grid;
+  gap: 12px;
+}
+
+.sale-retention h2,
+.sale-retention p {
+  margin: 0;
+}
+
+.sale-page h1,
+.sale-invitation h2 {
+  overflow-wrap: anywhere;
+}
