@@ -10,6 +10,7 @@
 
 export type MessageSignalKind =
   | 'paymentLink'
+  | 'confirmPayment'
   | 'qrCode'
   | 'code'
   | 'cardData'
@@ -106,7 +107,7 @@ const MONEY = String.raw`\b(?:zahlung\p{L}*|geld|betrag|bezahl\p{L}*|überweisun
 /** What a link for the money trick is for: confirming, releasing or receiving the money. */
 // The verb, not the noun: „bestätige den Empfang“, „um das Geld zu erhalten“ – but not „den
 // Empfang des Geldes bestätige ich“, nor „ich bestätige“: that is the honest receipt.
-const ACTION = String.raw`(?<!\bich\s+)\b(?:bestätig|frei(?:zu)?geb|frei(?:zu)?schalt|entgegen(?:zu)?nehm|ein(?:zu)?lös|ab(?:zu)?ruf|verifizier|empfange|empfängst|erhalte|erhältst)\p{L}*(?!\p{L})(?!\s+ich\b)`;
+const ACTION = String.raw`(?<!\bich\s+)\b(?:bestätig|frei(?:zu|ge)?geb|frei(?:zu|ge)?schalt|entgegen(?:zu)?nehm|an(?:zu)?nehm|ein(?:zu)?lös|ab(?:zu)?ruf|verifizier|empfange|empfängst|erhalte|erhältst)\p{L}*(?!\p{L})(?!\s+ich\b)`;
 /**
  * Money and what to do with it in one sentence: „um das Geld zu empfangen“, „bestätige die
  * Zahlung“ – but not „Nachricht erhalten, Bezahlung bar“.
@@ -140,6 +141,20 @@ const NO_VIEWING = {
   sources: [SOURCES.suspicious],
 } as const satisfies Omit<MessageSignal, 'quote'>;
 
+/** Being told to confirm the money, with or without a link: the link may come by e-mail. */
+const CONFIRM_PAYMENT = {
+  kind: 'confirmPayment',
+  severity: 'warning',
+  title: 'Aufforderung, eine Zahlung zu bestätigen',
+  detail:
+    'Sollst du eine Zahlung bestätigen, freigeben oder annehmen, ist Vorsicht geboten. Die Verbraucherzentrale schreibt: Bei echten Zahlungsdiensten bekommst du Geld, ohne dafür etwas bestätigen zu müssen. Hinter solchen Aufforderungen steckt oft ein Link auf eine nachgemachte Seite, die Karten- oder PayPal-Daten abgreift. Bestätige nichts; ob Geld da ist, siehst du nur auf deinem eigenen Konto.',
+  sources: [SOURCES.consumer],
+} as const satisfies Omit<MessageSignal, 'quote'>;
+/** „Du musst … nur noch“, „Sie müssen …“ */
+const YOU_MUST = String.raw`\b(?:musst|müsst|sollst|solltest|müssen\s+sie|sollten\s+sie)\s+(?:du\s+|ihr\s+)?(?:\p{L}+\s+){0,5}?`;
+/** The receipt in the contract is the honest way: „… im Vertrag bestätigen“. */
+const NOT_CONTRACT = rx(String.raw`^(?!.*\b(?:vertrag|quittung|unterschr))`);
+
 /** In order of the list shown: warnings first. A kind may have more than one rule. */
 const RULES: readonly Rule[] = [
   {
@@ -157,6 +172,21 @@ const RULES: readonly Rule[] = [
     sources: [...PAYMENT_LINK.sources],
     pattern: rx(String.raw`\b(?:link|klick\p{L}*|formular)\b`),
     sentence: MONEY_ACTION,
+  },
+  {
+    ...CONFIRM_PAYMENT,
+    sources: [...CONFIRM_PAYMENT.sources],
+    pattern: rx(
+      String.raw`${YOU_MUST}(?:die\s+zahlung|das\s+geld|den\s+betrag|den\s+kaufpreis|die\s+überweisung)\s+(?:\p{L}+\s+){0,5}?${ACTION}`,
+    ),
+    sentence: NOT_CONTRACT,
+  },
+  {
+    ...CONFIRM_PAYMENT,
+    sources: [...CONFIRM_PAYMENT.sources],
+    // „Das Geld ist unterwegs, du musst es nur noch freigeben.“
+    pattern: rx(String.raw`${YOU_MUST}(?:es|sie)\s+(?:\p{L}+\s+){0,5}?${ACTION}`),
+    sentence: rx(String.raw`^(?!.*\b(?:vertrag|quittung|unterschr))(?=.*${MONEY})`),
   },
   {
     kind: 'qrCode',
@@ -387,7 +417,9 @@ const PURCHASE_REFUSED_BEFORE = rx(
 );
 /** „Ohne Probefahrt kaufe ich nicht“, „… werde ich das Auto nicht kaufen“, „… geht nichts“ */
 // The negation ends the clause: not „nehmen, da ich nicht kommen kann“.
-const REFUSAL = rx(String.raw`\b(?:nicht|nichts|nie|niemals)(?:\s+(?:kaufen|nehmen|holen))?\s*$`);
+const REFUSAL = rx(
+  String.raw`\b(?:nicht|nichts|nie|niemals)(?:\s+(?:kaufen|nehmen|holen|wollen|möchte|möchten|in\s+frage)){0,2}\s*$`,
+);
 const PURCHASE = rx(String.raw`\b(?:kauf|nehm|nimm|hol|geht|läuft|mach)\p{L}*`);
 const NO_CAR = rx(String.raw`\bkein\p{L}*\s+(?:auto|wagen|fahrzeug)\b`);
 function purchaseRefusedAfter(clause: string): boolean {
@@ -482,13 +514,29 @@ function sentencesOf(text: string, links: readonly RegExpMatchArray[]): Sentence
  * - or it stands nearly alone, and the sentences around it say so.
  * „Den Erhalt des Geldes bestätige ich im Vertrag“ is the honest receipt and no request.
  */
-/** What else one confirms: „Kannst du den Termin bestätigen?“ is no payment link. */
-const OTHER_OBJECT = rx(
-  String.raw`\b(?:termin|uhrzeit|treffen|treffpunkt|besichtigung|probefahrt|adresse|anschrift|nachricht|anfrage|e-?mail|nummer)\p{L}*`,
+const DASS_OB = rx(String.raw`\b(?:dass|ob)\b`);
+const RECEIPT = rx(String.raw`\b(?:erhalt|empfang|eingang)\b`);
+/** Words that leave a request bare: „Hier ist dein Link zum Bestätigen“. */
+const FILLERS = new Set(
+  (
+    'bitte hier kurz noch nur einfach jetzt gleich schnell mal dort da unter über per um zu zum ' +
+    'den die das dem der es sie ihn du ihr dich dir dein deine deinen ihre ihren musst müsst ' +
+    'kannst könnt sollst ist sind hast link links klick klicke klicken folgende folgendem ' +
+    'folgenden diese diesem diesen dieser auf mit dann bei in im und ein eine einen'
+  ).split(' '),
 );
-/** A sentence that asks to confirm, release or receive – and nothing but the money. */
-const asksForMoney = (sentence: string) =>
-  ACTION_WORD.test(sentence) && !OTHER_OBJECT.test(sentence);
+/**
+ * A sentence that asks to confirm, release or receive the money: it names the money or its
+ * receipt, or nothing at all („bitte bestätigen“). Not „Kannst du den Termin bestätigen?“, nor
+ * „Kannst du bestätigen, dass es unfallfrei ist?“.
+ */
+function asksForMoney(sentence: string): boolean {
+  if (!ACTION_WORD.test(sentence) || DASS_OB.test(sentence)) return false;
+  if (RECEIPT.test(sentence) || MONEY_WORD.test(sentence)) return true;
+  return (sentence.match(/\p{L}+/gu) ?? []).every(
+    (word) => ACTION_WORD.test(word) || FILLERS.has(word.toLowerCase()),
+  );
+}
 
 function isForMoney(sentences: readonly Sentence[], index: number): boolean {
   const at = sentences.findIndex((sentence) => index >= sentence.start && index < sentence.stop);
@@ -552,8 +600,12 @@ export function checkSaleMessage(message: string, ownHost?: string): MessageSign
     }
   }
 
+  // Next to a payment link, being told to confirm the money says nothing new.
+  const shown = found.some((signal) => signal.kind === 'paymentLink')
+    ? found.filter((signal) => signal.kind !== 'confirmPayment')
+    : found;
   const kinds = [...RULES.map((rule) => rule.kind), 'link'];
   const order = (signal: MessageSignal) =>
     (signal.severity === 'warning' ? 0 : 100) + kinds.indexOf(signal.kind);
-  return found.sort((a, b) => order(a) - order(b));
+  return shown.sort((a, b) => order(a) - order(b));
 }

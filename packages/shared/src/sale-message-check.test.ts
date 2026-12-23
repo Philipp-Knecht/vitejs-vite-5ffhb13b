@@ -93,6 +93,21 @@ describe('the message check of a private sale', () => {
     ['Um das Geld abzurufen, öffne diesen Link: https://kl-sicher.shop/x7', 'paymentLink'],
     ['Die Zahlung ist da. Um sie freizuschalten: https://kl-sicher.shop/x7', 'paymentLink'],
     ['Ich würde das Auto auch ohne Besichtigung nehmen da ich nicht kommen kann.', 'noViewing'],
+    // Told to confirm the money, the link coming elsewhere.
+    [
+      'Ich habe über Kleinanzeigen bezahlt. Du musst die Zahlung nur noch bestätigen, schau in deine E-Mails.',
+      'confirmPayment',
+    ],
+    ['Das Geld ist schon unterwegs, du musst es nur noch in der App freigeben.', 'confirmPayment'],
+    [
+      'Ich habe dir das Geld geschickt, du musst es nur noch annehmen: https://kl-sicher.shop/x7',
+      'paymentLink',
+    ],
+    ['Die Zahlung muss noch von dir freigegeben werden: https://kl-sicher.shop/x7', 'paymentLink'],
+    [
+      'Ich habe bezahlt. Bitte bestätige per E-Mail den Erhalt: https://kl-sicher.shop/x7',
+      'paymentLink',
+    ],
   ])('names „%s“ as %s', (message, kind) => {
     expect(kinds(message)).toContain(kind);
   });
@@ -142,6 +157,10 @@ describe('the message check of a private sale', () => {
     'Ohne Besichtigung kaufe ich das Auto nicht.',
     'Ohne Probefahrt geht bei mir gar nichts.',
     'Den Empfang des Geldes bestätige ich im Vertrag, den Link zu KaufCheck hast du ja.',
+    'Ohne Probefahrt kommt ein Kauf für mich nicht in Frage.',
+    'Ohne Besichtigung würde ich es nicht nehmen wollen.',
+    'Du musst mir dann die Zahlung im Vertrag bestätigen.',
+    'Kannst du das Geld bei der Übergabe bestätigen?',
   ])('finds nothing in „%s“', (message) => {
     expect(kinds(message)).toEqual([]);
   });
@@ -181,8 +200,11 @@ describe('the message check of a private sale', () => {
     expect(
       kinds('Fotos: https://photos.example.com/abc Schlüssel gibt es nach Geldeingang.'),
     ).toEqual(['link']);
-    // Confirming a date is no payment link.
+    // Confirming a date, or a fact about the car, is no payment link.
     for (const message of [
+      'Hallo, ist das Auto noch zu haben? https://suchen.mobile.de/auto/123 Bezahlung wäre bar. Kannst du mir bestätigen, dass es unfallfrei ist?',
+      'Bezahlung bar bei Abholung. Kannst du bestätigen, dass das Auto noch da ist?\nhttps://suchen.mobile.de/auto/123',
+      'Ich bezahle bar. Kannst du kurz bestätigen, ob Samstag passt? Hier die Anzeige: https://suchen.mobile.de/auto/123',
       'Ich bezahle bar bei Übergabe. Kannst du mir den Termin bestätigen? Hier die Anzeige: https://suchen.mobile.de/auto/123',
       'Ich bezahle bar. Kannst du den Termin bestätigen, hier nochmal die Anzeige: https://suchen.mobile.de/auto/123',
       'Bezahlung natürlich bar. Kannst du mir den Termin bestätigen?\nhttps://suchen.mobile.de/auto/123',
@@ -203,6 +225,12 @@ describe('the message check of a private sale', () => {
     ['https://kaufcheck-\u0430pp.de/kauf/1', ['link']],
   ])('takes %s for a link of KaufCheck or not', (link, expected) => {
     expect(kinds(`Hier: ${link}`, 'kaufcheck-app.de')).toEqual(expected);
+  });
+
+  it('names the payment link alone, not also the request to confirm', () => {
+    expect(
+      kinds('Das Geld ist da, du musst es nur noch freigeben: https://kl-sicher.shop/x7'),
+    ).toEqual(['paymentLink']);
   });
 
   it('orders warnings first, names each sign once and quotes its sentence', () => {

@@ -693,9 +693,9 @@ kept neither on our server nor in the browser, and are empty again the next time
 Below it, a payment guide (`SalePayment.tsx`) follows the payment the seller proposed: cash or a
 transfer, with sources (Bundesbank, police, ADAC). It says that KaufCheck never takes money for a
 sale, works with no escrow service and never asks for bank or card data. A message check there looks
-at a pasted message for the arrangements behind known scams (payment links, QR codes, codes from
-text messages, card data, cheques, paying back too much, prepayment, vouchers, escrow, forwarders,
-buying unseen and a few milder signs), by fixed rules in
+at a pasted message for the arrangements behind known scams (payment links, being told to confirm a
+payment, QR codes, codes from text messages, card data, cheques, paying back too much, prepayment,
+vouchers, escrow, forwarders, buying unseen and a few milder signs), by fixed rules in
 `packages/shared/src/sale-message-check.ts`, without AI. It runs in the browser only: the message is
 neither sent nor stored. Every sign comes with advice and a source; no sign does not mean that a
 message is harmless.
