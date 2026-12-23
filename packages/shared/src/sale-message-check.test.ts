@@ -34,6 +34,23 @@ describe('the message check of a private sale', () => {
     ['Schick mir bitte den Ausweis eingescannt.', 'documents'],
     ['Mein Fahrer holt das Auto am Samstag ab.', 'thirdParty'],
     ['Ich arbeite zurzeit auf Montage in Norwegen.', 'abroad'],
+    ['Da ich beruflich im Ausland bin, kann ich nicht kommen.', 'abroad'],
+    // Words that start with an umlaut, which `\b` alone does not see.
+    ['Die Überweisung ist fehlgeschlagen, bitte nutze den Link.', 'paymentLink'],
+    ['Überweisen Sie bitte vorab 500 Euro.', 'prepayment'],
+    ['Ich habe versehentlich überzahlt, den Überschuss bitte zurück.', 'refund'],
+    ['Der überzahlte Betrag geht zurück an mich.', 'refund'],
+    ['Ein Überführungsdienst holt das Auto ab.', 'forwarder'],
+    // Two negations make a demand.
+    ['Ohne Vorkasse geht es leider nicht.', 'prepayment'],
+    ['Leider geht es nicht ohne Vorkasse.', 'prepayment'],
+    ['Ohne Vorkasse ist ein Verkauf nicht möglich.', 'prepayment'],
+    ['Ich habe keine Zeit, also bitte Vorkasse.', 'prepayment'],
+    ['Ich habe keine Zeit also bitte Vorkasse.', 'prepayment'],
+    ['Bitte vorab 1.500 € überweisen.', 'prepayment'],
+    ['Klick auf den Link und bestätige die Zahlung.', 'paymentLink'],
+    ['Geh auf paypal-sicherheit.com und bestätige die Zahlung.', 'paymentLink'],
+    ['Schick mir deine Online-Banking-Zugangsdaten.', 'cardData'],
   ])('names „%s“ as %s', (message, kind) => {
     expect(kinds(message)).toContain(kind);
   });
@@ -51,6 +68,26 @@ describe('the message check of a private sale', () => {
     'Den Kaufpreis überweise ich per Echtzeitüberweisung bei der Übergabe.',
     'Gib niemals den Code aus einer SMS weiter.',
     'Ich zahle nicht vorab, sondern bei der Übergabe.',
+    // Ordinary messages that once looked like signs.
+    'Hier meine Bankdaten für die Überweisung: Max Muster, IBAN DE00 0000 0000 0000 0000 00.',
+    'Kannst du mir deine Kontodaten schicken? Ich überweise dann wie vereinbart.',
+    'Wie können wir sicher bezahlen? Bar bei Übergabe ist mir am liebsten.',
+    'Lass uns sicher bezahlen: bar bei der Übergabe.',
+    'Bitte bestätige kurz den Termin über den Link im Kalender.',
+    'Hier der Link zur Anzeige, deine Nachricht habe ich erhalten.',
+    'Den Rest zahle ich bei der Übergabe, die Anzahlung bekommst du zurück.',
+    'Ich hatte mehr als einen Interessenten, ich melde mich morgen zurück.',
+    'Den Rest besprechen wir am Telefon, ich rufe zurück.',
+    'Danke im Voraus für die Antwort. Zahlung natürlich bar bei Übergabe.',
+    'Ich rufe vorab noch an. Zahlung dann bar bei Übergabe.',
+    'Ich rufe vorab noch an und zahle dann bar bei der Übergabe.',
+    'Innenausstattung Leder in Tan, sehr gepflegt.',
+    'Für das Radio gibt es einen Code, der steht im Serviceheft.',
+    'Den Code fürs Radio bekommst du bei der Übergabe.',
+    'Bezahlt wird mit einem bestätigten Bundesbank-Scheck.',
+    'Bitte keine Vorkasse und auf keinen Fall Western Union.',
+    'Ich zahle nicht per Scheck.',
+    'Klick nie auf einen Link, um Geld zu empfangen.',
   ])('finds nothing in „%s“', (message) => {
     expect(kinds(message)).toEqual([]);
   });
@@ -69,6 +106,24 @@ describe('the message check of a private sale', () => {
         'kaufcheck-app.de',
       ),
     ).toEqual(['paymentLink']);
+    // A listing link in a message that mentions paying only in passing.
+    expect(
+      kinds(
+        'Hier die Anzeige: https://www.mobile.de/fahrzeuge/details.html?id=1 Ich habe deine Nachricht erhalten, Bezahlung bar bei Übergabe.',
+        'kaufcheck-app.de',
+      ),
+    ).toEqual(['link']);
+  });
+
+  it.each<[string, MessageSignalKind[]]>([
+    ['https://www.kaufcheck-app.de/kauf/1', []],
+    ['https://kaufcheck-app.de.evil.com/kauf/1', ['link']],
+    ['https://evil-kaufcheck-app.de/kauf/1', ['link']],
+    ['https://kaufcheck-app.de@evil.com/kauf/1', ['link']],
+    // With a Cyrillic „а“.
+    ['https://kaufcheck-\u0430pp.de/kauf/1', ['link']],
+  ])('takes %s for a link of KaufCheck or not', (link, expected) => {
+    expect(kinds(`Hier: ${link}`, 'kaufcheck-app.de')).toEqual(expected);
   });
 
   it('orders warnings first, names each sign once and quotes its sentence', () => {

@@ -15,6 +15,12 @@ const BUNDESBANK =
   'https://www.bundesbank.de/dynamic/action/de/aufgaben/unbarer-zahlungsverkehr/veroeffentlichungen/fragen-und-antworten-zu-echtzeitueberweisungen-und-empfaengerueberpruefung/963980/fragen-und-antworten-zu-echtzeitueberweisungen-und-empfaengerueberpruefung-';
 const POLICE =
   'https://www.polizei-beratung.de/themen-und-tipps/sicherer-autokauf/hilfe-und-kontaktadressen/verdaechtiges-inserat/';
+const POLICE_THIRD_PARTY =
+  'https://www.polizei-beratung.de/themen-und-tipps/sicherer-autokauf/betrug-beim-autoverkauf/fahrzeuguebergabe-an-dritte/';
+const POLICE_CHEQUE =
+  'https://www.polizei-beratung.de/themen-und-tipps/sicherer-autokauf/betrug-beim-autoverkauf/scheckbetrug/';
+const CONSUMER =
+  'https://www.verbraucherzentrale.de/wissen/digitale-welt/onlinehandel/betrug-mit-kleinanzeigen-diese-maschen-sollten-sie-kennen-110389';
 const ADAC =
   'https://www.adac.de/rund-ums-fahrzeug/auto-kaufen-verkaufen/kauftipps/auto-sicher-bezahlen/';
 const OWN_HOST = new URL(REAL_LINK_START).host;
@@ -42,6 +48,8 @@ function Signal({ signal }: { signal: MessageSignal }) {
 /** Checks a pasted message in this browser only: it is neither sent nor stored. */
 function MessageCheck() {
   const titleId = useId();
+  const fieldId = useId();
+  const focusField = () => document.getElementById(fieldId)?.focus();
   const [message, setMessage] = useState('');
   const [signals, setSignals] = useState<MessageSignal[] | null>(null);
   const [empty, setEmpty] = useState(false);
@@ -50,6 +58,7 @@ function MessageCheck() {
     event.preventDefault();
     if (!message.trim()) {
       setEmpty(true);
+      focusField();
       return;
     }
     setSignals(checkSaleMessage(message, OWN_HOST));
@@ -64,6 +73,7 @@ function MessageCheck() {
         bekannte Maschen, nur in deinem Browser: Sie wird weder gesendet noch gespeichert.
       </p>
       <TextAreaField
+        id={fieldId}
         label="Nachricht"
         rows={5}
         maxLength={MESSAGE_CHECK_LIMIT}
@@ -85,12 +95,15 @@ function MessageCheck() {
             onClick={() => {
               setMessage('');
               setSignals(null);
+              // The button goes away with the message: keep the focus in the form.
+              focusField();
             }}
           >
             Leeren
           </Button>
         )}
       </div>
+      {/* Only the outcome is announced, not every finding. */}
       <div aria-live="polite">
         {signals && signals.length === 0 && (
           <Alert tone="info" title="Keine bekannte Masche gefunden">
@@ -102,28 +115,29 @@ function MessageCheck() {
           </Alert>
         )}
         {signals && signals.length > 0 && (
-          <div className="stack">
-            <p>
-              <strong>
-                {signals.length === 1
-                  ? 'Darauf solltest du achten:'
-                  : `${signals.length} Punkte, auf die du achten solltest:`}
-              </strong>{' '}
-              Das ist kein Beweis für Betrug, aber jeder Punkt gehört zu einer bekannten Masche.
-            </p>
-            <ul className="sale-signals">
-              {signals.map((signal) => (
-                <Signal key={signal.kind} signal={signal} />
-              ))}
-            </ul>
-            <p className="muted">
-              Kommt dir etwas faul vor, brich den Kontakt ab und melde es der Plattform, auf der ihr
-              euch gefunden habt. Ist schon Geld oder ein Auto weg, zeig es bei der Polizei an (
-              <Source href={POLICE}>Polizei: Verdächtiges Inserat</Source>).
-            </p>
-          </div>
+          <p>
+            <strong>
+              {signals.length === 1
+                ? 'Darauf solltest du achten:'
+                : `${signals.length} Punkte, auf die du achten solltest:`}
+            </strong>{' '}
+            Das ist kein Beweis für Betrug, aber jeder Punkt gehört zu einer bekannten Masche.
+          </p>
         )}
       </div>
+      {signals && signals.length > 0 && (
+        <>
+          <ul className="sale-signals">
+            {signals.map((signal) => (
+              <Signal key={signal.kind} signal={signal} />
+            ))}
+          </ul>
+          <p className="muted">
+            Kommt dir etwas faul vor, brich den Kontakt ab und melde es der Plattform, auf der ihr
+            euch gefunden habt. Ist schon Geld oder ein Auto weg, zeig es bei der Polizei an.
+          </p>
+        </>
+      )}
     </form>
   );
 }
@@ -184,7 +198,7 @@ export function SalePaymentSection({ sale }: { sale: PrivateSaleDetail }) {
             <li>
               {seller
                 ? 'Gib Auto, Schlüssel und Papiere erst heraus, wenn das Geld in deinem eigenen Onlinebanking gutgeschrieben ist. Ein Screenshot oder eine E-Mail mit „Zahlungsbestätigung“ beweist nichts.'
-                : 'Überweis erst, wenn ihr euch zur Übergabe trefft und Auto, Schlüssel und Papiere vor dir liegen – per Echtzeitüberweisung ist das Geld da, bevor ihr sie übergebt. Zahl nie im Voraus für ein Auto, das du nicht gesehen hast.'}
+                : 'Überweis erst, wenn ihr euch zur Übergabe trefft und Auto, Schlüssel und Papiere vor dir liegen – per Echtzeitüberweisung ist das Geld da, bevor ihr sie übergebt. Prüf vorher, ob dein Limit für Echtzeitüberweisungen den Kaufpreis abdeckt. Zahl nie im Voraus für ein Auto, das du nicht gesehen hast.'}
             </li>
           </ul>
         </>
@@ -192,8 +206,11 @@ export function SalePaymentSection({ sale }: { sale: PrivateSaleDetail }) {
 
       <p>
         Typische Maschen sind Vorkasse, ein angeblicher Treuhanddienst oder eine Spedition, ein
-        Scheck über mehr als den Kaufpreis und Links, über die man eine Zahlung „bestätigen“ soll (
-        <Source href={POLICE}>Polizei</Source>, <Source href={ADAC}>ADAC</Source>).
+        Scheck über mehr als den Kaufpreis und Links, über die man eine Zahlung „bestätigen“ soll
+        (Polizei: <Source href={POLICE}>Verdächtiges Inserat</Source>,{' '}
+        <Source href={POLICE_THIRD_PARTY}>Übergabe an Dritte</Source>,{' '}
+        <Source href={POLICE_CHEQUE}>Scheckbetrug</Source>; <Source href={ADAC}>ADAC</Source>;{' '}
+        <Source href={CONSUMER}>Verbraucherzentrale</Source>).
       </p>
       <MessageCheck />
     </section>

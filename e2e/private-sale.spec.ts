@@ -255,7 +255,7 @@ test('the payment guide follows the contract, and a message is checked without l
   for (const title of [
     'Link zum Bezahlen oder zum Empfang von Geld',
     'QR-Code in der Nachricht',
-    'Karten-, Bank- oder Zugangsdaten',
+    'Karten- oder Zugangsdaten',
   ])
     await expect(check.getByRole('heading', { name: title })).toBeVisible();
   await expect(
@@ -266,6 +266,9 @@ test('the payment guide follows the contract, and a message is checked without l
   await check.getByLabel('Nachricht').fill('Passt Samstag um 10 Uhr? Ich bringe das Geld bar mit.');
   await check.getByRole('button', { name: 'Prüfen' }).click();
   await expect(check.getByText('Keine bekannte Masche gefunden')).toBeVisible();
+  await check.getByRole('button', { name: 'Leeren' }).click();
+  await expect(check.getByLabel('Nachricht')).toBeFocused();
+  await expect(check.getByLabel('Nachricht')).toHaveValue('');
   expect(sent.filter((line) => line.includes('Zebrafink') || line.includes('Samstag'))).toEqual([]);
 });
 

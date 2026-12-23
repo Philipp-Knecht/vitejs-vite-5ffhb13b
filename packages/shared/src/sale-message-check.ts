@@ -76,166 +76,198 @@ const SOURCES = {
   },
 } satisfies Record<string, MessageSource>;
 
-type Rule = Omit<MessageSignal, 'quote'> & { pattern: RegExp };
+/**
+ * `\b` knows only ASCII letters in JavaScript, also with the u flag, so `\büber` never
+ * matches „über“. Every pattern here is built with `rx`, which puts a boundary that knows
+ * all letters in place of each `\b`.
+ */
+const WORD = String.raw`[\p{L}\p{N}_]`;
+// Every `\b` here stands next to a letter of the pattern, so „not between two letters“ is
+// enough – and cheaper for the engine than the full test.
+const BOUNDARY = String.raw`(?:(?<!${WORD})|(?!${WORD}))`;
 
-const MONEY = String.raw`(?:zahlung\p{L}*|geld|betrag|bezahl\p{L}*|überweisung\p{L}*|kaufpreis|gutschrift)`;
-/** Words that turn a sentence around: „nicht vorab zahlen“. */
+function rx(alternatives: string | readonly string[], flags = 'iu'): RegExp {
+  const source = typeof alternatives === 'string' ? alternatives : alternatives.join('|');
+  return new RegExp(source.replaceAll(String.raw`\b`, BOUNDARY), flags);
+}
+
+interface Rule extends Omit<MessageSignal, 'quote'> {
+  pattern: RegExp;
+  /** If set, the sentence of a match must also contain this. */
+  sentence?: RegExp;
+}
+
+const MONEY = String.raw`\b(?:zahlung\p{L}*|geld|betrag|bezahl\p{L}*|überweisung\p{L}*|kaufpreis|gutschrift)`;
+/** What a link for the money trick is for: confirming, releasing or receiving the money. */
+const ACTION = String.raw`\b(?:bestätig|freigeb|freischalt|empfang|erhalt|entgegennehm|einlös|abruf|verifizier)\p{L}*`;
+/**
+ * Money and what to do with it in one sentence: „um das Geld zu empfangen“, „bestätige die
+ * Zahlung“ – but not „Nachricht erhalten, Bezahlung bar“.
+ */
+const MONEY_ACTION = rx([
+  String.raw`${MONEY}[^.!?\n]{0,60}${ACTION}`,
+  String.raw`${ACTION}[^.!?\n,;]{0,40}${MONEY}`,
+]);
+/** Words that turn a phrase around: „nicht vorab zahlen“. */
 const NO = String.raw`(?:nicht|nie|niemals|nichts|kein\p{L}*)`;
-/** What such a link is for: confirming, releasing or receiving the money. */
-const ACTION = String.raw`(?:bestätig|freigeb|freischalt|empfang|erhalt|entgegennehm|einlös|abruf|verifizier)\p{L}*`;
+/** A word between „vorab“ and the payment; a sum such as „1.500“ counts as one. */
+const TOKEN = String.raw`(?!(?:${NO}|und|oder|aber|dann|sondern)\b)[\p{L}\p{N}€]+(?:[.,]\p{N}+)*`;
 
-/** In order of the list shown: warnings first. */
+const PAYMENT_LINK = {
+  kind: 'paymentLink',
+  severity: 'warning',
+  title: 'Link zum Bezahlen oder zum Empfang von Geld',
+  detail:
+    'Soll eine Zahlung über einen Link laufen, bestätigt oder empfangen werden, ist das eine häufige Masche, beschreibt die Verbraucherzentrale: Der Link führt auf eine nachgemachte Seite, die Karten- oder PayPal-Daten abgreift. Für Geld, das du bekommst, musst du nichts bestätigen und keine Kartendaten eingeben. Öffne einen solchen Link nicht; bezahlt wird bei der Übergabe.',
+  sources: [SOURCES.consumer],
+} as const satisfies Omit<MessageSignal, 'quote'>;
+
+/** In order of the list shown: warnings first. A kind may have more than one rule. */
 const RULES: readonly Rule[] = [
   {
-    kind: 'paymentLink',
-    severity: 'warning',
-    title: 'Link zum Bezahlen oder zum Empfang von Geld',
-    detail:
-      'In der Nachricht geht es um einen Link, über den eine Zahlung laufen, bestätigt oder empfangen werden soll. Die Verbraucherzentrale beschreibt das als häufige Masche: Der Link führt auf eine nachgemachte Seite, die Karten- oder PayPal-Daten abgreift. Für Geld, das du bekommst, musst du nichts bestätigen und keine Kartendaten eingeben. Öffne den Link nicht; bezahlt wird bei der Übergabe.',
-    sources: [SOURCES.consumer],
-    pattern: new RegExp(
-      [
-        String.raw`\bsicher(?:es|en)?\s+bezahl\p{L}*`,
-        String.raw`\b(?:link|klick\p{L}*|formular)\b[^.!?\n]{0,80}\b${ACTION}`,
-        String.raw`\b${ACTION}\b[^.!?\n]{0,80}\b(?:link|klick\p{L}*|formular)\b`,
-        String.raw`\b(?:zahlung|überweisung)\s+(?:ist\s+|war\s+)?(?:fehlgeschlagen|gescheitert|abgelehnt|nicht\s+durchgegangen)`,
-      ].join('|'),
-      'iu',
-    ),
+    ...PAYMENT_LINK,
+    sources: [...PAYMENT_LINK.sources],
+    pattern: rx([
+      // „Sicher bezahlen“ as the name of a service, not „Wie können wir sicher bezahlen?“.
+      String.raw`\b(?:über|per|mit|via)\s+[„"]?sicher(?:es|en)?\s+bezahlen\b`,
+      String.raw`\bsicher(?:es|en)?\s+bezahlen[“"]?[-\s]+(?:link|funktion|option|service|gestartet|eingeleitet|ausgelöst|veranlasst|aktiviert)`,
+      String.raw`\b(?:zahlung|überweisung)\s+(?:ist\s+|war\s+)?(?:fehlgeschlagen|gescheitert|abgelehnt|nicht\s+durchgegangen)`,
+    ]),
+  },
+  {
+    ...PAYMENT_LINK,
+    sources: [...PAYMENT_LINK.sources],
+    pattern: rx(String.raw`\b(?:link|klick\p{L}*|formular)\b`),
+    sentence: MONEY_ACTION,
   },
   {
     kind: 'qrCode',
     severity: 'warning',
     title: 'QR-Code in der Nachricht',
     detail:
-      'Die Verbraucherzentrale warnt vor QR-Codes als angeblicher Zahlungsbestätigung: Der Code führt auf eine gefälschte Seite, die nach Kartendaten fragt. Scann ihn nicht. Ob Geld da ist, siehst du nur auf deinem eigenen Konto.',
+      'Die Verbraucherzentrale warnt vor QR-Codes als angeblicher Zahlungsbestätigung: Der Code führt auf eine gefälschte Seite, die nach Kartendaten fragt. Scann einen solchen Code nicht. Ob Geld da ist, siehst du nur auf deinem eigenen Konto.',
     sources: [SOURCES.consumer],
-    pattern: /\bqr[-\s]?codes?\b/iu,
+    pattern: rx(String.raw`\bqr[-\s]?codes?\b`),
   },
   {
     kind: 'code',
     severity: 'warning',
     title: 'Ein Code aus einer SMS oder eine TAN',
     detail:
-      'Die Nachricht spricht von einem Code aus einer SMS, einer TAN oder einem ähnlichen Code. Gib solche Codes nie weiter, auch nicht für eine angebliche Zahlung oder Prüfung: Die Polizei beschreibt, wie Betrüger mit einem solchen Code eine fremde Karte auf ihrem eigenen Handy einrichten.',
+      'Geht es um einen Code aus einer SMS, eine TAN oder einen ähnlichen Code: Gib ihn nie weiter, auch nicht für eine angebliche Zahlung oder Prüfung. Die Polizei beschreibt, wie Betrüger mit einem solchen Code eine fremde Karte auf ihrem eigenen Handy einrichten.',
     sources: [SOURCES.codes, SOURCES.consumer],
-    pattern: new RegExp(
-      [
-        String.raw`\b(?:sms-?code|bestätigungscode|verifizierungscode|verifikationscode|aktivierungscode|sicherheitscode|einmalcode|freigabecode|(?:mobile|push|sms)-?tan|tan-?nummer|tan)s?\b`,
-        // Not a QR code: that is a sign of its own.
-        String.raw`(?<!qr[-\s]?)\bcode\b[^.!?\n]{0,40}\b(?:sms|zugeschickt|bekommen|bekommst|erhalten|erhältst)\b`,
-        String.raw`\b(?:schick|send|nenn|gib|sag|teil|leit|les)\p{L}*\s+(?:(?!nie\b|niemals\b|nicht\b|kein\p{L}*)\p{L}+\s+){0,3}?(?:den|diesen|einen|deinen|ihren)\s+code\b`,
-      ].join('|'),
-      'iu',
-    ),
+    pattern: rx([
+      String.raw`\b(?:sms-?code|bestätigungscode|verifizierungscode|verifikationscode|aktivierungscode|sicherheitscode|einmalcode|freigabecode|(?:mobile|push|sms|photo|chip)-?tan|tan-?nummer)s?\b`,
+      // Not „Leder in Tan“: the TAN has to be someone's.
+      String.raw`\b(?:die|deine|eine|ihre|seine|mir\s+die|uns\s+die)\s+tans?\b`,
+      // Not a QR code, which is a sign of its own, nor the code of the radio.
+      String.raw`(?<!(?:qr|radio|navi)[-\s]?)\bcode\b(?![^.!?\n]{0,30}\b(?:radio|navi|alarmanlage|wegfahrsperre))[^.!?\n]{0,40}\b(?:sms|zugeschickt|bekommen|bekommst|erhalten|erhältst)\b`,
+      String.raw`\b(?:(?:schick|send|nenn|sag|teil|leit)\p{L}*|gib|gebt|lies|lest)\s+(?:(?!${NO}\b)\p{L}+\s+){0,3}?(?:den|diesen|einen|deinen|ihren)\s+code\b(?![^.!?\n]{0,30}\b(?:radio|navi|alarmanlage|wegfahrsperre))`,
+    ]),
   },
   {
     kind: 'cardData',
     severity: 'warning',
-    title: 'Karten-, Bank- oder Zugangsdaten',
+    title: 'Karten- oder Zugangsdaten',
     detail:
-      'Die Nachricht spricht von Kartendaten, einem Passwort oder dem Zugang zu einem Konto. Die Verbraucherzentrale rät, solche Daten nie an andere weiterzugeben. Für eine Überweisung an dich braucht die andere Seite nur deinen Namen und deine IBAN.',
+      'Geht es um Kartendaten, ein Passwort oder den Zugang zu einem Konto: Gib so etwas nie weiter, rät die Verbraucherzentrale. Für eine Überweisung an dich braucht die andere Seite nur deinen Namen und deine IBAN.',
     sources: [SOURCES.consumer],
-    pattern: new RegExp(
-      [
-        String.raw`\b(?:kreditkart\p{L}*|karten(?:nummer|daten)|prüf(?:nummer|ziffer)|cvc|cvv|sicherheitsnummer\s+der\s+karte)\b`,
-        String.raw`\b(?:online-?banking|paypal|bank|konto)[-\s]?(?:daten|zugang|zugangsdaten|login|passwort|kennwort)\b`,
-        String.raw`\b(?:zugangsdaten|passwort|kennwort)\b`,
-      ].join('|'),
-      'iu',
-    ),
+    pattern: rx([
+      String.raw`\b(?:kreditkart\p{L}*|karten(?:nummer|daten)|prüf(?:nummer|ziffer)|cvc|cvv)\b`,
+      // Not „Bank-“ or „Kontodaten“: name and IBAN are what a transfer needs.
+      String.raw`\b(?:online-?banking|paypal|bank|konto)[-\s]?(?:zugang|zugangsdaten|login|passwort|kennwort|pin)\b`,
+      String.raw`\b(?:online-?banking|paypal)[-\s]?daten\b`,
+      String.raw`\b(?:zugangsdaten|passwort|kennwort)\b`,
+    ]),
   },
   {
     kind: 'cheque',
     severity: 'warning',
     title: 'Bezahlung mit Scheck',
     detail:
-      'Die Polizei warnt vor Scheckbetrug beim Autoverkauf, und die Verbraucherzentrale schreibt: Schecks können platzen. Nimm keinen Scheck an. Auto, Schlüssel und Papiere gibst du erst heraus, wenn das Geld bar bezahlt oder auf deinem Konto gutgeschrieben ist.',
-    sources: [SOURCES.cheque, SOURCES.consumer],
-    // Not „scheckheftgepflegt“: the word has to end there.
-    pattern: /\b(?:bank|verrechnungs|bar|reise)?schecks?\b|\bcheques?\b/iu,
+      'Schecks können platzen, schreibt die Verbraucherzentrale, und beim Scheckbetrug ist am Ende das Geld weg (Polizei). Nimm nie einen Scheck über mehr als den Kaufpreis an. Der ADAC nennt nur den bestätigten Bundesbank-Scheck sicher, aber umständlich; einfacher ist bar oder eine Echtzeitüberweisung bei der Übergabe. Auto, Schlüssel und Papiere gibst du erst heraus, wenn das Geld bar bezahlt oder auf deinem Konto gutgeschrieben ist.',
+    sources: [SOURCES.cheque, SOURCES.consumer, SOURCES.adac],
+    // Not „scheckheftgepflegt“: the word has to end there. Not the Bundesbank cheque either.
+    pattern: rx(
+      String.raw`(?<!bundesbank-?)\b(?:bank|verrechnungs|bar|reise)?schecks?\b|\bcheques?\b`,
+    ),
   },
   {
     kind: 'refund',
     severity: 'warning',
     title: 'Zu viel bezahlen und den Rest zurück',
     detail:
-      'Die Nachricht spricht davon, mehr als den Kaufpreis zu zahlen und sich den Rest zurückgeben zu lassen. Die Polizei beschreibt das beim Scheckbetrug: Die Zahlung platzt später, das zurückgegebene Geld ist dann weg. Zahl nichts zurück; vereinbart ist der Kaufpreis.',
+      'Soll mehr als der Kaufpreis gezahlt und der Rest zurückgegeben werden, ist das die Masche, die die Polizei beim Scheckbetrug beschreibt: Die Zahlung platzt später, das zurückgegebene Geld ist dann weg. Zahl nichts zurück; vereinbart ist der Kaufpreis.',
     sources: [SOURCES.cheque],
-    pattern: new RegExp(
-      [
-        // Also with the verb split off: „die Differenz schickst du zurück“.
-        String.raw`\b(?:zu\s+viel|mehr\s+als|überzahl\p{L}*|differenz|restbetrag|rest|überschuss)\b[^.!?\n]{0,60}\bzurück(?:\b|überweis\p{L}*|zahl\p{L}*|schick\p{L}*|geb\p{L}*|send\p{L}*|buch\p{L}*)`,
-        String.raw`\bzurück(?:überweis|zahl|schick|send)\p{L}*\b[^.!?\n]{0,40}\b(?:differenz|restbetrag|rest|zu\s+viel|überschuss)\b`,
-      ].join('|'),
-      'iu',
-    ),
+    pattern: rx([
+      // Money back, with the verb whole or split off: „zurücküberweisen“, „schickst du zurück“.
+      String.raw`\b(?:zu\s+viel|mehr\s+als|überzahl\p{L}*|differenz|restbetrag|rest|überschuss)\b[^.!?\n]{0,60}(?:\bzurück(?:überweis|zahl|schick|send|geb|buch)\p{L}*|\b(?:überweis|zahl|schick|send|buch)\p{L}*\s+(?:\p{L}+\s+){0,3}?zurück\b)`,
+      String.raw`\bzurück(?:überweis|zahl|schick|send)\p{L}*\b[^.!?\n]{0,40}\b(?:differenz|restbetrag|rest|zu\s+viel|überschuss)\b`,
+      // What was paid too much goes back: „den Überschuss bitte zurück“.
+      String.raw`\b(?:überzahl\p{L}*|überschuss|zu\s+viel\s+(?:überwiesen|gezahlt|bezahlt|geschickt))\b[^.!?\n]{0,60}\bzurück\b`,
+    ]),
   },
   {
     kind: 'prepayment',
     severity: 'warning',
     title: 'Geld vor der Übergabe',
     detail:
-      'In der Nachricht geht es um Geld vor der Übergabe: Vorkasse, eine Anzahlung oder Gebühr zur Reservierung oder einen Bargeldtransfer. Die Polizei rät, beim Autokauf über Online-Marktplätze nie in Vorleistung zu gehen. Üblich ist, dass Geld, Auto, Schlüssel und Papiere gleichzeitig den Besitzer wechseln.',
-    sources: [SOURCES.suspicious, SOURCES.adac],
-    pattern: new RegExp(
-      [
-        String.raw`\bvorkasse\b`,
-        String.raw`\bvorauszahlung\b`,
-        String.raw`\b(?:vorab|im\s+voraus|schon\s+(?:mal|jetzt|vorab))\s+(?:(?!${NO}\b)[\p{L}\p{N}€.,]+\s+){0,3}?(?:überweis|zahl|bezahl)\p{L}*`,
-        String.raw`\b(?:überweis|zahl|bezahl)\p{L}*\s+(?:(?!${NO}\b)\p{L}+\s+){0,2}?(?:vorab|im\s+voraus)\b`,
-        String.raw`\banzahlung\s+(?:zur\s+reservierung|vorab|überweis\p{L}*)`,
-        String.raw`\breservierungs(?:gebühr|geld|kosten|pauschale)\b`,
-        String.raw`\b(?:western\s+union|moneygram|bargeldtransfer)\b`,
-      ].join('|'),
-      'iu',
-    ),
+      'Geht es um Geld vor der Übergabe – Vorkasse, eine Anzahlung oder Gebühr zur Reservierung oder einen Bargeldtransfer: Die Polizei nennt Vorkasse als Anzeichen für Betrug und warnt davor, Geld per Bargeldtransfer zu schicken. Der ADAC rät, nicht in Vorleistung zu gehen und Geld nur gegen Übergabe zu zahlen. Üblich ist, dass Geld, Auto, Schlüssel und Papiere gleichzeitig den Besitzer wechseln.',
+    sources: [SOURCES.suspicious, SOURCES.cheque, SOURCES.adac],
+    pattern: rx([
+      String.raw`\bvorkasse\b`,
+      String.raw`\bvorauszahlung\b`,
+      String.raw`\b(?:vorab|im\s+voraus|schon\s+(?:mal|jetzt|vorab))\s+(?:${TOKEN}\s+){0,3}?(?:überweis|zahl|bezahl)\p{L}*`,
+      String.raw`\b(?:überweis|zahl|bezahl)\p{L}*\s+(?:(?!${NO}\b)\p{L}+\s+){0,2}?(?:vorab|im\s+voraus)\b`,
+      String.raw`\banzahlung\s+(?:zur\s+reservierung|vorab|überweis\p{L}*)`,
+      String.raw`\breservierungs(?:gebühr|geld|kosten|pauschale)\b`,
+      String.raw`\b(?:western\s+union|moneygram|bargeldtransfer)\b`,
+    ]),
   },
   {
     kind: 'voucher',
     severity: 'warning',
     title: 'Gutscheine oder Guthabenkarten',
     detail:
-      'Die Nachricht nennt Gutscheine, Guthabenkarten oder deren Codes. Die Verbraucherzentrale rät, nie Gutscheincodes zu verschicken. Ein Auto bezahlt man nicht mit Gutscheinen.',
+      'Geht es um Gutscheine, Guthabenkarten oder deren Codes: Die Verbraucherzentrale rät, nie Gutscheincodes zu verschicken. Ein Auto bezahlt man nicht mit Gutscheinen.',
     sources: [SOURCES.consumer],
-    pattern:
-      /\b(?:gutschein\p{L}*|guthabenkart\p{L}*|geschenkkart\p{L}*|prepaid-?kart\p{L}*|paysafecard|gift\s?cards?)\b/iu,
+    pattern: rx(
+      String.raw`\b(?:gutschein\p{L}*|guthabenkart\p{L}*|geschenkkart\p{L}*|prepaid-?kart\p{L}*|paysafecard|gift\s?cards?)\b`,
+    ),
   },
   {
     kind: 'escrow',
     severity: 'warning',
     title: 'Treuhanddienst',
     detail:
-      'Die Nachricht nennt einen Treuhanddienst. Polizei und ADAC warnen vor angeblichen Treuhanddiensten: Betrüger nutzen dafür immer wieder gefälschte Firmen und Websites. KaufCheck nimmt nie Geld an und arbeitet mit keinem Treuhanddienst zusammen. Bezahlt wird bei der Übergabe.',
+      'Die Nachricht nennt einen Treuhanddienst. Polizei und ADAC warnen vor angeblichen Treuhanddiensten: Betrüger nutzen dafür immer wieder gefälschte Firmen und Websites. KaufCheck nimmt bei einem Kauf nie Geld an und arbeitet mit keinem Treuhanddienst zusammen. Bezahlt wird bei der Übergabe.',
     sources: [SOURCES.suspicious, SOURCES.adac],
     // A bank's „Treuhandauftrag“ for paying off a financed car is no sign.
-    pattern: /\btreuh[aä]nd(?!auftrag)\p{L}*|\bescrow\b/iu,
+    pattern: rx(String.raw`\btreuh[aä]nd(?!auftrag)\p{L}*|\bescrow\b`),
   },
   {
     kind: 'forwarder',
     severity: 'warning',
     title: 'Spedition oder Transportdienst',
     detail:
-      'Die Nachricht nennt eine Spedition oder einen Transportdienst, der das Auto holen oder bringen soll. Die Polizei warnt vor Maschen, bei denen ein Auto an Dritte übergeben wird, bevor das Geld wirklich da ist. Kauf kein Auto ungesehen, und gib es erst heraus, wenn der Kaufpreis bar bezahlt oder auf deinem Konto gutgeschrieben ist.',
+      'Die Nachricht nennt eine Spedition oder einen Transportdienst. Die Polizei warnt vor Maschen, bei denen ein Auto an Dritte übergeben wird, bevor das Geld wirklich da ist. Kauf kein Auto ungesehen, und gib es erst heraus, wenn der Kaufpreis bar bezahlt oder auf deinem Konto gutgeschrieben ist.',
     sources: [SOURCES.thirdParty, SOURCES.suspicious],
-    pattern:
-      /\b(?:speditions?\p{L}*|spediteur\p{L}*|transport(?:unternehmen|firma|dienst|service)\p{L}*|autotransport\p{L}*|überführungsdienst\p{L}*)\b/iu,
+    pattern: rx(
+      String.raw`\b(?:speditions?\p{L}*|spediteur\p{L}*|transport(?:unternehmen|firma|dienst|service)\p{L}*|autotransport\p{L}*|überführungsdienst\p{L}*)\b`,
+    ),
   },
   {
     kind: 'noViewing',
     severity: 'warning',
     title: 'Kauf ohne Ansehen',
     detail:
-      'Laut Nachricht soll das Auto ohne Besichtigung oder Probefahrt gekauft werden. Die Polizei nennt es als Anhaltspunkt für Betrug, wenn ein Auto ungesehen gekauft werden soll. Kauf kein Auto, das du nicht gesehen und probegefahren hast, und zahl erst bei der Übergabe.',
+      'Soll das Auto ohne Besichtigung oder Probefahrt den Besitzer wechseln: Die Polizei nennt es als Anhaltspunkt für Betrug, wenn jemand ein Auto ungesehen kaufen will. Trefft euch, schaut euch das Auto gemeinsam an, und bezahlt und übergebt gleichzeitig.',
     sources: [SOURCES.suspicious],
-    pattern: new RegExp(
-      [
-        String.raw`\bungesehen\b`,
-        String.raw`\b(?:besichtigung|probefahrt|anschauen|ansehen|angucken)\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:nicht\s+möglich|geht\s+(?:leider\s+)?nicht)\b`,
-        String.raw`\bohne\s+(?:vorherige\s+)?(?:besichtigung|probefahrt)\b`,
-      ].join('|'),
-      'iu',
-    ),
+    pattern: rx([
+      String.raw`\bungesehen\b`,
+      String.raw`\b(?:besichtigung|probefahrt|anschauen|ansehen|angucken)\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:nicht\s+möglich|geht\s+(?:leider\s+)?nicht)\b`,
+      String.raw`\bohne\s+(?:vorherige\s+)?(?:besichtigung|probefahrt)\b`,
+    ]),
   },
   {
     kind: 'friendsFamily',
@@ -244,35 +276,31 @@ const RULES: readonly Rule[] = [
     detail:
       'Die Verbraucherzentrale weist darauf hin: Diese Zahlart bietet keinen Käuferschutz. Bei einem Auto zahlt man am besten bei der Übergabe, bar oder per Überweisung, wenn Auto, Schlüssel und Papiere vor einem liegen.',
     sources: [SOURCES.consumer],
-    pattern: /\bfreunde\s*(?:und|&|\+)\s*familie\b|\bfriends\s*(?:and|&|\+)\s*family\b/iu,
+    pattern: rx(
+      String.raw`\bfreunde\s*(?:und|&|\+)\s*familie\b|\bfriends\s*(?:and|&|\+)\s*family\b`,
+    ),
   },
   {
     kind: 'documents',
     severity: 'notice',
     title: 'Fotos oder Kopien von Papieren',
     detail:
-      'In der Nachricht geht es um Fotos, Scans oder Kopien von Fahrzeugpapieren oder einem Ausweis. Die Polizei rät, Kopien oder Scans solcher Papiere nicht per E-Mail oder Messenger zu verschicken. Zeigt sie euch bei der Besichtigung vor Ort.',
+      'Geht es um Fotos, Scans oder Kopien von Fahrzeugpapieren oder einem Ausweis: Die Polizei rät, Fahrzeug- oder Ausweispapiere nicht zu kopieren oder zu scannen, um sie per E-Mail an Kaufinteressenten zu schicken. Schick sie auch nicht per Messenger, sondern zeigt sie euch bei der Besichtigung vor Ort.',
     sources: [SOURCES.documents],
-    pattern: new RegExp(
-      [
-        String.raw`\b(?:kopie|foto|bild|scan|screenshot|aufnahme)\p{L}*\b[^.!?\n]{0,40}\b(?:fahrzeugbrief\p{L}*|fahrzeugschein\p{L}*|zulassungsbescheinigung\p{L}*|kfz-?brief\p{L}*|kfz-?schein\p{L}*|personalausweis\p{L}*|ausweis\p{L}*|reisepass\p{L}*|führerschein\p{L}*)`,
-        String.raw`\b(?:fahrzeugbrief\p{L}*|fahrzeugschein\p{L}*|zulassungsbescheinigung\p{L}*|kfz-?brief\p{L}*|personalausweis\p{L}*|ausweis\p{L}*|reisepass\p{L}*|führerschein\p{L}*)\b[^.!?\n]{0,40}\b(?:abfotografier|fotografier|einscann|eingescann|scann|kopier)\p{L}*`,
-      ].join('|'),
-      'iu',
-    ),
+    pattern: rx([
+      String.raw`\b(?:kopie|foto|bild|scan|screenshot|aufnahme)\p{L}*\b[^.!?\n]{0,40}\b(?:fahrzeugbrief\p{L}*|fahrzeugschein\p{L}*|zulassungsbescheinigung\p{L}*|kfz-?brief\p{L}*|kfz-?schein\p{L}*|personalausweis\p{L}*|ausweis\p{L}*|reisepass\p{L}*|führerschein\p{L}*)`,
+      String.raw`\b(?:fahrzeugbrief\p{L}*|fahrzeugschein\p{L}*|zulassungsbescheinigung\p{L}*|kfz-?brief\p{L}*|personalausweis\p{L}*|ausweis\p{L}*|reisepass\p{L}*|führerschein\p{L}*)\b[^.!?\n]{0,40}\b(?:abfotografier|fotografier|einscann|eingescann|scann|kopier)\p{L}*`,
+    ]),
   },
   {
     kind: 'thirdParty',
     severity: 'notice',
     title: 'Jemand anderes holt das Auto ab',
     detail:
-      'Laut Nachricht soll eine andere Person das Auto abholen. Das kann harmlos sein. Die Polizei beschreibt aber eine Masche, bei der das Auto an Dritte übergeben wird, bevor das Geld wirklich da ist. Gib Auto, Schlüssel und Papiere erst heraus, wenn der Kaufpreis bar bezahlt oder auf deinem Konto gutgeschrieben ist.',
+      'Soll eine andere Person das Auto abholen, kann das harmlos sein. Die Polizei beschreibt aber eine Masche, bei der das Auto an Dritte übergeben wird, bevor das Geld wirklich da ist. Gib Auto, Schlüssel und Papiere erst heraus, wenn der Kaufpreis bar bezahlt oder auf deinem Konto gutgeschrieben ist.',
     sources: [SOURCES.thirdParty],
-    pattern: new RegExp(
-      [
-        String.raw`\b(?:fahrer(?:in)?|bote|botin|kurier|mitarbeiter(?:in)?|kollegin|kollegen?|bruder|schwester|cousine?|freund(?:in)?|bekannte[nr]?|vater|mutter|sohn|tochter|onkel|neffe)\b[^.!?\n]{0,40}\b(?:ab(?:hol|geholt)\p{L}*|holt\b[^.!?\n]{0,30}\bab\b|holen\b[^.!?\n]{0,30}\bab\b)`,
-      ].join('|'),
-      'iu',
+    pattern: rx(
+      String.raw`\b(?:fahrer(?:in)?|bote|botin|kurier|mitarbeiter(?:in)?|kollegin|kollegen?|bruder|schwester|cousine?|freund(?:in)?|bekannte[nr]?|vater|mutter|sohn|tochter|onkel|neffe)\b[^.!?\n]{0,40}\b(?:ab(?:hol|geholt)\p{L}*|holt\b[^.!?\n]{0,30}\bab\b|holen\b[^.!?\n]{0,30}\bab\b)`,
     ),
   },
   {
@@ -280,15 +308,14 @@ const RULES: readonly Rule[] = [
     severity: 'notice',
     title: 'Nach eigener Angabe im Ausland',
     detail:
-      'Laut Nachricht ist jemand im Ausland oder dauerhaft unterwegs. Das allein ist nicht ungewöhnlich. Die Polizei beschreibt aber eine häufige Masche: Jemand gibt an, im Ausland zu sein, und verlangt Vorkasse oder eine Zahlung über Dritte. Trefft euch persönlich; bezahlt wird bei der Übergabe.',
-    sources: [SOURCES.suspicious],
-    pattern: new RegExp(
-      [
-        String.raw`\b(?:bin|wohne|lebe|arbeite|sind|wohnen|leben|arbeiten)\b[^.!?\n]{0,30}\b(?:im\s+ausland|auf\s+montage|auf\s+see|außer\s+landes|auf\s+einer\s+bohrinsel)\b`,
-        String.raw`\b(?:soldat|stationiert)\p{L}*\s+(?:\p{L}+\s+){0,2}?im\s+ausland\b`,
-      ].join('|'),
-      'iu',
-    ),
+      'Gibt jemand an, im Ausland oder dauerhaft unterwegs zu sein, ist das allein nicht ungewöhnlich. Bei der Masche mit dem überhöhten Scheck beschreibt die Polizei aber einen Käufer aus dem Ausland, der den Rest zurückhaben will. Trefft euch persönlich; bezahlt wird bei der Übergabe.',
+    sources: [SOURCES.cheque],
+    pattern: rx([
+      String.raw`\b(?:bin|wohne|lebe|arbeite|sind|wohnen|leben|arbeiten)\b[^.!?\n]{0,30}\b(?:im\s+ausland|auf\s+montage|auf\s+see|außer\s+landes|auf\s+einer\s+bohrinsel)\b`,
+      // Verb last: „Da ich beruflich im Ausland bin, …“
+      String.raw`\b(?:im\s+ausland|auf\s+montage|auf\s+see|außer\s+landes)\s+(?:\p{L}+\s+){0,1}?(?:bin|sind|lebe|wohne|arbeite|leben|wohnen|arbeiten)\b`,
+      String.raw`\b(?:soldat|stationiert)\p{L}*\s+(?:\p{L}+\s+){0,2}?im\s+ausland\b`,
+    ]),
   },
 ];
 
@@ -301,23 +328,43 @@ const LINK_RULE: Omit<MessageSignal, 'quote'> = {
   sources: [SOURCES.consumer],
 };
 
-const LINK =
-  /\bhttps?:\/\/[^\s<>"'„“]+|\bwww\.[^\s<>"'„“]+|\b(?:[\p{L}\p{N}-]+\.)+(?:de|com|net|org|eu|info|shop|online|site|app|io|me|co|top|xyz|live|click|link|pay)\/[^\s<>"'„“]*/giu;
+/** A web address, also without „https://“ and without a path: „paypal-sicherheit.com“. */
+const LINK = rx(
+  [
+    String.raw`\bhttps?:\/\/[^\s<>"'„“]+`,
+    String.raw`\bwww\.[^\s<>"'„“]+`,
+    String.raw`\b(?:[\p{L}\p{N}-]+\.)+(?:de|com|net|org|eu|info|shop|online|site|app|io|me|co|top|xyz|live|click|link|pay)\b(?:\/[^\s<>"'„“]*)?`,
+  ],
+  'giu',
+);
 
-/** A word that says no, shortly before a match in the same clause: „bitte keine Vorkasse“. */
-const NEGATED_BEFORE =
-  /\b(?:kein\p{L}*|nicht|nie|niemals|nichts|ohne|keinesfalls)\b(?:\s+[\p{L}\p{N}-]+){0,3}\s*$/iu;
-/** Or right after it: „Vorkasse ist ausgeschlossen“, „Scheck? Nein.“ */
-const NEGATED_AFTER =
-  /^[\s\-–?:!]*(?:(?:ist|sind|wird|werden|kommt|kommen)\s+)?(?:\p{L}+\s+){0,2}?(?:ausgeschlossen|nicht\s+(?:möglich|nötig|notwendig|erforderlich|gewünscht|akzeptiert|in\s+frage)|nein\b|lehne\p{L}*|kommt\s+nicht\s+in\s+frage)/iu;
+const NEGATION = String.raw`(?:kein\p{L}*|nicht|nie|niemals|keinesfalls|ohne|auf\s+keinen\s+fall)`;
+const FILLER = String.raw`(?:per|mit|über|via|als|auf|an|um|einen?|einem|einer|den|die|das|der|dem|im|zur|zum|bitte|gern|so|wie)`;
+/**
+ * A word that says no right before a match, in the same clause: „bitte keine Vorkasse“,
+ * „nicht per Scheck“, „nie auf einen Link“.
+ */
+const NEGATED_BEFORE = rx(String.raw`\b(${NEGATION})(?:\s+${FILLER}){0,2}\s*[„"]?$`);
+const OTHER_NEGATION = rx(String.raw`\b(?:nicht|nichts|nie|niemals|kein\p{L}*)\b`);
+/** Or right after it: „Vorkasse ist ausgeschlossen“, „Scheck? Nein.“, „Klick nie auf …“ */
+const NEGATED_AFTER = rx([
+  String.raw`^[\s\-–?:!]*(?:(?:ist|sind|wird|werden|kommt|kommen)\s+)?(?:\p{L}+\s+){0,2}?(?:ausgeschlossen|nicht\s+(?:möglich|nötig|notwendig|erforderlich|gewünscht|akzeptiert|in\s+frage)|nein\b|lehne\p{L}*|kommt\s+nicht\s+in\s+frage)`,
+  String.raw`^\s+(?:nie|niemals|keinesfalls)\b`,
+  String.raw`^\s+nicht\s+(?:auf|drauf|darauf)\b`,
+]);
 
-function sentenceAround(text: string, index: number, length: number): string {
+/** Start and end of the sentence around a match. */
+function sentenceBounds(text: string, index: number, length: number): [number, number] {
   const boundary = /[.!?\n]/;
   let start = index;
   while (start > 0 && !boundary.test(text[start - 1] ?? '')) start -= 1;
   let end = index + length;
   while (end < text.length && !boundary.test(text[end] ?? '')) end += 1;
-  const sentence = text.slice(start, Math.min(text.length, end + 1)).trim();
+  return [start, Math.min(text.length, end + 1)];
+}
+
+function quoteOf(text: string, index: number, length: number): string {
+  const sentence = text.slice(...sentenceBounds(text, index, length)).trim();
   return sentence.length > 220 ? `${sentence.slice(0, 217).trimEnd()} …` : sentence;
 }
 
@@ -332,12 +379,33 @@ function clauseAfter(text: string, end: number): string {
   return /^\s*[?:]/.test(after) ? after.slice(0, 16) : (after.split(/[.!?\n,;]/)[0] ?? '');
 }
 
-function firstSign(pattern: RegExp, text: string): { index: number; text: string } | null {
-  for (const match of text.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))) {
-    const end = match.index + match[0].length;
-    if (NEGATED_BEFORE.test(clauseBefore(text, match.index))) continue;
+function firstSign(rule: Rule, text: string): { index: number; length: number } | null {
+  // The last sentence looked at, and whether it has what the rule needs: matches come in
+  // order, and a sentence can hold many.
+  let last = { start: -1, stop: -1, fits: false };
+  for (const match of text.matchAll(new RegExp(rule.pattern.source, `${rule.pattern.flags}g`))) {
+    const sign = { index: match.index, length: match[0].length };
+    const end = sign.index + sign.length;
+    if (rule.sentence) {
+      if (sign.index < last.start || sign.index >= last.stop) {
+        const [start, stop] = sentenceBounds(text, sign.index, sign.length);
+        last = { start, stop, fits: rule.sentence.test(text.slice(start, stop)) };
+      }
+      if (!last.fits) continue;
+    }
+    const before = clauseBefore(text, sign.index);
+    const negation = NEGATED_BEFORE.exec(before);
+    if (negation) {
+      // „Ohne Vorkasse geht es nicht“, „nicht ohne Vorkasse“: two negations make a demand.
+      const demand =
+        negation[1]?.toLowerCase() === 'ohne' &&
+        (OTHER_NEGATION.test(before.slice(0, negation.index)) ||
+          OTHER_NEGATION.test(clauseAfter(text, end)));
+      if (demand) return sign;
+      continue;
+    }
     if (NEGATED_AFTER.test(clauseAfter(text, end))) continue;
-    return { index: match.index, text: match[0] };
+    return sign;
   }
   return null;
 }
@@ -351,15 +419,17 @@ function hostOf(link: string): string {
 }
 
 /**
- * The signs in a message, each at most once, warnings first. `ownHost` is the host of
+ * The signs in a message, each kind at most once, warnings first. `ownHost` is the host of
  * KaufCheck itself (e.g. „kaufcheck-app.de“): links to it are no sign.
  */
 export function checkSaleMessage(message: string, ownHost?: string): MessageSignal[] {
   const text = message.slice(0, MESSAGE_CHECK_LIMIT);
   const found: MessageSignal[] = [];
-  for (const { pattern, ...rule } of RULES) {
-    const match = firstSign(pattern, text);
-    if (match) found.push({ ...rule, quote: sentenceAround(text, match.index, match.text.length) });
+  for (const rule of RULES) {
+    if (found.some((signal) => signal.kind === rule.kind)) continue;
+    const sign = firstSign(rule, text);
+    const { pattern: _pattern, sentence: _sentence, ...shown } = rule;
+    if (sign) found.push({ ...shown, quote: quoteOf(text, sign.index, sign.length) });
   }
 
   const own = ownHost?.toLowerCase();
@@ -368,21 +438,18 @@ export function checkSaleMessage(message: string, ownHost?: string): MessageSign
     return !own || (host !== own && !host.endsWith(`.${own}`));
   });
   if (foreign && !found.some((signal) => signal.kind === 'paymentLink')) {
-    const quote = sentenceAround(text, foreign.index, foreign[0].length);
+    const quote = quoteOf(text, foreign.index, foreign[0].length);
     // A link in a message about receiving or confirming money is the payment link trick,
-    // wherever in the message the words stand.
-    const aboutMoney =
-      new RegExp(String.raw`\b${MONEY}`, 'iu').test(text) &&
-      new RegExp(String.raw`\b${ACTION}`, 'iu').test(text);
-    const paymentLink = RULES.find((rule) => rule.kind === 'paymentLink');
-    if (aboutMoney && paymentLink) {
-      const { pattern: _pattern, ...shown } = paymentLink;
-      found.push({ ...shown, quote });
-    } else found.push({ ...LINK_RULE, quote });
+    // wherever in the message that sentence stands.
+    found.push(
+      MONEY_ACTION.test(text)
+        ? { ...PAYMENT_LINK, sources: [...PAYMENT_LINK.sources], quote }
+        : { ...LINK_RULE, quote },
+    );
   }
 
+  const kinds = [...RULES.map((rule) => rule.kind), 'link'];
   const order = (signal: MessageSignal) =>
-    (signal.severity === 'warning' ? 0 : 100) +
-    [...RULES.map((rule) => rule.kind), 'link'].indexOf(signal.kind);
+    (signal.severity === 'warning' ? 0 : 100) + kinds.indexOf(signal.kind);
   return found.sort((a, b) => order(a) - order(b));
 }
