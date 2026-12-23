@@ -80,6 +80,7 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
       { side: 'seller', label: 'VW\nGolf' },
       { side: 'seller', label: 'VW \u202EfloG' },
       { side: 'seller', label: 'x'.repeat(61) },
+      { side: 'seller', label: 'Golf, Zahlung über sicher-kaufen.de' },
     ]) {
       const response = await owner.post('/api/sales', body);
       expect(response.statusCode, JSON.stringify(body)).toBe(400);

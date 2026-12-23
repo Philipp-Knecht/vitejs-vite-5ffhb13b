@@ -54,12 +54,22 @@ const lineOfText = (max: number) =>
       'Bitte alles in eine Zeile schreiben, ohne unsichtbare Zeichen.',
     );
 
+/**
+ * Links, e-mail addresses and phone numbers: the label is shown on KaufCheck's own pages
+ * before anyone joins, so it must not lend them a payment address or a contact.
+ */
+const CONTACT =
+  /:\/\/|\bwww\.|@|\b[\p{L}\p{N}-]+\.(?:de|com|net|org|eu|info|shop|store|site|online|live|click|app|io|me|co|top|xyz|at|ch|nl|pl)\b|(?:\+|\b00)\s?\d{2}(?:[\s/-]?\d){6,}|\b0\d{2,5}(?:[\s/-]?\d){5,}/iu;
+
 export const PrivateSaleCreateSchema = z.object({
   side: z.enum(SALE_SIDES, 'Bitte wähle, ob du verkaufst oder kaufst.'),
   /** What both sides see as the sale's name, e.g. "VW Golf 7". */
-  label: lineOfText(60).pipe(
-    z.string().min(2, 'Bitte gib an, um welches Auto es geht, etwa „VW Golf 7“.'),
-  ),
+  label: lineOfText(60)
+    .pipe(z.string().min(2, 'Bitte gib an, um welches Auto es geht, etwa „VW Golf 7“.'))
+    .refine(
+      (value) => !CONTACT.test(value),
+      'Bitte nenn nur das Auto, ohne Links, E-Mail-Adressen oder Telefonnummern.',
+    ),
 });
 export type PrivateSaleCreate = z.infer<typeof PrivateSaleCreateSchema>;
 

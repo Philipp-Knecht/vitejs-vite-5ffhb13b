@@ -58,6 +58,10 @@ const DYNAMIC_ROUTE_PATTERNS: readonly RegExp[] = [
   /^\/passwort-zuruecksetzen$/,
   /^\/pro\/bestellen$/,
   /^\/pro\/bestellt$/,
+  // Privatkauf-Begleiter (the page says so while it is switched off).
+  /^\/kauf$/,
+  /^\/kauf\/einladung$/,
+  /^\/kauf\/[0-9a-f-]{36}$/i,
 ];
 
 export function isStaticPage(pathname: string): boolean {
