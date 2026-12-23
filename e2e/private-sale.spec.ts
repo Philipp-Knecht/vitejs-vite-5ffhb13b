@@ -220,6 +220,55 @@ test('each side fills in its part of the contract, and either makes the PDF for 
   await buyerContext.close();
 });
 
+test('the payment guide follows the contract, and a message is checked without leaving the browser', async ({
+  page,
+}) => {
+  await registerFromStart(page);
+  await startSale(page, 'Opel Corsa');
+  const payment = page.getByRole('region', { name: 'Bezahlung' });
+  await expect(payment.getByText(/KaufCheck nimmt bei einem Kauf nie Geld an/)).toBeVisible();
+  // Nothing proposed yet: both ways.
+  await expect(payment.getByRole('heading', { name: 'Bar' })).toBeVisible();
+  await expect(payment.getByRole('heading', { name: 'Per Überweisung' })).toBeVisible();
+
+  const contract = page.getByRole('region', { name: 'Kaufvertrag' });
+  await contract.getByLabel('Bar bei der Übergabe').check();
+  await contract.getByRole('button', { name: 'Speichern' }).click();
+  await expect(
+    payment.getByText('Der Verkäufer schlägt im Kaufvertrag vor: bar bei der Übergabe.'),
+  ).toBeVisible();
+  await expect(payment.getByRole('heading', { name: 'Per Überweisung' })).toHaveCount(0);
+
+  // The message stays in the browser: no request carries it.
+  const sent: string[] = [];
+  page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`));
+  const check = page.getByRole('form', { name: 'Nachricht prüfen' });
+  await check.getByRole('button', { name: 'Prüfen' }).click();
+  await expect(check.getByText('Füg zuerst eine Nachricht ein.')).toBeVisible();
+  await check
+    .getByLabel('Nachricht')
+    .fill(
+      'Hallo Zebrafink, ich habe über Sicher bezahlen gezahlt. Scann den QR-Code und gib die Kartendaten ein, dann bekommst du das Geld.',
+    );
+  await check.getByRole('button', { name: 'Prüfen' }).click();
+  await expect(check.getByText('3 Punkte, auf die du achten solltest:')).toBeVisible();
+  for (const title of [
+    'Link zum Bezahlen oder zum Empfang von Geld',
+    'QR-Code in der Nachricht',
+    'Karten-, Bank- oder Zugangsdaten',
+  ])
+    await expect(check.getByRole('heading', { name: title })).toBeVisible();
+  await expect(
+    check.getByRole('link', { name: /Verbraucherzentrale: Betrug mit Kleinanzeigen/ }).first(),
+  ).toHaveAttribute('href', /verbraucherzentrale\.de/);
+  await expectAccessible(page);
+
+  await check.getByLabel('Nachricht').fill('Passt Samstag um 10 Uhr? Ich bringe das Geld bar mit.');
+  await check.getByRole('button', { name: 'Prüfen' }).click();
+  await expect(check.getByText('Keine bekannte Masche gefunden')).toBeVisible();
+  expect(sent.filter((line) => line.includes('Zebrafink') || line.includes('Samstag'))).toEqual([]);
+});
+
 test('an incomplete invitation link says so', async ({ page }) => {
   await page.goto('/kauf/einladung#abc');
   await expect(page.getByText('Der Link ist unvollständig')).toBeVisible();
