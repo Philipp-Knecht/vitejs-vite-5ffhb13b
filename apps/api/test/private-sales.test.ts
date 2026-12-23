@@ -78,6 +78,7 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
       { side: 'dealer', label: 'VW Golf 7' },
       { side: 'seller', label: ' x ' },
       { side: 'seller', label: 'VW\nGolf' },
+      { side: 'seller', label: 'VW \u202EfloG' },
       { side: 'seller', label: 'x'.repeat(61) },
     ]) {
       const response = await owner.post('/api/sales', body);
@@ -118,6 +119,10 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
       httpOnly: true,
       sameSite: 'Lax',
     });
+    // The cookie ends a day after the sale would be deleted, never later.
+    expect((cookie as { expires?: Date }).expires?.toISOString()).toBe(
+      new Date(start.getTime() + 91 * DAY_MS).toISOString(),
+    );
     const row = await built.services.db.privateSale.findUniqueOrThrow({ where: { id: sale.id } });
     expect(row.guestTokenHash).toBe(sha256(cookie!.value));
     expect(row.inviteTokenHash).toBeNull();
@@ -217,7 +222,10 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
 
     expect((await owner.delete(`/api/sales/${sale.id}`)).statusCode).toBe(204);
     expect((await owner.get(`/api/sales/${sale.id}`)).statusCode).toBe(404);
+    expect(guest.cookie('kc_sale')).toBeDefined();
     expect((await guest.get(`/api/sales/${sale.id}`)).statusCode).toBe(404);
+    // The guest's cookie has no use any more and is cleared.
+    expect(guest.cookie('kc_sale')).toBeUndefined();
   });
 
   it('limits open sales per account', async () => {
@@ -229,7 +237,9 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     }
     const eleventh = await owner.post('/api/sales', { side: 'seller', label: 'Auto 11' });
     expect(eleventh.statusCode).toBe(403);
-    expect(errorOf(eleventh).code).toBe('PLAN_LIMIT_REACHED');
+    // Not a plan limit: no offer of Pro.
+    expect(errorOf(eleventh).code).toBe('FORBIDDEN');
+    expect(errorOf(eleventh).message).toContain('bis zu 10 offene Käufe');
     // Completed sales do not count.
     const first = await built.services.db.privateSale.findFirstOrThrow({
       where: { ownerId: account.id },

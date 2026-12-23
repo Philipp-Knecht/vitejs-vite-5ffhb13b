@@ -39,6 +39,14 @@ describe('private sale', () => {
       label: 'Opel Corsa',
     });
     expect(PrivateSaleCreateSchema.safeParse({ side: 'buyer', label: 'O' }).success).toBe(false);
+    expect(
+      PrivateSaleCreateSchema.safeParse({ side: 'buyer', label: 'Škoda Octavia 🚗' }).success,
+    ).toBe(true);
+    // Hidden characters could make the label read differently for the other side.
+    for (const label of ['Opel \u202EasroC', 'Opel\u200BCorsa', 'Opel\u2028Corsa', 'Opel\tCorsa'])
+      expect(PrivateSaleCreateSchema.safeParse({ side: 'buyer', label }).success, label).toBe(
+        false,
+      );
     expect(otherSide('buyer')).toBe('seller');
     expect(otherSide('seller')).toBe('buyer');
   });

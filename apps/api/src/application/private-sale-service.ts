@@ -41,7 +41,7 @@ const asSide = (value: string): SaleSide => (value === 'buyer' ? 'buyer' : 'sell
 const notFound = () =>
   new AppError('NOT_FOUND', {
     message:
-      'Diesen Kauf haben wir nicht gefunden. Vielleicht wurde er gelöscht, oder du hast ihn in einem anderen Browser geöffnet.',
+      'Diesen Kauf haben wir nicht gefunden. Vielleicht wurde er gelöscht, du bist nicht angemeldet, oder du hast die Einladung in einem anderen Browser angenommen.',
   });
 
 const invalidInvite = () =>
@@ -159,7 +159,8 @@ export class PrivateSaleService {
       if (locked.length === 0) throw signInFirst();
       const open = await tx.privateSale.count({ where: { ownerId: userId, completedAt: null } });
       if (open >= PRIVATE_SALE_MAX_OPEN)
-        throw new AppError('PLAN_LIMIT_REACHED', {
+        // Not a plan limit: the same for every account.
+        throw new AppError('FORBIDDEN', {
           message: `Du kannst bis zu ${PRIVATE_SALE_MAX_OPEN} offene Käufe gleichzeitig haben. Lösche einen, um Platz zu schaffen.`,
           details: { limit: PRIVATE_SALE_MAX_OPEN, used: open },
         });
@@ -191,22 +192,23 @@ export class PrivateSaleService {
   async invite(actor: Actor, id: string): Promise<PrivateSaleInvite> {
     const { row, access } = await this.load(actor, id, undefined);
     if (access !== 'owner') throw notFound();
-    if (row.guestJoinedAt)
-      throw new AppError('FORBIDDEN', {
-        message:
-          'Die andere Seite ist schon dabei. Soll jemand anderes beitreten, entferne sie zuerst.',
-      });
     if (row.completedAt)
       throw new AppError('FORBIDDEN', { message: 'Dieser Kauf ist schon abgeschlossen.' });
     const invite = this.newInvite();
-    await this.db.privateSale.update({
-      where: { id: row.id },
+    // Only while nobody has joined, also if someone accepts in this very moment.
+    const { count } = await this.db.privateSale.updateMany({
+      where: { id: row.id, guestJoinedAt: null, completedAt: null },
       data: {
         inviteTokenHash: invite.hash,
         inviteExpiresAt: invite.expiresAt,
         lastActivityAt: this.now(),
       },
     });
+    if (count === 0)
+      throw new AppError('FORBIDDEN', {
+        message:
+          'Die andere Seite ist schon dabei. Soll jemand anderes beitreten, entferne sie zuerst.',
+      });
     return this.inviteDto(invite);
   }
 
@@ -233,8 +235,11 @@ export class PrivateSaleService {
     };
   }
 
-  /** Accepts an invitation: returns the guest's access token for the cookie. */
-  async acceptInvite(actor: Actor, token: string): Promise<{ id: string; guestToken: string }> {
+  /** Accepts an invitation: returns the guest's access token for the cookie, and when the sale is deleted. */
+  async acceptInvite(
+    actor: Actor,
+    token: string,
+  ): Promise<{ id: string; guestToken: string; deleteAt: Date }> {
     const row = await this.openInvite(token);
     if (actor.userId === row.ownerId)
       throw new AppError('FORBIDDEN', {
@@ -259,7 +264,7 @@ export class PrivateSaleService {
       },
     });
     if (count === 0) throw invalidInvite();
-    return { id: row.id, guestToken };
+    return { id: row.id, guestToken, deleteAt: privateSaleDeleteAt(null, now) };
   }
 
   /**
@@ -268,9 +273,16 @@ export class PrivateSaleService {
    */
   async removeGuest(actor: Actor, id: string, guestToken: string | undefined): Promise<SaleAccess> {
     const { row, access } = await this.load(actor, id, guestToken);
-    await this.db.privateSale.update({
-      where: { id: row.id },
-      data: { guestTokenHash: null, guestJoinedAt: null, lastActivityAt: this.now() },
+    // Removes only the guest that was there when the request came, not one who joined since.
+    await this.db.privateSale.updateMany({
+      where: { id: row.id, guestTokenHash: row.guestTokenHash },
+      data: {
+        guestTokenHash: null,
+        guestJoinedAt: null,
+        inviteTokenHash: null,
+        inviteExpiresAt: null,
+        lastActivityAt: this.now(),
+      },
     });
     return access;
   }

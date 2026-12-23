@@ -1,12 +1,14 @@
 import { PrivateSaleCreateSchema, PrivateSaleInviteTokenSchema } from '@kaufcheck/shared';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Services } from '../../container';
+import { isAppError } from '../../lib/errors';
+import { isUuid } from '../../repositories/analysis-repository';
 import { parseInput } from '../errors';
 
 /** The guest's access token; each sale's cookie is only sent to that sale's API paths. */
 export const SALE_COOKIE = 'kc_sale';
-/** Longer than a sale can live; the server deletes the sale itself (see maintenance). */
-const SALE_COOKIE_MAX_AGE_S = 180 * 24 * 60 * 60;
+/** The cookie ends a day after the sale is deleted (clocks may differ a little). */
+const COOKIE_GRACE_MS = 24 * 60 * 60 * 1000;
 
 /** Privatkauf-Begleiter. Without PRIVATE_SALE_ENABLED the routes do not exist. */
 export function privateSaleRoutes(app: FastifyInstance, services: Services): void {
@@ -19,8 +21,12 @@ export function privateSaleRoutes(app: FastifyInstance, services: Services): voi
     sameSite: 'lax' as const,
     secure: config.secureCookies,
   });
-  const setGuestCookie = (reply: FastifyReply, id: string, token: string) =>
-    reply.setCookie(SALE_COOKIE, token, { ...cookieFor(id), maxAge: SALE_COOKIE_MAX_AGE_S });
+  // Never longer than the sale lives: renewed with its deletion date on every visit.
+  const setGuestCookie = (reply: FastifyReply, id: string, token: string, deleteAt: Date) =>
+    reply.setCookie(SALE_COOKIE, token, {
+      ...cookieFor(id),
+      expires: new Date(deleteAt.getTime() + COOKIE_GRACE_MS),
+    });
   const limit = { rateLimit: { max: 20, timeWindow: '1 minute' } };
 
   app.get('/api/sales', async (request) => privateSales.list(request.actor));
@@ -37,18 +43,25 @@ export function privateSaleRoutes(app: FastifyInstance, services: Services): voi
 
   app.post('/api/sales/invitations/accept', { config: limit }, async (request, reply) => {
     const { token } = parseInput(PrivateSaleInviteTokenSchema, request.body);
-    const { id, guestToken } = await privateSales.acceptInvite(request.actor, token);
-    setGuestCookie(reply, id, guestToken);
+    const { id, guestToken, deleteAt } = await privateSales.acceptInvite(request.actor, token);
+    setGuestCookie(reply, id, guestToken, deleteAt);
     return { id };
   });
 
   app.get<{ Params: { id: string } }>('/api/sales/:id', async (request, reply) => {
     const { id } = request.params;
     const token = request.cookies[SALE_COOKIE];
-    const { sale, access } = await privateSales.get(request.actor, id, token);
-    // Keeps the guest's cookie alive as long as the guest comes back.
-    if (access === 'guest' && token) setGuestCookie(reply, sale.id, token);
-    return sale;
+    try {
+      const { sale, access } = await privateSales.get(request.actor, id, token);
+      if (access === 'guest' && token)
+        setGuestCookie(reply, sale.id, token, new Date(sale.deleteAt));
+      return sale;
+    } catch (error) {
+      // The sale was deleted or the guest removed: the cookie has no use any more.
+      if (token && isUuid(id) && isAppError(error) && error.code === 'NOT_FOUND')
+        reply.clearCookie(SALE_COOKIE, cookieFor(id));
+      throw error;
+    }
   });
 
   app.post<{ Params: { id: string } }>(

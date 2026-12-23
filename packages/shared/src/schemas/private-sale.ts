@@ -38,14 +38,20 @@ export const PRIVATE_SALE_INVITE_PATH = '/kauf/einladung';
 export const privateSaleInviteUrl = (siteUrl: string, token: string) =>
   `${siteUrl}${PRIVATE_SALE_INVITE_PATH}#${token}`;
 
+/**
+ * Control and invisible formatting characters (e.g. right-to-left overrides): the
+ * other side sees the text, so it must read as typed.
+ */
+const HIDDEN = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
+
 const lineOfText = (max: number) =>
   z
     .string()
     .trim()
     .max(max, `Bitte höchstens ${max} Zeichen.`)
     .refine(
-      (value) => ![...value].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127),
-      'Bitte ohne Zeilenumbrüche und Steuerzeichen.',
+      (value) => !HIDDEN.test(value),
+      'Bitte alles in eine Zeile schreiben, ohne unsichtbare Zeichen.',
     );
 
 export const PrivateSaleCreateSchema = z.object({
