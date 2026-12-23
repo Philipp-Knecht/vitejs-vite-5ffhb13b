@@ -155,6 +155,21 @@ describe('the message check of a private sale', () => {
       'Sie müssten lediglich die Zahlung in der E-Mail von Kleinanzeigen bestätigen.',
       'Du müsstest das Geld nur noch in der App freigeben.',
       'Du brauchst die Zahlung nur noch zu bestätigen.',
+      // The money said to come in the sentence before; accepting in the banking app.
+      'Ich habe dir das Geld über Wero geschickt. Du musst die Zahlung nur noch in deiner Banking-App bestätigen.',
+      'Das Geld ist unterwegs. Sie müssen die Zahlung nur noch in Ihrem Online-Banking freigeben.',
+      'Ich habe den Kaufpreis überwiesen. Bestätige die Zahlung bitte in deiner Banking-App.',
+      'Sie müssen das Geld nur noch in Ihrer Banking-App annehmen.',
+      'Bitte nimm das Geld in deiner Banking-App an.',
+      // „über den Link in der E-Mail“ is a long way to „frei“.
+      'Bitte gib das Geld über den Link in der E-Mail frei.',
+      'Nimm das Geld bitte über den Link in der Mail an.',
+      'Bitte nehmen Sie die Zahlung über den Link in der SMS an.',
+      'Bitte geben Sie die Zahlung über den Link in der E-Mail von Kleinanzeigen frei.',
+      // No comma, the price in the app.
+      'Schick mir deine E-Mail dann musst du die Zahlung nur noch bestätigen.',
+      'Bei mir ist das Geld schon abgebucht und du musst die Zahlung nur noch bestätigen.',
+      'Sie müssen den Kaufpreis nur noch in der Kleinanzeigen-App bestätigen.',
     ].map((message): [string, MessageSignalKind] => [message, 'confirmPayment']),
     ['Am Samstag holt mein Fahrer das Auto ab.', 'thirdParty'],
     ['Dann holt mein Bruder das Auto ab.', 'thirdParty'],
@@ -235,6 +250,13 @@ describe('the message check of a private sale', () => {
     'Du musst die Zahlung dann noch schriftlich bestätigen.',
     'Am Samstag holt mich mein Bruder vom Bahnhof ab, dann komme ich zur Besichtigung.',
     'Wir holen meinen Bruder vom Bahnhof ab und kommen dann vorbei.',
+    'Du musst nur noch den Kaufpreis bestätigen, dann bekommst du einen Termin.',
+    'Sie müssen nur noch den Kaufpreis bestätigen, dann erhalten Sie die Adresse.',
+    'Gib die Zahlung in deiner Banking-App frei, sobald das Auto bei dir ist.',
+    'Gib die Zahlung in deiner Banking-App frei, wenn du die Papiere bekommst.',
+    'Brauchst du die Zahlung als Überweisung bestätigt?',
+    'Wir müssten nur noch die Zahlung abrufen.',
+    'Müssen Sie die Zahlung noch freigeben?',
   ])('finds nothing in „%s“', (message) => {
     expect(kinds(message)).toEqual([]);
   });

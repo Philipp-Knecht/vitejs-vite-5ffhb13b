@@ -101,8 +101,11 @@ interface Rule extends Omit<MessageSignal, 'quote'> {
    * condition: „Ich kaufe kein Auto ohne Probefahrt“ asks to see the car.
    */
   conditional?: boolean;
-  /** Whether a match is the honest way after all, from its clause and its sentence. */
-  honest?: (clause: string, sentence: string) => boolean;
+  /**
+   * Whether a match is the honest way after all, from the match, its clause and its context
+   * (its sentence and the two before).
+   */
+  honest?: (match: string, clause: string, context: string) => boolean;
 }
 
 const MONEY = String.raw`\b(?:zahlung\p{L}*|geld|betrag|bezahl\p{L}*|überweisung\p{L}*|kaufpreis|gutschrift)`;
@@ -164,14 +167,14 @@ const CONFIRM_PAYMENT = {
   sources: [SOURCES.consumer],
 } as const satisfies Omit<MessageSignal, 'quote'>;
 /** „Du musst … nur noch“, „Sie müssen …“ */
-const YOU_MUST = String.raw`\b(?:musst|müsst|müsstest|müsstet|sollst|solltest|brauchst|bräuchtest|(?:sie\s+)?(?:müssen|müssten|sollten)(?:\s+sie)?|sie\s+(?:brauchen|bräuchten)|(?:brauchen|bräuchten)\s+sie|ihr\s+müsst)\s+(?:du\s+|ihr\s+)?${gap(5)}`;
+const YOU_MUST = String.raw`\b(?:musst|müsst|müsstest|müsstet|sollst|solltest|brauchst|bräuchtest|(?<!\bwir\s+)(?:sie\s+)?(?:müssen|müssten|sollten)(?:\s+sie)?|sie\s+(?:brauchen|bräuchten)|(?:brauchen|bräuchten)\s+sie|ihr\s+müsst)\s+(?:du\s+|ihr\s+)?${gap(5)}`;
 /** „Bestätige einfach die Zahlung …“, „Bitte bestätigen Sie die Zahlung …“, „Gib das Geld … frei“ */
 const PAYMENT_OBJECT = String.raw`(?:${THE_MONEY}|den\s+(?:erhalt|empfang|eingang))\b`;
 const PLEASE_DO = [
   String.raw`(?<!\bich\s+)\b(?:bestätige|bestätigen\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}`,
   // „Gib die Zahlung … frei“, „Nimm das Geld … an“ – not „Gib mir den Kaufpreis per PayPal“.
-  String.raw`\b(?:gib|gebt|geben\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}\s+${gap(5)}frei\b`,
-  String.raw`\b(?:nimm|nehmt|nehmen\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}\s+${gap(5)}an\b`,
+  String.raw`\b(?:gib|gebt|geben\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}\s+${gap(8)}frei\b`,
+  String.raw`\b(?:nimm|nehmt|nehmen\s+sie)\s+${gap(3)}${PAYMENT_OBJECT}\s+${gap(8)}an\b`,
 ];
 /**
  * The receipt in the contract and cash at the handover are the honest way: „… im Vertrag
@@ -180,33 +183,42 @@ const PLEASE_DO = [
 const HONEST_PLACE = rx(
   String.raw`\b(?:im|in\s+dem|auf\s+dem|dem)\s+\p{L}*vertrag|\bbei\s+der\s+\p{L}*übergabe|\bbar\b|\bbargeld|\bbarzahlung|\bvor\s+ort\b|\bquittung|\bquittier|\bunterschr|\bschriftlich|\bnachzähl|\bzähl`,
 );
-/**
- * Confirming to someone is agreeing, not receiving: „Du musst mir nur noch den Kaufpreis
- * bestätigen“, „Bestätige mir bitte den Eingang des Geldes“.
- */
-const TO_ME = rx(
-  String.raw`\b(?:mir|uns)\b.*\bbestätig|\bbestätig\p{L}*(?:\s+(?:bitte|doch|mal|kurz|noch))*\s+(?:mir|uns)\b`,
-);
-/** „den Kaufpreis bestätigen“ agrees on the price. */
+/** „den Kaufpreis bestätigen“ agrees on the price – not „… in der App bestätigen“. */
 const PRICE_AGREED = rx(
   String.raw`\bden\s+kaufpreis\b.*\bbestätig|\bbestätig\p{L}*\s+(?:\p{L}+\s+){0,3}?den\s+kaufpreis\b`,
 );
 /** The buyer's own transfer: „Gib die Zahlung in deiner Banking-App frei“. */
 const OWN_BANKING = rx(String.raw`\b\p{L}*-?banking`);
-/** Money said to come to you: then the banking app or the price is the trick. */
+/** Accepting money in the banking app is receiving it, never paying. */
+const ACCEPT_WORD = rx(String.raw`\b(?:an(?:zu)?nehm\p{L}*|nimm|nehmt|nehmen)\b`);
+/** Money said to come to you, in one clause: „Das Geld ist unterwegs“. */
 const RECEIVING = rx(
-  String.raw`\b(?:ankomm\p{L}*|angekommen|erhalt\p{L}*|erhältst|empfang\p{L}*|bekomm\p{L}*|bekommst|gutgeschrieben|unterwegs|zahlungsanforderung\p{L}*|geschickt|überwiesen|bei\s+dir|auf\s+dein\p{L}*)\b`,
+  String.raw`\b(?:ankomm\p{L}*|angekommen|erhalt\p{L}*|erhältst|empfang\p{L}*|bekomm\p{L}*|bekommst|gutgeschrieben|unterwegs|geschickt|überwiesen|bei\s+dir|auf\s+dein\p{L}*)\b`,
 );
+const moneyComes = (context: string) =>
+  context.split(/[.!?\n,;:]/).some((part) => RECEIVING.test(part) && MONEY_WORD.test(part));
+/** „Musst du die Zahlung noch freigeben?“ asks, it does not tell. */
+const ASKS =
+  /^\s*(?:musst|müsst|müsstest|brauchst|bräuchtest|sollst|solltest|müssen|müssten|sollten|brauchen|bräuchten)\s/iu;
 /**
- * A request to confirm the money that is the honest way after all. Only the clause of the
- * request counts: „…, dann schicke ich dir den Kaufvertrag“ hides nothing.
+ * A request to confirm the money that is the honest way after all. A place only counts in
+ * the clause of the request: „…, dann schicke ich dir den Kaufvertrag“ hides nothing.
+ * Confirming to someone is agreeing: „Du musst mir nur noch den Kaufpreis bestätigen“.
  */
-function honestConfirm(clause: string, sentence: string): boolean {
-  if (HONEST_PLACE.test(clause) || TO_ME.test(clause)) return true;
-  return !RECEIVING.test(sentence) && (OWN_BANKING.test(clause) || PRICE_AGREED.test(clause));
+function honestConfirm(match: string, clause: string, context: string): boolean {
+  if (HONEST_PLACE.test(clause)) return true;
+  if (/\b(?:mir|uns)\b/iu.test(match) && /bestätig/iu.test(match)) return true;
+  if (ASKS.test(clause) && context.trimEnd().endsWith('?')) return true;
+  if (moneyComes(context)) return false;
+  return (
+    (OWN_BANKING.test(clause) && !ACCEPT_WORD.test(clause)) ||
+    (PRICE_AGREED.test(clause) && !CONFIRM_PLACE.test(clause))
+  );
 }
 /** Where such a request leads: „in der E-Mail von Kleinanzeigen“, „in der App“. */
 const CHANNEL = String.raw`\b(?:e-?mail|mail|sms|app|link|seite|kleinanzeigen|paypal)\b`;
+/** A place to confirm in, not a way to answer: „in der Kleinanzeigen-App“, not „per E-Mail“. */
+const CONFIRM_PLACE = rx(String.raw`\b(?:app|link|seite|kleinanzeigen|paypal)\b|-app\b`);
 
 /** Who else might come for the car. */
 const PERSON = String.raw`(?:fahrer(?:in)?|bote|botin|kurier|mitarbeiter(?:in)?|kollegin|kollegen?|bruder|schwester|cousine?|freund(?:in)?|bekannte[nr]?|vater|mutter|sohn|tochter|onkel|neffe)`;
@@ -525,6 +537,17 @@ function clauseAfter(text: string, end: number): string {
   return /^\s*[?:]/.test(after) ? after.slice(0, 16) : (after.split(/[.!?\n,;]/)[0] ?? '');
 }
 
+/** Where the `count` sentences before the one starting at `start` begin. */
+function contextStart(text: string, start: number, count: number): number {
+  let at = start;
+  for (let found = 0, step = 0; found < count && at > 0 && step < 12; step += 1) {
+    const before = sentenceBounds(text, at - 1, 0)[0];
+    if (/\p{L}/u.test(text.slice(before, at))) found += 1;
+    at = before;
+  }
+  return at;
+}
+
 /** The clause around a match: from the comma before it to the comma after it. */
 function clauseAround(text: string, index: number, end: number): string {
   const before =
@@ -551,8 +574,9 @@ function firstSign(rule: Rule, text: string): { index: number; length: number } 
       if (!last.fits) continue;
     }
     if (rule.honest) {
-      const sentence = text.slice(...sentenceBounds(text, sign.index, sign.length));
-      if (rule.honest(clauseAround(text, sign.index, end), sentence)) continue;
+      const [start, stop] = sentenceBounds(text, sign.index, sign.length);
+      const context = text.slice(contextStart(text, start, 2), stop);
+      if (rule.honest(match[0], clauseAround(text, sign.index, end), context)) continue;
     }
     const before = clauseBefore(text, sign.index);
     if (
