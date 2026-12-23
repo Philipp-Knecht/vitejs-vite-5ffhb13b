@@ -19,7 +19,7 @@ import {
 import { FileSignature } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiRequestError } from '../../api/client';
-import { useSavePrivateSalePart } from '../../api/queries';
+import { useFetchPrivateSale, useSavePrivateSalePart } from '../../api/queries';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
@@ -39,6 +39,31 @@ const PAYMENT_LABELS = {
 } as const;
 
 const savedAt = formatDateTime;
+const OPEN = 'offen – kreuzt ihr vor der Unterschrift auf dem Papier an';
+
+/**
+ * The seller's part as this form offers it. Anything else (which only the API would take) stays
+ * out of the PDF, so that it holds nothing the buyer has not seen here.
+ */
+const offered = (part: PrivateSaleSellerPart): PrivateSaleSellerPart => ({
+  ...EMPTY_SELLER_PART,
+  party: part.party,
+  make: part.make,
+  model: part.model,
+  vin: part.vin,
+  plate: part.plate,
+  firstRegistration: part.firstRegistration,
+  huUntil: part.huUntil,
+  odometerKm: part.odometerKm,
+  keys: part.keys,
+  answers: part.answers,
+  details: part.details,
+  knownDefects: part.knownDefects,
+  price: part.price,
+  payment: part.payment,
+  handoverDate: part.handoverDate,
+  handoverPlace: part.handoverPlace,
+});
 /** Whole numbers as saved get their thousands separator; anything else stays as typed. */
 const whole = (value: string, format: (value: number) => string) =>
   /^\d+$/.test(value) ? format(Number(value)) : value;
@@ -73,9 +98,15 @@ function PartyFields({
     <fieldset className="sale-contract__group">
       <legend>Deine Angaben</legend>
       <div className="sale-contract__grid">
-        <TextField label="Name, Vorname" maxLength={CONTRACT_LIMITS.line} {...field('name')} />
+        <TextField
+          label="Name, Vorname"
+          autoComplete="name"
+          maxLength={CONTRACT_LIMITS.line}
+          {...field('name')}
+        />
         <TextField
           label="Straße, Hausnummer"
+          autoComplete="street-address"
           maxLength={CONTRACT_LIMITS.line}
           {...field('street')}
         />
@@ -83,12 +114,14 @@ function PartyFields({
         <TextField
           label="Telefon (freiwillig)"
           type="tel"
+          autoComplete="tel"
           maxLength={CONTRACT_LIMITS.short}
           {...field('phone')}
         />
         <TextField
           label="E-Mail (freiwillig)"
           type="email"
+          autoComplete="email"
           maxLength={CONTRACT_LIMITS.line}
           {...field('email')}
         />
@@ -162,8 +195,8 @@ function SellerFields({
       <fieldset className="sale-contract__group">
         <legend>Zustand</legend>
         <p className="field__hint">
-          Was du nicht weißt, lässt du offen oder kreuzt „nicht bekannt“ an. Der Käufer sieht deine
-          Antworten vor der Unterschrift.
+          Weißt du etwas nicht, kreuz „Nicht bekannt“ an. Offen lässt du nur, was ihr erst auf dem
+          Papier ankreuzen wollt. Der Käufer sieht deine Antworten vor der Unterschrift.
         </p>
         {CONTRACT_STATEMENTS.map((statement) => {
           const labels = answerLabels(statement);
@@ -259,6 +292,8 @@ function OwnPart({
   );
   const [checked, setChecked] = useState<Errors | null>(null);
   const [dirty, setDirtyState] = useState(false);
+  // Counts the changes, so that a save does not overwrite what was typed while it was on its way.
+  const edits = useRef(0);
   const setDirty = (next: boolean) => {
     setDirtyState(next);
     onDirty(next);
@@ -279,8 +314,10 @@ function OwnPart({
   }, [dirty]);
 
   const changed = () => {
+    edits.current += 1;
     setDirty(true);
     if (checked) setChecked(null);
+    if (save.isError) save.reset();
   };
   const updateSeller = (change: Partial<PrivateSaleSellerPart>) => {
     changed();
@@ -303,13 +340,20 @@ function OwnPart({
       );
       return;
     }
+    const sent = edits.current;
     save.mutate(values, {
       onSuccess: (saved) => {
+        // Typed meanwhile: that stays, still to be saved.
+        if (edits.current !== sent) return;
         // As stored: e.g. without characters that only make sense on screen.
         if (saved.parts.seller && side === 'seller') setSeller(saved.parts.seller.values);
         if (saved.parts.buyer && side === 'buyer') setBuyer(saved.parts.buyer.values);
         setDirty(false);
-        toast.show('Gespeichert – die andere Seite sieht es jetzt.');
+        toast.show(
+          sale.counterpart === 'joined'
+            ? 'Gespeichert – die andere Seite sieht es jetzt.'
+            : 'Gespeichert – die andere Seite sieht es, sobald sie dabei ist.',
+        );
       },
       onError: () =>
         requestAnimationFrame(() =>
@@ -408,7 +452,9 @@ function OtherPart({ sale }: { sale: PrivateSaleDetail }) {
                 const detail = answer === 'yes' ? seller.details[statement] : '';
                 return [
                   CONTRACT_STATEMENT_TEXTS[statement].text,
-                  answer ? `${answerLabels(statement)[answer]}${detail ? `: ${detail}` : ''}` : '',
+                  answer
+                    ? `${answerLabels(statement)[answer]}${detail ? `: ${detail}` : ''}`
+                    : OPEN,
                 ];
               }),
               ['Weitere bekannte Mängel', seller.knownDefects],
@@ -425,7 +471,8 @@ function OtherPart({ sale }: { sale: PrivateSaleDetail }) {
           />
           <p className="muted">
             Passt etwas nicht, sprecht darüber: Der Verkäufer ändert seinen Vorschlag hier, oder ihr
-            ändert es vor der Unterschrift von Hand im Vertrag.
+            ändert es vor der Unterschrift von Hand im Vertrag – dann in beiden Ausfertigungen, und
+            beide zeichnen die Änderung ab.
           </p>
         </>
       )}
@@ -441,6 +488,7 @@ function ContractPdf({ sale, unsaved }: { sale: PrivateSaleDetail; unsaved: bool
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const side = sale.you;
+  const fetchSale = useFetchPrivateSale(sale.id);
   const close = () => {
     setOpen(false);
     // Not kept: typed in again for the next PDF.
@@ -449,30 +497,41 @@ function ContractPdf({ sale, unsaved }: { sale: PrivateSaleDetail; unsaved: bool
   };
 
   const create = async () => {
-    const empty = { idNumber: '', birthDate: '' };
-    const values = privateSaleContract(
-      sale.parts.seller?.values ?? null,
-      sale.parts.buyer?.values ?? null,
-      side === 'seller' ? { seller: paper, buyer: empty } : { seller: empty, buyer: paper },
-    );
-    const found = validateSaleContract(values);
-    const own = {
-      birthDate: found[`${side}.birthDate`],
-      idNumber: found[`${side}.idNumber`],
-    };
-    if (own.birthDate || own.idNumber) {
-      setErrors(own);
-      return;
-    }
     setBusy(true);
     try {
+      // What both have saved by now, not when this page was loaded.
+      let fresh: PrivateSaleDetail;
+      try {
+        fresh = await fetchSale();
+      } catch {
+        toast.show(
+          'Der aktuelle Stand konnte nicht geladen werden. Prüf deine Verbindung und versuch es noch einmal.',
+        );
+        return;
+      }
+      const empty = { idNumber: '', birthDate: '' };
+      const seller = fresh.parts.seller?.values;
+      const values = privateSaleContract(
+        seller ? offered(seller) : null,
+        fresh.parts.buyer?.values ?? null,
+        side === 'seller' ? { seller: paper, buyer: empty } : { seller: empty, buyer: paper },
+      );
+      const found = validateSaleContract(values);
+      const own = {
+        birthDate: found[`${side}.birthDate`],
+        idNumber: found[`${side}.idNumber`],
+      };
+      if (own.birthDate || own.idNumber) {
+        setErrors(own);
+        return;
+      }
       const [{ buildSaleContractPdf, saleContractFileName }, fonts] = await Promise.all([
         import('../sale-contract/contract-pdf'),
         import('../sale-contract/fonts').then((module) => module.loadContractFonts()),
       ]);
       const stand = (['seller', 'buyer'] as const)
         .map((part) => {
-          const saved = sale.parts[part];
+          const saved = fresh.parts[part];
           return `${SIDE_LABEL[part]}: ${saved ? savedAt(saved.updatedAt) : 'nichts gespeichert'}`;
         })
         .join(' · ');
@@ -524,8 +583,8 @@ function ContractPdf({ sale, unsaved }: { sale: PrivateSaleDetail; unsaved: bool
           )}
           <p>
             Dein Geburtsdatum und deine Ausweisnummer kommen nur in dieses PDF; wir speichern sie
-            nicht. Beides kannst du auch leer lassen und von Hand eintragen. Die Angaben der anderen
-            Seite trägt sie auf dem Papier ein.
+            nicht. Beides kannst du auch leer lassen und von Hand eintragen. Geburtsdatum und
+            Ausweisnummer der anderen Seite trägt sie selbst auf dem Papier ein.
           </p>
           <TextField
             label="Dein Geburtsdatum"

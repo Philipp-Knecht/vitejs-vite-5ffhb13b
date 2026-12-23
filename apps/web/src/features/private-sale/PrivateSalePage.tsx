@@ -358,7 +358,7 @@ function SaleContent({ id }: { id: string }) {
     if (hasStateInvite) void navigate(location.pathname, { replace: true, state: null });
   }, [hasStateInvite, location.pathname, navigate]);
   const valid = isSaleId(id);
-  const sale = usePrivateSale(id, valid);
+  const sale = usePrivateSale(id, valid, { live: true });
   const gone = !valid || (sale.error instanceof ApiRequestError && sale.error.status === 404);
   const access = sale.data?.access;
   const signedIn = Boolean(useMe().data?.user);

@@ -151,7 +151,9 @@ test('each side fills in its part of the contract, and either makes the PDF for 
   await contract.getByLabel('Kaufpreis in Euro').fill('8500');
   await contract.getByLabel('Bar bei der Übergabe').check();
   await contract.getByRole('button', { name: 'Speichern' }).click();
-  await expect(page.getByText('Gespeichert – die andere Seite sieht es jetzt.')).toBeVisible();
+  await expect(
+    page.getByText('Gespeichert – die andere Seite sieht es, sobald sie dabei ist.'),
+  ).toBeVisible();
   await expect(contract.getByRole('status').getByText(/^Gespeichert am /)).toBeVisible();
   await expectAccessible(page);
 
@@ -178,6 +180,10 @@ test('each side fills in its part of the contract, and either makes the PDF for 
   ).toBeVisible();
   await expect(buyerContract.getByText('8.500\u00A0€')).toBeVisible();
   await expect(buyerContract.getByText('123.000 km')).toBeVisible();
+  // Questions the seller left open are shown as such, not left out.
+  await expect(
+    buyerContract.getByText('offen – kreuzt ihr vor der Unterschrift auf dem Papier an'),
+  ).toHaveCount(5);
   await expect(buyerContract.getByText(/^Zuletzt geändert am /)).toBeVisible();
   // The buyer only fills in their own details.
   await expect(buyerContract.getByLabel('Kaufpreis in Euro')).toHaveCount(0);
@@ -208,8 +214,8 @@ test('each side fills in its part of the contract, and either makes the PDF for 
   await expect(dialog.getByLabel('Deine Ausweis- oder Passnummer')).toHaveValue('');
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
 
-  // The seller sees the buyer's details.
-  await page.reload();
+  // The seller's open page shows the buyer's details when it is looked at again.
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
   await expect(contract.getByText('Max Mustermann')).toBeVisible();
   await buyerContext.close();
 });

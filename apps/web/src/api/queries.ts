@@ -37,7 +37,13 @@ import type {
   SaveSearchRequest,
   WithdrawalRequest,
 } from '@kaufcheck/shared';
-import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  QueryClient,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { deleteAllChats } from '../features/chat/chat-store';
 import { clearSaleContractDraft } from '../features/sale-contract/draft';
 import { clearListingTextDraft } from '../features/selling/draft';
@@ -518,12 +524,29 @@ export function usePrivateSales(enabled: boolean) {
 }
 
 /** One sale, for its owner or for the guest whose browser holds the access cookie. */
-export function usePrivateSale(id: string, enabled = true) {
-  return useQuery({
+const privateSaleQuery = (id: string) =>
+  queryOptions({
     queryKey: queryKeys.privateSale(id),
     queryFn: ({ signal }) => api.get<PrivateSaleDetail>(salePath(id), signal),
-    enabled,
   });
+
+/**
+ * One sale with both parts. `live` keeps it current on its own page: the other side may save
+ * meanwhile, so it is loaded again when the tab comes back and every 30 s while it is in view.
+ */
+export function usePrivateSale(id: string, enabled = true, { live = false } = {}) {
+  return useQuery({
+    ...privateSaleQuery(id),
+    enabled,
+    refetchOnWindowFocus: live,
+    refetchInterval: live ? 30_000 : false,
+  });
+}
+
+/** Loads the sale afresh, e.g. right before its contract is printed. */
+export function useFetchPrivateSale(id: string) {
+  const queryClient = useQueryClient();
+  return () => queryClient.fetchQuery({ ...privateSaleQuery(id), staleTime: 0 });
 }
 
 export function useCreatePrivateSale() {
