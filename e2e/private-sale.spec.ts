@@ -582,6 +582,30 @@ test('the seller enters the handover, the buyer confirms it, and the sale is com
   await buyerContext.close();
 });
 
+test('the terms and the privacy policy describe the shared sale, linked before joining', async ({
+  page,
+}) => {
+  await page.goto('/kauf/bedingungen');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Nutzungsbedingungen für den gemeinsamen Kauf' }),
+  ).toBeVisible();
+  await expect(page.getByText(/Wir nehmen nie Geld an/)).toBeVisible();
+  await page.getByRole('link', { name: 'Datenschutzerklärung' }).click();
+  const section = page.getByRole('heading', {
+    level: 2,
+    name: 'Gemeinsamer Kauf (Privatkauf-Begleiter)',
+  });
+  await expect(section).toBeVisible();
+  await expect(page.getByText(/Geburtsdatum und Ausweisnummer speichern wir nicht/)).toBeVisible();
+  await expect(page.getByText('kc_sale', { exact: true })).toBeVisible();
+
+  await registerFromStart(page);
+  await page.goto('/kauf');
+  await expect(
+    page.getByRole('link', { name: 'Nutzungsbedingungen für den gemeinsamen Kauf' }),
+  ).toBeVisible();
+});
+
 test('an incomplete invitation link says so', async ({ page }) => {
   await page.goto('/kauf/einladung#abc');
   await expect(page.getByText('Der Link ist unvollständig')).toBeVisible();

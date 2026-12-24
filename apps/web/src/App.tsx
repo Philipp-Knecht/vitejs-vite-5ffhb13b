@@ -48,6 +48,11 @@ const PrivateSaleInvitePage = lazy(() =>
     default: module.InvitePage,
   })),
 );
+const PrivateSaleTermsPage = lazy(() =>
+  import('./features/private-sale/SaleTermsPage').then((module) => ({
+    default: module.SaleTermsPage,
+  })),
+);
 const TextInputPage = lazy(() =>
   import('./pages/TextInputPage').then((module) => ({ default: module.TextInputPage })),
 );
@@ -238,6 +243,7 @@ export function App({ queryClient }: { queryClient: QueryClient }) {
               <Route path="/meine-angebote" element={<SavedListingsPage />} />
               <Route path="/kauf" element={<PrivateSaleStartPage />} />
               <Route path="/kauf/einladung" element={<PrivateSaleInvitePage />} />
+              <Route path="/kauf/bedingungen" element={<PrivateSaleTermsPage />} />
               <Route path="/kauf/:id" element={<PrivateSalePage />} />
               <Route path="/mein-auto" element={<MyCarPage />} />
               <Route path="/mein-auto/:id/kostenbuch" element={<CarLogPage />} />

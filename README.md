@@ -758,6 +758,14 @@ along, and ticking neither moves the deletion nor counts as activity (`lastActiv
 tell the other side when hidden steps change. Where the contract does not say whether the car was
 still registered, or the seller has left with their part, the buyer's text covers both cases.
 
+Legal texts for the shared sale, drafts until the operator approves them
+(`docs/privatkauf-freigabe.md`): own terms at `/kauf/bedingungen`
+(`packages/shared/src/legal/private-sale-terms.ts`), since the terms of KaufCheck Pro do not cover
+free use, and a section „Gemeinsamer Kauf“ in the privacy policy with the `kc_sale` cookie. Both
+follow the flag like the sale itself: the terms page says the feature is not available yet, and the
+privacy policy shows the section only when `/api/config` reports `features.privateSale`. Creating a
+sale and accepting an invitation name both texts right before the button.
+
 ## Architecture
 
 ```

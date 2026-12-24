@@ -1,3 +1,4 @@
+import { PRIVATE_SALE_TERMS_PATH } from '@kaufcheck/shared';
 import { ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -59,4 +60,9 @@ export function RealLinkNotice() {
       </p>
     </aside>
   );
+}
+
+/** „Nutzungsbedingungen für den gemeinsamen Kauf“ as a link, for the notices before joining. */
+export function SaleTermsLink() {
+  return <Link to={PRIVATE_SALE_TERMS_PATH}>Nutzungsbedingungen für den gemeinsamen Kauf</Link>;
 }
