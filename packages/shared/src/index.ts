@@ -28,6 +28,7 @@ export * from './vehicle-tax';
 export * from './fragment';
 export * from './number-words';
 export * from './sale-contract';
+export * from './sale-message-check';
 export * from './listing-text';
 export * from './car-log';
 export * from './monthly-costs';

@@ -35,6 +35,7 @@ import {
   YOU_DO,
 } from './sale-text';
 import { SaleContractSection } from './SaleContract';
+import { SalePaymentSection } from './SalePayment';
 
 const META = appPageMeta('Gemeinsamer Kauf');
 
@@ -283,6 +284,7 @@ function SaleView({
       )}
 
       <SaleContractSection sale={sale} />
+      <SalePaymentSection sale={sale} />
 
       <section className="sale-steps" aria-labelledby="sale-steps-title">
         <h2 id="sale-steps-title">Die Schritte</h2>
