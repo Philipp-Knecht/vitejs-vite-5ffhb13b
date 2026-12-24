@@ -10,7 +10,7 @@ import { formatDate } from '../../lib/format';
 import { PRIVATE_SALE_CONCEPT_PATH } from '../../pages/concepts/PrivateSaleConceptPage';
 import { appPageMeta } from '../../seo/pages';
 import { usePageMeta } from '../../seo/use-page-meta';
-import { RealLinkNotice, SaleGate, SaleTermsLink } from './SaleShared';
+import { RealLinkNotice, SaleGate, SaleTermsNotice } from './SaleShared';
 import {
   PRIVATE_SALE_PATH,
   privateSalePath,
@@ -111,11 +111,7 @@ function InviteContent({ token }: { token: string }) {
             <Link to="/datenschutz">Datenschutz</Link>).
           </li>
         </ul>
-        <p className="muted">
-          Mit „Einladung annehmen“ gelten die <SaleTermsLink />. Was du einträgst, sieht die andere
-          Seite; was wir speichern und wann wir es löschen, steht in der{' '}
-          <Link to="/datenschutz#gemeinsamer-kauf">Datenschutzerklärung</Link>.
-        </p>
+        <SaleTermsNotice button="Einladung annehmen" seen />
         {accept.isError && (
           <Alert tone="error">
             <p>{errorText(accept.error)}</p>

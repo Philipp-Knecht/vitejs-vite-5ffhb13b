@@ -296,9 +296,14 @@ export class PrivateSaleService {
     if (!isUuid(id)) throw notFound();
     const row = await this.db.privateSale.findUnique({ where: { id } });
     const access = row ? this.accessOf(actor, row, guestToken) : null;
-    // Without access the sale looks the same as one that does not exist.
-    if (!row || !access) throw notFound();
+    // Without access the sale looks the same as one that does not exist; past its deletion
+    // date it is gone, also before the next maintenance run removes it.
+    if (!row || !access || this.expired(row)) throw notFound();
     return { row, access };
+  }
+
+  private expired(row: Pick<SaleRow, 'completedAt' | 'lastActivityAt'>): boolean {
+    return privateSaleDeleteAt(row.completedAt, row.lastActivityAt) <= this.now();
   }
 
   async list(actor: Actor): Promise<PrivateSalesResponse> {
@@ -307,7 +312,10 @@ export class PrivateSaleService {
       where: { ownerId: userId },
       orderBy: { createdAt: 'desc' },
     });
-    return { items: rows.map((row) => this.toDto(row, 'owner')), limit: PRIVATE_SALE_MAX_OPEN };
+    return {
+      items: rows.filter((row) => !this.expired(row)).map((row) => this.toDto(row, 'owner')),
+      limit: PRIVATE_SALE_MAX_OPEN,
+    };
   }
 
   async create(actor: Actor, input: PrivateSaleCreate): Promise<PrivateSaleCreated> {

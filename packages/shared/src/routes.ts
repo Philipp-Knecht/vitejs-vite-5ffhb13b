@@ -61,6 +61,7 @@ const DYNAMIC_ROUTE_PATTERNS: readonly RegExp[] = [
   // Privatkauf-Begleiter (the page says so while it is switched off).
   /^\/kauf$/,
   /^\/kauf\/einladung$/,
+  /^\/kauf\/bedingungen$/,
   /^\/kauf\/[0-9a-f-]{36}$/i,
 ];
 

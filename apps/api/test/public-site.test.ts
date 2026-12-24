@@ -33,6 +33,10 @@ describe('Custom domain', () => {
       expect((await client.get('/modelle/vw-golf', { host: DOMAIN })).statusCode).toBe(200);
       expect((await client.get('/modelle/unbekannt', { host: DOMAIN })).statusCode).toBe(404);
       expect((await client.get('/modelle/../impressum', { host: DOMAIN })).statusCode).toBe(200);
+      // App pages rendered in the browser: the shell with 200, unknown paths with 404.
+      expect((await client.get('/kauf/bedingungen', { host: DOMAIN })).statusCode).toBe(200);
+      expect((await client.get('/kauf/einladung', { host: DOMAIN })).statusCode).toBe(200);
+      expect((await client.get('/kauf/unbekannt', { host: DOMAIN })).statusCode).toBe(404);
     } finally {
       await built.app.close();
     }

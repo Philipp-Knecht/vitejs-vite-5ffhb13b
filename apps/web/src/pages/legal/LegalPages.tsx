@@ -96,8 +96,8 @@ function PrivateSalePrivacy() {
       <ul>
         <li>
           den Namen, den die anlegende Seite dem Kauf gibt (etwa „VW Golf 7“), welche Seite wer ist,
-          wann der Kauf angelegt wurde, bis wann die Einladung gilt und wann die andere Seite
-          beigetreten ist, zuletzt etwas geändert und die Übergabe abgeschlossen wurde;
+          wann der Kauf angelegt wurde, bis wann die Einladung gilt, wann die andere Seite
+          beigetreten ist, wann zuletzt etwas geändert und wann die Übergabe abgeschlossen wurde;
         </li>
         <li>
           den Teil des Kaufvertrags, den jede Seite selbst ausfüllt: Name, Anschrift, Telefonnummer,
@@ -120,33 +120,38 @@ function PrivateSalePrivacy() {
       </ul>
       <p>
         Geburtsdatum und Ausweisnummer speichern wir nicht: Sie kommen nur in das PDF des Vertrags,
-        das dein Browser erstellt. Nach Bank- oder Kartendaten fragen wir nie. Die Einträge liegen
-        in unserer Datenbank (siehe „Hosting“).
+        das dein Browser erstellt. Nach Bank- oder Kartendaten fragen wir im gemeinsamen Kauf nie.
+        Die Einträge liegen in unserer Datenbank (siehe „Hosting“). Was du einträgst, ist
+        freiwillig; was leer bleibt, sieht die andere Seite nicht, und im Vertrag bleibt die Stelle
+        frei. Nur die Übergabe lässt sich ohne bestimmte Angaben nicht festhalten, etwa Datum,
+        Uhrzeit, Kilometerstand und Schlüssel.
       </p>
       <p>
         Beide Seiten sehen den Vertrag, die Fragen und Antworten und die Übergabe. Von den
         abgehakten Schritten sieht die andere Seite nur die, auf die sie wartet – etwa die Meldung
         an die Zulassungsbehörde, nicht die Erstattung der Kfz-Steuer oder „Mein Auto“. Wer den
-        Einladungslink hat, sieht vor dem Beitritt nur den Namen des Kaufs und als welche Seite er
-        eingeladen ist. Eine Einladung gilt {PRIVATE_SALE_INVITE_DAYS} Tage und für eine Person; von
-        ihrem Link speichern wir nur einen Hash.
+        Einladungslink hat, sieht vor dem Beitritt nur den Namen des Kaufs, als welche Seite er
+        eingeladen ist und bis wann die Einladung gilt. Eine Einladung gilt{' '}
+        {PRIVATE_SALE_INVITE_DAYS} Tage und für eine Person; von ihrem Link speichern wir nur einen
+        Hash.
       </p>
       <p>
         Den ganzen Kauf mit allen Einträgen löschen wir {PRIVATE_SALE_DAYS_AFTER_COMPLETION} Tage
         nach dem Abschluss der Übergabe, spätestens aber {PRIVATE_SALE_DAYS_AFTER_ACTIVITY} Tage
-        nach der letzten Änderung durch eine Seite; unser Server prüft das alle sechs Stunden. Wer
+        nach der letzten Änderung durch eine Seite. Ab dann ist er nicht mehr abrufbar; aus der
+        Datenbank entfernt ihn unser Server kurz nach jedem Start und danach alle sechs Stunden. Wer
         den Kauf angelegt hat, kann ihn jederzeit löschen; mit seinem Konto wird der Kauf ebenfalls
         gelöscht.
       </p>
       <p>
         Verlässt die eingeladene Seite den Kauf oder entfernt die anlegende Seite sie (das geht nur
-        bis zur Übergabe), löschen wir, was die eingeladene Seite eingetragen hat: ihren Teil des
-        Vertrags, ihre Fragen oder Antworten und ihre Häkchen. Vor dem Abschluss der Übergabe
-        löschen wir dann auch die Antworten des Verkäufers und die Einträge zur Übergabe. Nach dem
-        Abschluss bleibt die Übergabe – die Einträge des Verkäufers mit seinen Bemerkungen und die
-        Bestätigung des Käufers mit seiner Anmerkung – bis zur Löschung des Kaufs, ebenso die
-        Antworten des Verkäufers, wenn er den Kauf angelegt hat. So können beide Seiten nachweisen,
-        was sie bei der Übergabe festgehalten und bestätigt haben.
+        bis zum Abschluss der Übergabe), löschen wir, was die eingeladene Seite eingetragen hat:
+        ihren Teil des Vertrags, ihre Fragen oder Antworten und ihre Häkchen. Vor dem Abschluss der
+        Übergabe löschen wir dann auch die Antworten des Verkäufers und die Einträge zur Übergabe.
+        Nach dem Abschluss bleibt die Übergabe – die Einträge des Verkäufers mit seinen Bemerkungen
+        und die Bestätigung des Käufers mit seiner Anmerkung – bis zur Löschung des Kaufs, ebenso
+        die Antworten des Verkäufers, wenn er den Kauf angelegt hat. So können beide Seiten
+        nachweisen, was sie bei der Übergabe festgehalten und bestätigt haben.
       </p>
       <p>
         Rechtsgrundlage ist die Bereitstellung des gemeinsamen Kaufs, den du nutzt; dazu gehört,
@@ -199,7 +204,7 @@ export function PrivacyPage() {
       <h2>Grundsatz</h2>
       <p>
         KaufCheck verarbeitet nur die Daten, die für die Prüfung von Inseraten und für dein Konto
-        nötig sind.{' '}
+        {privateSale && ' und für den gemeinsamen Kauf'} nötig sind.{' '}
         {ads
           ? 'Werbung von Google zeigen wir nur, wenn du einwilligst (siehe „Werbung“); wir selbst bilden keine Profile und verkaufen keine Daten.'
           : 'Es gibt keine Werbe-Tracker, keine Profilbildung und keinen Verkauf von Daten.'}
@@ -333,13 +338,15 @@ export function PrivacyPage() {
         </li>
         {privateSale && (
           <li>
-            <strong>kc_sale</strong> – nur wenn du einer Einladung zu einem gemeinsamen Kauf folgst:
-            dein Schlüssel zu genau diesem Kauf, eine zufällige Zeichenfolge, von der wir nur einen
-            Hash speichern. Dein Browser sendet es nur bei Anfragen zu diesem Kauf mit. Es läuft
-            einen Tag nach der Löschfrist des Kaufs ab, die sich mit jeder Änderung verschiebt, und
-            wir löschen es, wenn du den Kauf verlässt. Im lokalen Speicher merkt sich dein Browser
-            dazu die Kennungen der Käufe, denen du beigetreten bist (höchstens 20), damit du sie
-            ohne Konto wiederfindest; verlässt du einen Kauf, entfernen wir seine Kennung dort.
+            <strong>kc_sale</strong> – nur wenn du eine Einladung zu einem gemeinsamen Kauf
+            annimmst: dein Schlüssel zu genau diesem Kauf, eine zufällige Zeichenfolge, von der wir
+            nur einen Hash speichern. Dein Browser sendet es nur bei Anfragen zu diesem Kauf mit. Es
+            läuft einen Tag nach der Löschfrist des Kaufs ab, die sich mit jeder Änderung
+            verschiebt, und wir löschen es, wenn du den Kauf verlässt. Im lokalen Speicher merkt
+            sich dein Browser dazu die Kennungen der Käufe, denen du beigetreten bist (höchstens
+            20), damit du sie ohne Konto wiederfindest; verlässt du einen Kauf, entfernen wir seine
+            Kennung dort. Für beides ist nach § 25 Abs. 2 Nr. 2 TDDDG keine Einwilligung nötig, weil
+            es für den Kauf, dem du beitrittst, unbedingt erforderlich ist.
           </li>
         )}
         <li>
@@ -372,9 +379,12 @@ export function PrivacyPage() {
           Verarbeitung ist Art. 6 Abs. 1 lit. b DSGVO.
         </li>
         <li>
-          Was du in den Kaufvertrag einträgst, bleibt im geöffneten Browser-Tab: KaufCheck speichert
-          es weder in deinem Browser noch auf unseren Servern und sendet es nirgendwohin; auch das
-          PDF entsteht auf deinem Gerät. Schließt du den Tab, ist alles weg.
+          Was du auf der Seite „Kaufvertrag für den privaten Autokauf“ einträgst, bleibt im
+          geöffneten Browser-Tab: KaufCheck speichert es weder in deinem Browser noch auf unseren
+          Servern und sendet es nirgendwohin; auch das PDF entsteht auf deinem Gerät. Schließt du
+          den Tab, ist alles weg.
+          {privateSale &&
+            ' Im gemeinsamen Kauf speichern wir den Vertrag dagegen auf unseren Servern (siehe „Gemeinsamer Kauf“).'}
         </li>
         <li>
           Ebenso bleibt, was du für einen Inseratstext zum Verkauf deines Autos einträgst, im

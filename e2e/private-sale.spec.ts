@@ -589,7 +589,7 @@ test('the terms and the privacy policy describe the shared sale, linked before j
   await expect(
     page.getByRole('heading', { level: 1, name: 'Nutzungsbedingungen für den gemeinsamen Kauf' }),
   ).toBeVisible();
-  await expect(page.getByText(/Wir nehmen nie Geld an/)).toBeVisible();
+  await expect(page.getByText(/nehmen wir nie Geld an/)).toBeVisible();
   await page.getByRole('link', { name: 'Datenschutzerklärung' }).click();
   const section = page.getByRole('heading', {
     level: 2,

@@ -62,7 +62,23 @@ export function RealLinkNotice() {
   );
 }
 
-/** „Nutzungsbedingungen für den gemeinsamen Kauf“ as a link, for the notices before joining. */
-export function SaleTermsLink() {
-  return <Link to={PRIVATE_SALE_TERMS_PATH}>Nutzungsbedingungen für den gemeinsamen Kauf</Link>;
+/**
+ * The notice right before creating or joining a sale: names the terms and the privacy policy,
+ * both in a new tab, so that nothing entered on the page is lost.
+ */
+export function SaleTermsNotice({ button, seen }: { button: string; seen?: boolean }) {
+  return (
+    <p>
+      Mit „{button}“ gelten die{' '}
+      <Link to={PRIVATE_SALE_TERMS_PATH} target="_blank" rel="noopener">
+        Nutzungsbedingungen für den gemeinsamen Kauf
+      </Link>
+      .{seen && ' Was du einträgst, sieht die andere Seite.'} Was wir speichern und wann wir es
+      löschen, steht in der{' '}
+      <Link to="/datenschutz#gemeinsamer-kauf" target="_blank" rel="noopener">
+        Datenschutzerklärung
+      </Link>
+      .
+    </p>
+  );
 }

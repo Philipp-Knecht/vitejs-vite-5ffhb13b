@@ -3,6 +3,8 @@ import { runMaintenance } from './application/maintenance';
 import { ConfigError, describeConfig, loadConfig } from './config/env';
 
 const MAINTENANCE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+// Also shortly after each start: deploys restart the server more often than every six hours.
+const MAINTENANCE_START_DELAY_MS = 5 * 60 * 1000;
 const REMINDER_INTERVAL_MS = 60 * 60 * 1000;
 const REMINDER_START_DELAY_MS = 2 * 60 * 1000;
 
@@ -39,6 +41,8 @@ async function main(): Promise<void> {
       app.log.error({ op: 'maintenance', err: error }, 'maintenance failed');
     }
   };
+  const maintenanceStart = setTimeout(() => void maintenance(), MAINTENANCE_START_DELAY_MS);
+  maintenanceStart.unref();
   const timer = setInterval(() => void maintenance(), MAINTENANCE_INTERVAL_MS);
   timer.unref();
 
@@ -66,6 +70,7 @@ async function main(): Promise<void> {
 
   const shutdown = (signal: string) => {
     app.log.info({ op: 'shutdown', signal }, 'shutting down');
+    clearTimeout(maintenanceStart);
     clearInterval(timer);
     clearTimeout(reminderStart);
     clearInterval(reminderTimer);

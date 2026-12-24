@@ -90,7 +90,8 @@ describe('terms of the shared private sale', () => {
     expect(text).toContain('Erika Musterfrau, Musterstraße 1, 12345 Musterstadt');
     expect(text).toContain('für KaufCheck Pro gelten für ihn nicht');
     expect(text).toContain('vermitteln keine Käufe');
-    expect(text).toContain('Wir nehmen nie Geld an');
+    expect(text).toContain('Für einen Kauf zwischen euch nehmen wir nie Geld an');
+    expect(text).toContain('über die Kontaktdaten in § 1 Abs. 2 melden');
     expect(text).toContain('https://kaufcheck.example/kauf/');
     // The periods come from the code that deletes.
     expect(text).toContain('30 Tage nach dem Abschluss der Übergabe, spätestens aber 90 Tage');

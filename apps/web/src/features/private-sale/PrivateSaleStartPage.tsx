@@ -11,7 +11,7 @@ import { PageLoading } from '../../components/ui/Spinner';
 import { formatDate } from '../../lib/format';
 import { appPageMeta } from '../../seo/pages';
 import { usePageMeta } from '../../seo/use-page-meta';
-import { RealLinkNotice, SaleGate, SaleTermsLink } from './SaleShared';
+import { RealLinkNotice, SaleGate, SaleTermsNotice } from './SaleShared';
 import { forgetGuestSale, privateSalePath, readGuestSales, YOU_DO } from './sale-text';
 
 const META = appPageMeta('Privatkauf-Begleiter');
@@ -131,11 +131,7 @@ function NewSaleForm() {
           <p>{otherError}</p>
         </Alert>
       )}
-      <p className="muted">
-        Mit „Kauf anlegen und Link erhalten“ gelten die <SaleTermsLink />. Was wir speichern und
-        wann wir es löschen, steht in der{' '}
-        <Link to="/datenschutz#gemeinsamer-kauf">Datenschutzerklärung</Link>.
-      </p>
+      <SaleTermsNotice button="Kauf anlegen und Link erhalten" />
       <div>
         <Button type="submit" variant="primary" loading={create.isPending}>
           Kauf anlegen und Link erhalten

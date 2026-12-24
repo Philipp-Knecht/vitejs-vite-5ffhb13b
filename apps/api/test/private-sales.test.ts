@@ -819,8 +819,19 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
       completedAt: at(29),
       lastActivityAt: at(29),
     });
-    await make('completed long ago', { completedAt: at(31), lastActivityAt: at(2) });
-    await make('inactive', { lastActivityAt: at(91) });
+    const completedLongAgo = await make('completed long ago', {
+      completedAt: at(31),
+      lastActivityAt: at(2),
+    });
+    const inactive = await make('inactive', { lastActivityAt: at(91) });
+
+    // Past the date they are gone at once, also before the maintenance run.
+    for (const sale of [completedLongAgo, inactive])
+      expect((await owner.get(`/api/sales/${sale.id}`)).statusCode).toBe(404);
+    const listed = (await owner.get('/api/sales')).json<{ items: PrivateSaleDto[] }>();
+    expect(listed.items.map((item) => item.id).sort()).toEqual(
+      [recent.id, completedRecently.id].sort(),
+    );
 
     const report = await runMaintenance(db, { now: start, anonRetentionDays: 90 });
     expect(report.privateSales).toBe(2);
