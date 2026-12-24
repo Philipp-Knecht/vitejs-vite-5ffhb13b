@@ -1,27 +1,36 @@
 import { Link } from 'react-router';
+import { useConfig, useHydratedConfig } from '../../api/queries';
 import { ConceptStart } from '../../features/concept/ConceptStart';
+import { PrivateSaleEntry, PrivateSaleSteps } from '../../features/private-sale/PrivateSaleEntry';
 import { GuideLayout, type TocEntry } from '../guides/GuideLayout';
 import { Source } from './Source';
 
 export const PRIVATE_SALE_CONCEPT_PATH = '/privat-kaufen-verkaufen';
 
-const TOC: TocEntry[] = [
+const tocFor = (live: boolean): TocEntry[] => [
   { id: 'ablauf', title: 'Der Ablauf in sechs Schritten' },
   { id: 'bezahlen', title: 'Sicher bezahlen' },
   { id: 'uebergabe', title: 'Die Übergabe' },
   { id: 'danach', title: 'Nach der Übergabe' },
-  { id: 'kauf-raum', title: 'Was wir bauen' },
+  { id: 'kauf-raum', title: live ? 'Der gemeinsame Kauf' : 'Was wir bauen' },
 ];
 
-/** Phase 0 test page: a short guide to the private sale, and the planned shared purchase room. */
+/**
+ * A short guide to the private sale. Until the Privatkauf-Begleiter is on, also the Phase 0
+ * test of the shared purchase room; once it is on, the way into it, and nothing is counted.
+ */
 export function PrivateSaleConceptPage() {
+  // As prerendered (the test) until hydrated; the test counts the visit only once it is known
+  // that it still runs.
+  const live = useHydratedConfig()?.features.privateSale === true;
+  const testRuns = useConfig().data?.features.privateSale === false;
   return (
     <GuideLayout
       path={PRIVATE_SALE_CONCEPT_PATH}
       eyebrow="Privat kaufen und verkaufen"
       title="Auto privat kaufen oder verkaufen – sicher bis zur Ummeldung"
       updated="Dezember 2026"
-      toc={TOC}
+      toc={tocFor(live)}
       ads={false}
       intro={
         <>
@@ -29,24 +38,29 @@ export function PrivateSaleConceptPage() {
             Beim privaten Autokauf klären Käufer und Verkäufer alles selbst. Hier steht kurz, worauf
             ihr beide achten solltet – bis zur Ummeldung.
           </p>
-          <ConceptStart
-            path={PRIVATE_SALE_CONCEPT_PATH}
-            missing="Den gemeinsamen Kauf-Raum"
-            plan={
-              <p>
-                Wir bauen einen <strong>gemeinsamen Kauf-Raum</strong>: Käufer und Verkäufer sollen
-                dort dieselben Fahrzeugdaten, Fragen und Antworten sehen, den Kaufvertrag zusammen
-                ausfüllen und die Übergabe bestätigen. Die andere Seite soll dafür nur einen Link
-                brauchen, kein Konto.
-              </p>
-            }
-            alternatives={[
-              { to: '/inserat-pruefen', title: 'Inserat prüfen' },
-              { to: '/kaufvertrag', title: 'Kaufvertrag mit Übergabeprotokoll' },
-              { to: '/auto-verkaufen', title: 'Ratgeber: Auto privat verkaufen' },
-              { to: '/auto-ummelden', title: 'Ratgeber: Auto ummelden' },
-            ]}
-          />
+          {live ? (
+            <PrivateSaleEntry />
+          ) : (
+            <ConceptStart
+              path={PRIVATE_SALE_CONCEPT_PATH}
+              count={testRuns}
+              missing="Den gemeinsamen Kauf-Raum"
+              plan={
+                <p>
+                  Wir bauen einen <strong>gemeinsamen Kauf-Raum</strong>: Käufer und Verkäufer
+                  sollen dort dieselben Fahrzeugdaten, Fragen und Antworten sehen, den Kaufvertrag
+                  zusammen ausfüllen und die Übergabe bestätigen. Die andere Seite soll dafür nur
+                  einen Link brauchen, kein Konto.
+                </p>
+              }
+              alternatives={[
+                { to: '/inserat-pruefen', title: 'Inserat prüfen' },
+                { to: '/kaufvertrag', title: 'Kaufvertrag mit Übergabeprotokoll' },
+                { to: '/auto-verkaufen', title: 'Ratgeber: Auto privat verkaufen' },
+                { to: '/auto-ummelden', title: 'Ratgeber: Auto ummelden' },
+              ]}
+            />
+          )}
         </>
       }
     >
@@ -144,21 +158,29 @@ export function PrivateSaleConceptPage() {
         </li>
       </ul>
 
-      <h2 id="kauf-raum">Was wir bauen</h2>
-      <p>
-        Der gemeinsame Kauf-Raum soll beide Seiten durch diese Schritte führen. So stellen wir ihn
-        uns vor:
-      </p>
-      <ol>
-        <li>Fahrzeug: Daten aus dem Inserat oder dem Verkaufstext; beide sehen denselben Stand.</li>
-        <li>Fragen: Der Käufer fragt, der Verkäufer antwortet – alles an einem Ort.</li>
-        <li>
-          Vertrag: Jede Seite füllt ihren Teil aus und bestätigt ihn; am Ende gibt es ein PDF.
-        </li>
-        <li>Bezahlung: ein Leitfaden und Hinweise auf bekannte Betrugsmaschen.</li>
-        <li>Übergabe: ein Protokoll, das beide bestätigen.</li>
-        <li>Danach: Erinnerungen an Ummeldung und Meldungen.</li>
-      </ol>
+      <h2 id="kauf-raum">{live ? 'Der gemeinsame Kauf' : 'Was wir bauen'}</h2>
+      {live ? (
+        <PrivateSaleSteps />
+      ) : (
+        <>
+          <p>
+            Der gemeinsame Kauf-Raum soll beide Seiten durch diese Schritte führen. So stellen wir
+            ihn uns vor:
+          </p>
+          <ol>
+            <li>
+              Fahrzeug: Daten aus dem Inserat oder dem Verkaufstext; beide sehen denselben Stand.
+            </li>
+            <li>Fragen: Der Käufer fragt, der Verkäufer antwortet – alles an einem Ort.</li>
+            <li>
+              Vertrag: Jede Seite füllt ihren Teil aus und bestätigt ihn; am Ende gibt es ein PDF.
+            </li>
+            <li>Bezahlung: ein Leitfaden und Hinweise auf bekannte Betrugsmaschen.</li>
+            <li>Übergabe: ein Protokoll, das beide bestätigen.</li>
+            <li>Danach: Erinnerungen an Ummeldung und Meldungen.</li>
+          </ol>
+        </>
+      )}
       <p>
         KaufCheck nimmt dabei nie Geld an, leitet keines weiter und fragt nie nach Bank- oder
         Kartendaten.

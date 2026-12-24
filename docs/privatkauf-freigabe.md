@@ -14,7 +14,13 @@ Schalter erscheinen in Produktion:
 - in der Datenschutzerklärung der Abschnitt „Gemeinsamer Kauf (Privatkauf-Begleiter)“, bei den
   Cookies der Eintrag `kc_sale` und je ein Halbsatz unter „Grundsatz“ und beim Kaufvertrag;
 - vor „Kauf anlegen und Link erhalten“ und vor „Einladung annehmen“ je ein Hinweis mit Links auf
-  beide Texte.
+  beide Texte;
+- auf `/privat-kaufen-verkaufen` statt des Kastens „In Arbeit“ ein Einstieg in den gemeinsamen Kauf
+  und statt „Was wir bauen“ ein Abschnitt „Der gemeinsame Kauf“; Aufrufe und Klicks zählt die Seite
+  dann nicht mehr, und die Datenschutzerklärung beschreibt diese Zählung unter „Nutzungsstatistik“
+  in der Vergangenheit. Die Zahlen der Testseite unter `/betreiber/zahlen` bleiben danach stehen.
+  Die vorgerenderte Fassung der Seite, die etwa Link-Vorschauen ohne JavaScript zeigen, behält den
+  Kasten „In Arbeit“; im Browser wechselt er, sobald die Seite geladen ist.
 
 Die AGB für KaufCheck Pro bleiben unverändert. Sie gelten nach ihrem § 1 Abs. 4 nicht für die
 kostenlose Nutzung; deshalb hat der gemeinsame Kauf eigene Nutzungsbedingungen.
@@ -313,9 +319,10 @@ Angaben einträgt, sagt ihnen am besten, dass sie hier stehen.
 
 ### Datenschutzerklärung: geänderte Absätze
 
-Mit dem Schalter lauten „Grundsatz“ und der Eintrag zum Kaufvertrag unter „Cookies und lokaler
-Speicher“ so (neu ist jeweils der Teil zum gemeinsamen Kauf; die übrigen Sätze unter „Grundsatz“
-hängen davon ab, ob Werbung und Affiliate-Links eingeschaltet sind):
+Mit dem Schalter lauten „Grundsatz“, der Eintrag zum Kaufvertrag unter „Cookies und lokaler
+Speicher“ und „Nutzungsstatistik“ so (neu ist jeweils der Teil zum gemeinsamen Kauf; die übrigen
+Sätze unter „Grundsatz“ hängen davon ab, ob Werbung und Affiliate-Links eingeschaltet sind,
+„Nutzungsstatistik“ davon, ob die Statistik eingeschaltet ist):
 
 - KaufCheck verarbeitet nur die Daten, die für die Prüfung von Inseraten, für dein Konto und für den
   gemeinsamen Kauf nötig sind. Es gibt keine Werbe-Tracker, keine Profilbildung und keinen Verkauf
@@ -325,3 +332,13 @@ hängen davon ab, ob Werbung und Affiliate-Links eingeschaltet sind):
   Browser-Tab: KaufCheck speichert es weder in deinem Browser noch auf unseren Servern und sendet es
   nirgendwohin; auch das PDF entsteht auf deinem Gerät. Schließt du den Tab, ist alles weg. Im
   gemeinsamen Kauf speichern wir den Vertrag dagegen auf unseren Servern (siehe „Gemeinsamer Kauf“).
+- Um KaufCheck zu verbessern, zählen wir einzelne Ereignisse, etwa „Prüfung gestartet“ oder „Fragen
+  kopiert“. Gespeichert werden nur der Name des Ereignisses, wenige feste Merkmale (zum Beispiel die
+  Art der Eingabe) und der Zeitpunkt – ohne Kennungen, IP-Adressen oder Cookies. Auf der Seite „Auto
+  privat kaufen oder verkaufen“ haben wir so, solange sie eine Testseite war, den Aufruf und den
+  Klick auf „Starten“ gezählt, mit der Seite und dem Kanal, den der Link nennt (etwa „forum“; ohne
+  Angabe „direkt“). Beim Akku-Lotsen zählen wir nur, dass er genutzt wurde und ob du die Fragen
+  kopierst; was du dort eingibst, bleibt in deinem Browser. Sendet dein Browser „Do Not Track“ oder
+  „Global Privacy Control“, zählen wir nichts. Die Ereignisse löschen wir nach spätestens 400 Tagen.
+  Rechtsgrundlage ist unser berechtigtes Interesse an einem funktionierenden Angebot und daran, es
+  nach dem Bedarf weiterzuentwickeln (Art. 6 Abs. 1 lit. f DSGVO).
