@@ -177,6 +177,10 @@ function NavigationEffects() {
     if (!before) {
       // A full page load: the browser scrolls to a section that is in the HTML already; one
       // rendered later (e.g. once the configuration has loaded) is shown when it appears.
+      // Not on a reload or back/forward: the browser restores the position there.
+      const load = performance.getEntriesByType?.('navigation')[0] as
+        PerformanceNavigationTiming | undefined;
+      if (load && load.type !== 'navigate') return;
       const id = fragmentId(hash);
       if (id && !document.getElementById(id)) return scrollToSection(id, { pageLoad: true });
       return;

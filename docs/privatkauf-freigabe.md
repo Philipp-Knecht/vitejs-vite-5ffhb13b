@@ -314,7 +314,8 @@ Angaben einträgt, sagt ihnen am besten, dass sie hier stehen.
 ### Datenschutzerklärung: geänderte Absätze
 
 Mit dem Schalter lauten „Grundsatz“ und der Eintrag zum Kaufvertrag unter „Cookies und lokaler
-Speicher“ so (neu ist jeweils der Teil zum gemeinsamen Kauf):
+Speicher“ so (neu ist jeweils der Teil zum gemeinsamen Kauf; die übrigen Sätze unter „Grundsatz“
+hängen davon ab, ob Werbung und Affiliate-Links eingeschaltet sind):
 
 - KaufCheck verarbeitet nur die Daten, die für die Prüfung von Inseraten, für dein Konto und für den
   gemeinsamen Kauf nötig sind. Es gibt keine Werbe-Tracker, keine Profilbildung und keinen Verkauf
