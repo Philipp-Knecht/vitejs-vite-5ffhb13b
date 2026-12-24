@@ -72,11 +72,13 @@ export function SaleTermsNotice({ button, seen }: { button: string; seen?: boole
       Mit „{button}“ gelten die{' '}
       <Link to={PRIVATE_SALE_TERMS_PATH} target="_blank" rel="noopener">
         Nutzungsbedingungen für den gemeinsamen Kauf
+        <span className="visually-hidden"> (öffnet in neuem Tab)</span>
       </Link>
       .{seen && ' Was du einträgst, sieht die andere Seite.'} Was wir speichern und wann wir es
       löschen, steht in der{' '}
       <Link to="/datenschutz#gemeinsamer-kauf" target="_blank" rel="noopener">
         Datenschutzerklärung
+        <span className="visually-hidden"> (öffnet in neuem Tab)</span>
       </Link>
       .
     </p>

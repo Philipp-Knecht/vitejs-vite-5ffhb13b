@@ -30,8 +30,9 @@ Diese Punkte sind so gebaut oder formuliert wie beschrieben, rechtlich aber nich
    gelten nicht, wenn wir die Daten nur für den Dienst selbst verarbeiten (§ 327 Abs. 3 mit § 312
    Abs. 1a Satz 2 BGB); so ist es gebaut.
 3. **Einstellen (§ 7 Abs. 3):** Die Bedingungen versprechen eine Ankündigung mindestens 30 Tage
-   vorher, in der Käufe weiter offen bleiben. Das gibt es noch nicht; siehe „Ausschalten nach dem
-   Start“.
+   vorher, in der Käufe weiter offen bleiben, außer ein wichtiger Grund wie eine Sicherheitslücke,
+   Missbrauch oder eine behördliche Anordnung zwingt zu sofortigem Handeln. Die Ankündigung gibt es
+   noch nicht; siehe „Ausschalten nach dem Start“.
 4. **Einbeziehung:** Die Bedingungen werden mit einem Hinweis direkt vor dem Knopf einbezogen, ohne
    Haken zum Ankreuzen. Welche Fassung bei einem Kauf galt, speichern wir nicht.
 5. **Weitere Personen:** Der Verkäufer kann den eingetragenen Halter angeben, jede Seite einen
@@ -78,7 +79,7 @@ Einfach `false` setzen geht technisch, hat nach dem Start aber Folgen:
   Daten noch da sind.
 - Offene Seiten zeigen die Käufe als gelöscht, und Gäste verlieren sie aus der Liste in ihrem
   Browser.
-- Das widerspricht § 7 Abs. 3 der Bedingungen (Ankündigung 30 Tage vorher).
+- Außer im Notfall widerspricht das § 7 Abs. 3 der Bedingungen (Ankündigung 30 Tage vorher).
 
 Soll der Begleiter eingestellt werden, sag mir vorher Bescheid: Dann baue ich zuerst einen
 Auslaufmodus mit Ankündigung im Kauf, ohne neue Käufe, mit lesbaren bestehenden Käufen und
@@ -144,8 +145,9 @@ Betrug.
 Der Link gilt 14 Tage und für eine Person. Die eingeladene Seite braucht kein Konto: Ihr Browser
 erhält beim Beitritt einen Schlüssel, der nur für diesen Kauf und nur in diesem Browser gilt.
 Löschst du dort die Cookies oder wechselst du das Gerät, kommst du nicht mehr in den Kauf; bis zum
-Abschluss der Übergabe kann dich die andere Seite neu einladen, danach nicht mehr. Bewahre das PDF
-des Vertrags deshalb selbst auf.
+Abschluss der Übergabe kann dich die andere Seite neu einladen, danach nicht mehr. Dafür entfernt
+sie dich zuerst; was du eingetragen hast, ist dann gelöscht. Bewahre das PDF des Vertrags deshalb
+selbst auf.
 
 (2) Wer den Link hat, kann beitreten. Gib ihn deshalb nur der anderen Seite des Kaufs. Echte Links
 zu einem Kauf beginnen immer mit https://kaufcheck-app.de/kauf/.
@@ -203,7 +205,8 @@ bleibt bis zur Löschung erhalten.
 
 (3) Stellen wir den gemeinsamen Kauf ein, kündigen wir das mindestens 30 Tage vorher im gemeinsamen
 Kauf an. Bis dahin könnt ihr eure Käufe weiter öffnen, das PDF erstellen und einen Kauf verlassen
-oder löschen.
+oder löschen. Zwingt uns ein wichtiger Grund wie eine Sicherheitslücke, Missbrauch oder eine
+behördliche Anordnung, sofort zu handeln, informieren wir euch, soweit wir können.
 
 (4) Diese Nutzungsbedingungen ändern wir für einen laufenden Kauf nur, wenn du der Änderung
 zustimmst. Ohne deine Zustimmung gelten geänderte Bedingungen nur für neue Käufe.
@@ -263,9 +266,10 @@ kein Konto. Es gelten die Nutzungsbedingungen für den gemeinsamen Kauf. Zu eine
 
 Geburtsdatum und Ausweisnummer speichern wir nicht: Sie kommen nur in das PDF des Vertrags, das dein
 Browser erstellt. Nach Bank- oder Kartendaten fragen wir im gemeinsamen Kauf nie. Die Einträge
-liegen in unserer Datenbank (siehe „Hosting“). Was du einträgst, ist freiwillig; was leer bleibt,
-sieht die andere Seite nicht, und im Vertrag bleibt die Stelle frei. Nur die Übergabe lässt sich
-ohne bestimmte Angaben nicht festhalten, etwa Datum, Uhrzeit, Kilometerstand und Schlüssel.
+liegen in unserer Datenbank (siehe „Hosting“). Bis auf den Namen des Kaufs ist freiwillig, was du
+einträgst; was leer bleibt, sieht die andere Seite nicht, und im Vertrag bleibt die Stelle frei. Nur
+die Übergabe lässt sich ohne bestimmte Angaben nicht festhalten, etwa Datum, Uhrzeit, Kilometerstand
+und Schlüssel.
 
 Beide Seiten sehen den Vertrag, die Fragen und Antworten und die Übergabe. Von den abgehakten
 Schritten sieht die andere Seite nur die, auf die sie wartet – etwa die Meldung an die
@@ -306,3 +310,17 @@ Angaben einträgt, sagt ihnen am besten, dass sie hier stehen.
   (höchstens 20), damit du sie ohne Konto wiederfindest; verlässt du einen Kauf, entfernen wir seine
   Kennung dort. Für beides ist nach § 25 Abs. 2 Nr. 2 TDDDG keine Einwilligung nötig, weil es für
   den Kauf, dem du beitrittst, unbedingt erforderlich ist.
+
+### Datenschutzerklärung: geänderte Absätze
+
+Mit dem Schalter lauten „Grundsatz“ und der Eintrag zum Kaufvertrag unter „Cookies und lokaler
+Speicher“ so (neu ist jeweils der Teil zum gemeinsamen Kauf):
+
+- KaufCheck verarbeitet nur die Daten, die für die Prüfung von Inseraten, für dein Konto und für den
+  gemeinsamen Kauf nötig sind. Es gibt keine Werbe-Tracker, keine Profilbildung und keinen Verkauf
+  von Daten. Was nach dem Klick auf einen Affiliate-Link geschieht, steht unter „Affiliate-Links“.
+  Du musst keine Angaben zu deiner Person machen, um Inserate zu prüfen.
+- Was du auf der Seite „Kaufvertrag für den privaten Autokauf“ einträgst, bleibt im geöffneten
+  Browser-Tab: KaufCheck speichert es weder in deinem Browser noch auf unseren Servern und sendet es
+  nirgendwohin; auch das PDF entsteht auf deinem Gerät. Schließt du den Tab, ist alles weg. Im
+  gemeinsamen Kauf speichern wir den Vertrag dagegen auf unseren Servern (siehe „Gemeinsamer Kauf“).

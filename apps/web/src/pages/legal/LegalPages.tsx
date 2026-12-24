@@ -121,10 +121,10 @@ function PrivateSalePrivacy() {
       <p>
         Geburtsdatum und Ausweisnummer speichern wir nicht: Sie kommen nur in das PDF des Vertrags,
         das dein Browser erstellt. Nach Bank- oder Kartendaten fragen wir im gemeinsamen Kauf nie.
-        Die Einträge liegen in unserer Datenbank (siehe „Hosting“). Was du einträgst, ist
-        freiwillig; was leer bleibt, sieht die andere Seite nicht, und im Vertrag bleibt die Stelle
-        frei. Nur die Übergabe lässt sich ohne bestimmte Angaben nicht festhalten, etwa Datum,
-        Uhrzeit, Kilometerstand und Schlüssel.
+        Die Einträge liegen in unserer Datenbank (siehe „Hosting“). Bis auf den Namen des Kaufs ist
+        freiwillig, was du einträgst; was leer bleibt, sieht die andere Seite nicht, und im Vertrag
+        bleibt die Stelle frei. Nur die Übergabe lässt sich ohne bestimmte Angaben nicht festhalten,
+        etwa Datum, Uhrzeit, Kilometerstand und Schlüssel.
       </p>
       <p>
         Beide Seiten sehen den Vertrag, die Fragen und Antworten und die Übergabe. Von den
@@ -203,8 +203,9 @@ export function PrivacyPage() {
 
       <h2>Grundsatz</h2>
       <p>
-        KaufCheck verarbeitet nur die Daten, die für die Prüfung von Inseraten und für dein Konto
-        {privateSale && ' und für den gemeinsamen Kauf'} nötig sind.{' '}
+        KaufCheck verarbeitet nur die Daten, die für die Prüfung von Inseraten
+        {privateSale ? ', für dein Konto und für den gemeinsamen Kauf' : ' und für dein Konto'}{' '}
+        nötig sind.{' '}
         {ads
           ? 'Werbung von Google zeigen wir nur, wenn du einwilligst (siehe „Werbung“); wir selbst bilden keine Profile und verkaufen keine Daten.'
           : 'Es gibt keine Werbe-Tracker, keine Profilbildung und keinen Verkauf von Daten.'}

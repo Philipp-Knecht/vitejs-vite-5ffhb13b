@@ -67,7 +67,7 @@ export function privateSaleTerms({ operator, siteUrl }: LegalContext): LegalDocu
         heading: '§ 4 Zugang',
         blocks: [
           paragraph(
-            `(1) Wer einen Kauf anlegt, braucht ein KaufCheck-Konto und lädt die andere Seite mit einem Link ein. Der Link gilt ${PRIVATE_SALE_INVITE_DAYS} Tage und für eine Person. Die eingeladene Seite braucht kein Konto: Ihr Browser erhält beim Beitritt einen Schlüssel, der nur für diesen Kauf und nur in diesem Browser gilt. Löschst du dort die Cookies oder wechselst du das Gerät, kommst du nicht mehr in den Kauf; bis zum Abschluss der Übergabe kann dich die andere Seite neu einladen, danach nicht mehr. Bewahre das PDF des Vertrags deshalb selbst auf.`,
+            `(1) Wer einen Kauf anlegt, braucht ein KaufCheck-Konto und lädt die andere Seite mit einem Link ein. Der Link gilt ${PRIVATE_SALE_INVITE_DAYS} Tage und für eine Person. Die eingeladene Seite braucht kein Konto: Ihr Browser erhält beim Beitritt einen Schlüssel, der nur für diesen Kauf und nur in diesem Browser gilt. Löschst du dort die Cookies oder wechselst du das Gerät, kommst du nicht mehr in den Kauf; bis zum Abschluss der Übergabe kann dich die andere Seite neu einladen, danach nicht mehr. Dafür entfernt sie dich zuerst; was du eingetragen hast, ist dann gelöscht. Bewahre das PDF des Vertrags deshalb selbst auf.`,
           ),
           paragraph(
             `(2) Wer den Link hat, kann beitreten. Gib ihn deshalb nur der anderen Seite des Kaufs. Echte Links zu einem Kauf beginnen immer mit ${siteUrl}/kauf/.`,
@@ -128,7 +128,7 @@ export function privateSaleTerms({ operator, siteUrl }: LegalContext): LegalDocu
             '(2) Wir dürfen den gemeinsamen Kauf ändern, wenn es dafür einen triftigen Grund gibt, etwa neue technische Entwicklungen, eine geänderte Rechtslage oder geänderte Bedingungen von Dienstleistern, die wir einsetzen, und wenn die Änderung für dich zumutbar ist. Was ihr schon eingetragen habt, bleibt bis zur Löschung erhalten.',
           ),
           paragraph(
-            '(3) Stellen wir den gemeinsamen Kauf ein, kündigen wir das mindestens 30 Tage vorher im gemeinsamen Kauf an. Bis dahin könnt ihr eure Käufe weiter öffnen, das PDF erstellen und einen Kauf verlassen oder löschen.',
+            '(3) Stellen wir den gemeinsamen Kauf ein, kündigen wir das mindestens 30 Tage vorher im gemeinsamen Kauf an. Bis dahin könnt ihr eure Käufe weiter öffnen, das PDF erstellen und einen Kauf verlassen oder löschen. Zwingt uns ein wichtiger Grund wie eine Sicherheitslücke, Missbrauch oder eine behördliche Anordnung, sofort zu handeln, informieren wir euch, soweit wir können.',
           ),
           paragraph(
             '(4) Diese Nutzungsbedingungen ändern wir für einen laufenden Kauf nur, wenn du der Änderung zustimmst. Ohne deine Zustimmung gelten geänderte Bedingungen nur für neue Käufe.',

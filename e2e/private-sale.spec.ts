@@ -604,6 +604,18 @@ test('the terms and the privacy policy describe the shared sale, linked before j
   await expect(
     page.getByRole('link', { name: 'Nutzungsbedingungen für den gemeinsamen Kauf' }),
   ).toBeVisible();
+  // In a new tab, so nothing entered is lost; the section appears only once the configuration
+  // has loaded, and the page still goes there.
+  const [privacy] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page
+      .getByRole('main')
+      .getByRole('link', { name: /^Datenschutzerklärung/ })
+      .click(),
+  ]);
+  await expect(
+    privacy.getByRole('heading', { level: 2, name: 'Gemeinsamer Kauf (Privatkauf-Begleiter)' }),
+  ).toBeInViewport();
 });
 
 test('an incomplete invitation link says so', async ({ page }) => {

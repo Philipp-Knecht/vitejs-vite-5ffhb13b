@@ -805,6 +805,20 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect((await owner.post('/api/sales', { side: 'seller', label: 'Auto 11' })).statusCode).toBe(
       201,
     );
+    // Nor those past their deletion date, also before the maintenance removes them.
+    expect((await owner.post('/api/sales', { side: 'seller', label: 'Auto 12' })).statusCode).toBe(
+      403,
+    );
+    const second = await built.services.db.privateSale.findFirstOrThrow({
+      where: { ownerId: account.id, completedAt: null },
+    });
+    await built.services.db.privateSale.update({
+      where: { id: second.id },
+      data: { lastActivityAt: new Date(clock.getTime() - 91 * DAY_MS) },
+    });
+    expect((await owner.post('/api/sales', { side: 'seller', label: 'Auto 12' })).statusCode).toBe(
+      201,
+    );
   });
 
   it('deletes sales 30 days after completion, at the latest 90 days after the last change', async () => {

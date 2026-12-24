@@ -141,14 +141,15 @@ function showSection(target: HTMLElement) {
  * yet (a page loaded later), the page starts at the top and jumps to the
  * section once it appears.
  */
-function scrollToSection(id: string): () => void {
+function scrollToSection(id: string, { pageLoad = false } = {}): () => void {
   const find = () => document.getElementById(id);
   const target = find();
   if (target) {
     showSection(target);
     return () => undefined;
   }
-  focusContent();
+  // On a page load the page is at the top already, and the focus stays where the browser put it.
+  if (!pageLoad) focusContent();
   let timeout = 0;
   const observer = new MutationObserver(() => {
     const found = find();
@@ -173,7 +174,13 @@ function NavigationEffects() {
   useEffect(() => {
     const before = previous.current;
     previous.current = { pathname, search, hash };
-    if (!before) return;
+    if (!before) {
+      // A full page load: the browser scrolls to a section that is in the HTML already; one
+      // rendered later (e.g. once the configuration has loaded) is shown when it appears.
+      const id = fragmentId(hash);
+      if (id && !document.getElementById(id)) return scrollToSection(id, { pageLoad: true });
+      return;
+    }
     const samePage = before.pathname === pathname && before.hash === hash;
     // A changed query (e.g. a new search) is handled by the page itself. The same URL again
     // counts only for a link to the current page (replace), not for a resubmitted form (push).

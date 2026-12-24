@@ -10,6 +10,7 @@ import {
   restoreSellerHandover,
   restoreSellerPart,
   sharedSteps,
+  PRIVATE_SALE_DAYS_AFTER_ACTIVITY,
   PRIVATE_SALE_INVITE_DAYS,
   PRIVATE_SALE_MAX_OPEN,
   privateSaleDeleteAt,
@@ -328,7 +329,16 @@ export class PrivateSaleService {
         SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
       // The account was deleted in the meantime.
       if (locked.length === 0) throw signInFirst();
-      const open = await tx.privateSale.count({ where: { ownerId: userId, completedAt: null } });
+      // Not those past their deletion date: they are gone for the owner already.
+      const open = await tx.privateSale.count({
+        where: {
+          ownerId: userId,
+          completedAt: null,
+          lastActivityAt: {
+            gt: new Date(now.getTime() - PRIVATE_SALE_DAYS_AFTER_ACTIVITY * DAY_MS),
+          },
+        },
+      });
       if (open >= PRIVATE_SALE_MAX_OPEN)
         // Not a plan limit: the same for every account.
         throw new AppError('FORBIDDEN', {
