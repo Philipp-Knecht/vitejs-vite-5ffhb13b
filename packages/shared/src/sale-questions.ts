@@ -107,14 +107,16 @@ export const SALE_QUESTION_TEXTS: Record<
   secondWheels: {
     short: 'Zweiter Radsatz',
     text: 'Gehört ein zweiter Satz Räder oder Reifen dazu?',
-    hint: 'Sommer, Winter oder Ganzjahr, und wie alt?',
-    contract: true,
+    hint: 'Was mitverkauft wird, trägst du im Kaufvertrag unter „Mitverkauftes Zubehör“ ein. Sommer, Winter oder Ganzjahr, und wie alt?',
+    // What is sold along belongs in § 6, not in § 3.
+    contract: false,
   },
   batteryReport: {
     short: 'Batteriebericht',
     text: 'Nur bei Elektroautos und Plug-in-Hybriden: Gibt es einen Bericht zum Zustand der Antriebsbatterie?',
     hint: 'Von wann, und mit welchem Ergebnis?',
-    contract: true,
+    // Says whether there is a paper, not how the battery is.
+    contract: false,
   },
   testDrive: {
     short: 'Probefahrt',

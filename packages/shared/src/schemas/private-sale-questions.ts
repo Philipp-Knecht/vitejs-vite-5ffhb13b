@@ -95,26 +95,30 @@ export function restoreReplies(value: unknown): SaleReplies | null {
   ) as SaleReplies;
 }
 
+/** The day of a moment in German time, as YYYY-MM-DD: both sides print the same date. */
+const germanDay = (date: Date) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+
 /**
- * The answers the seller takes into the contract, to questions the buyer still asks, in the
- * order of the list; with the day they were saved (in the browser's time zone). Null if none.
+ * The answers the seller takes into the contract, in the order of the list, with the day
+ * (German time) they were last saved; null if none. Also to questions the buyer took back:
+ * only the seller takes an answer out of the contract again.
  */
 export function contractQuestions(
   questions: PrivateSaleQuestions,
 ): { at: string; items: ContractQuestion[] } | null {
-  const asked = questions.asked?.values ?? [];
   const replies = questions.replies;
   if (!replies) return null;
-  const items = SALE_QUESTIONS.filter((question) => asked.includes(question)).flatMap(
-    (question): ContractQuestion[] => {
-      const { answer, note, inContract } = replies.values[question];
-      return inContract && answer !== '' && SALE_QUESTION_TEXTS[question].contract
-        ? [{ text: SALE_QUESTION_TEXTS[question].text, answer, note }]
-        : [];
-    },
-  );
-  if (items.length === 0) return null;
-  const day = new Date(replies.updatedAt);
-  const at = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-  return { at, items };
+  const items = SALE_QUESTIONS.flatMap((question): ContractQuestion[] => {
+    const { answer, note, inContract } = replies.values[question];
+    return inContract && answer !== '' && SALE_QUESTION_TEXTS[question].contract
+      ? [{ text: SALE_QUESTION_TEXTS[question].text, answer, note }]
+      : [];
+  });
+  return items.length > 0 ? { at: germanDay(new Date(replies.updatedAt)), items } : null;
 }

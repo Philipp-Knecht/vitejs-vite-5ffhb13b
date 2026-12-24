@@ -115,6 +115,7 @@ describe('saleContractBlocks', () => {
             note: ' Radlauf\u202e hinten ',
           },
           { text: 'Funktioniert die Klimaanlage?', answer: 'unknown', note: '' },
+          { text: 'Leuchtet zurzeit eine Warnleuchte?', answer: 'yes', note: '' },
         ],
       },
     });
@@ -127,9 +128,12 @@ describe('saleContractBlocks', () => {
     expect(lead).toBeGreaterThan(heading('§ 3'));
     expect(lead).toBeLessThan(heading('§ 4'));
     const rules = blocks[lead - 1];
-    expect(rules?.kind === 'paragraph' && rules.text).toContain(
-      'gehören zur vereinbarten Beschaffenheit',
+    const rulesText = rules?.kind === 'paragraph' ? rules.text : '';
+    expect(rulesText).toContain(
+      'gehören zur vereinbarten Beschaffenheit, ebenso, was die Anmerkung',
     );
+    expect(rulesText).toContain('keine Beschaffenheitsvereinbarung');
+    expect(rulesText).toContain('meinen den Zustand bei Vertragsschluss');
     expect(blocks[lead + 1]).toEqual({
       kind: 'choice',
       text: 'Ist dem Verkäufer Rost bekannt?',
@@ -137,15 +141,22 @@ describe('saleContractBlocks', () => {
       checked: 0,
       detail: { label: 'Anmerkung', value: 'Radlauf hinten', option: 0 },
     });
-    // Without a note, no line to fill in.
+    // Without a note, no line to fill in, except for a „Ja“, as „Falls ja“ above.
     expect(blocks[lead + 2]).toEqual({
       kind: 'choice',
       text: 'Funktioniert die Klimaanlage?',
       options: ['Ja', 'Nein', 'Weiß nicht'],
       checked: 2,
     });
+    expect(blocks[lead + 3]).toEqual({
+      kind: 'choice',
+      text: 'Leuchtet zurzeit eine Warnleuchte?',
+      options: ['Ja', 'Nein', 'Weiß nicht'],
+      checked: 0,
+      detail: { label: 'Anmerkung', value: '', option: 0 },
+    });
     // Before the known defects, so that the paragraph on stated defects covers them too.
-    expect(blocks[lead + 3]).toMatchObject({
+    expect(blocks[lead + 4]).toMatchObject({
       kind: 'lines',
       label: 'Weitere dem Verkäufer bekannte Mängel und Schäden',
     });

@@ -623,7 +623,14 @@ function ContractPdf({ sale, unsaved }: { sale: PrivateSaleDetail; unsaved: bool
 }
 
 /** The purchase contract of a shared sale: each side fills in its own part (free). */
-export function SaleContractSection({ sale }: { sale: PrivateSaleDetail }) {
+export function SaleContractSection({
+  sale,
+  unsavedElsewhere = false,
+}: {
+  sale: PrivateSaleDetail;
+  /** Something that goes into the contract, e.g. the answers, is not saved yet. */
+  unsavedElsewhere?: boolean;
+}) {
   const other = SIDE_LABEL[otherSide(sale.you)];
   const done = sale.completedAt !== null;
   const ownStored = sale.parts[sale.you];
@@ -655,7 +662,7 @@ export function SaleContractSection({ sale }: { sale: PrivateSaleDetail }) {
       <h3>Der Teil des {other}s</h3>
       <OtherPart sale={sale} />
       <div className="sale-contract-section__pdf">
-        <ContractPdf sale={sale} unsaved={unsaved} />
+        <ContractPdf sale={sale} unsaved={unsaved || unsavedElsewhere} />
         <p className="muted">
           Das PDF entsteht in deinem Browser, mit dem, was beide gespeichert haben. Leere Felder
           füllt ihr von Hand aus.

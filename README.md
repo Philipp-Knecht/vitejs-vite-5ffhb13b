@@ -712,12 +712,15 @@ of the contract. They are stored apart from the contract's parts, in their own c
 the side that leaves or is removed; the seller's answers also go with the buyer they were written
 for, and are only saved while that buyer is there. An answer goes into the contract only if the
 seller ticks „In den Kaufvertrag übernehmen“ (`inContract`; only with an answer, and not for the
-test drive or the inspection, which say nothing about the car). Ticked answers to questions the
-buyer still asks are printed in § 3 of the PDF (`contractQuestions`, `SaleContractValues.questions`)
-with the day they were saved, before the known defects, under a paragraph that treats them like the
-contract's own statements; the buyer sees them marked. The section tells the seller what the tick
-means for liability and that knowingly wrong answers count either way, and tells the buyer that the
-other answers go with the sale.
+second set of wheels, which belongs in § 6, nor for the battery report, the test drive or the
+inspection, which say nothing about the car's condition). Ticked answers are printed in § 3 of the
+PDF (`contractQuestions`, `SaleContractValues.questions`) with the day they were saved (German
+time), before the known defects, under a paragraph that treats answer and note like the contract's
+own statements, as of the contract's conclusion; the buyer sees them marked. A ticked answer stays
+in the contract when the buyer takes the question back: only the seller takes it out, and both see
+it. Unsaved answers make the PDF dialog warn, like an unsaved contract part. The section tells the
+seller what the tick means for liability and that knowingly wrong answers count either way, and
+tells the buyer that the other answers go with the sale.
 
 ## Architecture
 

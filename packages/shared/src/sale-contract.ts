@@ -641,7 +641,7 @@ export function saleContractBlocks(values: SaleContractValues): ContractBlock[] 
     add(
       {
         kind: 'paragraph',
-        text: 'Für die folgenden Antworten des Verkäufers auf Fragen des Käufers gilt dasselbe wie für die Angaben oben: Angaben mit „Ja“ oder „Nein“ gehören zur vereinbarten Beschaffenheit. Fragt eine Frage nur nach dem Wissen des Verkäufers („nach Wissen des Verkäufers“, „dem Verkäufer bekannt“), gibt die Antwort nur wieder, was der Verkäufer weiß. „Weiß nicht“ bedeutet: Der Verkäufer weiß es nicht und macht dazu keine Angabe. Eine Frage nach dem jetzigen Zustand meint den Tag der Antwort.',
+        text: 'Der Verkäufer hat außerdem die folgenden Fragen des Käufers beantwortet und die Antworten in diesen Vertrag übernommen. Antworten mit „Ja“ oder „Nein“ gehören zur vereinbarten Beschaffenheit, ebenso, was die Anmerkung dazu beschreibt. Fragt eine Frage nur nach dem Wissen des Verkäufers („nach Wissen des Verkäufers“, „dem Verkäufer … bekannt“), geben Antwort und Anmerkung nur wieder, was der Verkäufer weiß, wie Angaben „nach Kenntnis des Verkäufers“: Sie sind keine Beschaffenheitsvereinbarung; der Verkäufer muss sie aber nach seinem tatsächlichen Wissen machen. Mängel, die er damit als vorhanden angibt, gehören nach dem Absatz unten trotzdem zur vereinbarten Beschaffenheit. „Weiß nicht“ bedeutet wie „Nicht bekannt“: Der Verkäufer weiß es nicht und macht dazu keine Angabe; eine Anmerkung dazu gibt nur wieder, was er weiß. Fragen nach dem jetzigen Zustand („zurzeit“, „Funktioniert …“) meinen den Zustand bei Vertragsschluss.',
       },
       {
         kind: 'paragraph',
@@ -656,7 +656,8 @@ export function saleContractBlocks(values: SaleContractValues): ContractBlock[] 
         text: question.text,
         options: ['Ja', 'Nein', 'Weiß nicht'],
         checked,
-        ...(note && checked !== null
+        // A „Ja“ without a note gets a line to describe it by hand, as „Falls ja“ above.
+        ...(checked !== null && (note || checked === 0)
           ? { detail: { label: 'Anmerkung', value: note, option: checked } }
           : {}),
       });

@@ -87,41 +87,51 @@ describe('questions in a shared private sale', () => {
       }).success,
     ).toBe(false);
     expect(SALE_QUESTIONS.filter((question) => !SALE_QUESTION_TEXTS[question].contract)).toEqual([
+      'secondWheels',
+      'batteryReport',
       'testDrive',
       'inspection',
     ]);
   });
 
-  it('gives the contract the ticked answers to questions still asked, in the order of the list', () => {
+  it('gives the contract the ticked answers in the order of the list, dated in German time', () => {
     const replies = {
       ...EMPTY_SALE_REPLIES,
       rust: { answer: 'yes' as const, note: 'Radlauf', inContract: true },
       service: { answer: 'no' as const, note: '', inContract: true },
       smoking: { answer: 'no' as const, note: '', inContract: false },
-      pets: { answer: 'unknown' as const, note: '', inContract: true },
+      // Ticked but no answer, or a question that cannot go in: left out.
+      pets: { answer: '' as const, note: 'Hund', inContract: true },
+      testDrive: { answer: 'yes' as const, note: '', inContract: true },
     };
-    const at = new Date(2026, 11, 24, 23, 30).toISOString();
+    // 23:30 UTC is already the next day in Germany: both sides print that day.
+    const at = '2026-12-24T23:30:00.000Z';
+    const expected = {
+      at: '2026-12-25',
+      items: [
+        { text: SALE_QUESTION_TEXTS.service.text, answer: 'no', note: '' },
+        { text: SALE_QUESTION_TEXTS.rust.text, answer: 'yes', note: 'Radlauf' },
+      ],
+    };
     expect(
       contractQuestions({
         asked: { values: ['service', 'rust', 'smoking'], updatedAt: at },
         replies: { values: replies, updatedAt: at },
       }),
-    ).toEqual({
-      at: '2026-12-24',
-      items: [
-        { text: SALE_QUESTION_TEXTS.service.text, answer: 'no', note: '' },
-        { text: SALE_QUESTION_TEXTS.rust.text, answer: 'yes', note: 'Radlauf' },
-      ],
-    });
-    // Nothing ticked, nothing answered or nothing asked: no block in the contract.
+    ).toEqual(expected);
+    // A question the buyer took back stays in the contract: only the seller takes it out.
+    expect(
+      contractQuestions({
+        asked: { values: [], updatedAt: at },
+        replies: { values: replies, updatedAt: at },
+      }),
+    ).toEqual(expected);
+    // Nothing ticked or nothing answered: no block in the contract.
     expect(
       contractQuestions({
         asked: { values: ['smoking'], updatedAt: at },
-        replies: { values: replies, updatedAt: at },
+        replies: { values: { ...EMPTY_SALE_REPLIES, smoking: replies.smoking }, updatedAt: at },
       }),
-    ).toBeNull();
-    expect(
-      contractQuestions({ asked: null, replies: { values: replies, updatedAt: at } }),
     ).toBeNull();
     expect(
       contractQuestions({ asked: { values: ['rust'], updatedAt: at }, replies: null }),
