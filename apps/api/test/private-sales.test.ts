@@ -413,6 +413,13 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect(errorOf(alone).message).toContain('Käufer ist nicht dabei');
     const guest = client();
     expect((await guest.post('/api/sales/invitations/accept', { token })).statusCode).toBe(200);
+    expect(
+      (await guest.put(`/api/sales/${sale.id}/questions`, { asked: ['rust'] })).statusCode,
+    ).toBe(200);
+    const answered = await owner.put(`/api/sales/${sale.id}/questions`, {
+      replies: { rust: { answer: 'no', note: '', inContract: true } },
+    });
+    expect(answered.statusCode, answered.body).toBe(200);
 
     // Nothing to confirm yet.
     const early = await guest.put(`/api/sales/${sale.id}/handover`, {
@@ -430,8 +437,8 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
       [{ date: '2026-02-30' }, 'date'],
       [{ date: '2026-12-25' }, 'date'],
       [{ time: '25:00' }, 'time'],
-      // 16:00 in Germany now; the sale was started the day before.
-      [{ time: '16:01' }, 'time'],
+      // 16:00 in Germany now, give or take 5 minutes; the sale was started the day before.
+      [{ time: '16:06' }, 'time'],
       [{ date: '2026-12-22' }, 'date'],
       [{ keys: '2,5' }, 'keys'],
       [{ odometerKm: '84,5' }, 'odometerKm'],
@@ -538,10 +545,12 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect((await guest.get(`/api/sales/${sale.id}`)).statusCode).toBe(200);
 
     // A buyer who leaves still takes their part of the contract and their questions along, but
-    // the handover both confirmed stays until the sale is deleted.
+    // the seller's answers and the handover both confirmed stay until the sale is deleted.
     expect((await guest.delete(`/api/sales/${sale.id}/guest`)).statusCode).toBe(204);
     const after = (await owner.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
     expect(after.handover).toEqual(done.handover);
+    expect(after.questions.asked).toBeNull();
+    expect(after.questions.replies?.values.rust).toMatchObject({ answer: 'no', inContract: true });
     expect((await guest.get(`/api/sales/${sale.id}`)).statusCode).toBe(404);
     expect(after.completedAt).toBe(done.completedAt);
   });

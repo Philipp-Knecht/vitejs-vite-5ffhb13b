@@ -134,8 +134,9 @@ function SellerHandoverForm({ sale }: { sale: PrivateSaleDetail }) {
   }
   const edits = useRef(0);
   // Date and time as set when the page opened: the moment of confirming, unless changed.
-  const whenChanged = useRef(false);
+  const [whenChanged, setWhenChanged] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const paidBox = useRef<HTMLInputElement>(null);
   useWarnUnsaved(dirty);
   const errors = fieldErrors(save.error);
   const failed = save.error ?? withdraw.error;
@@ -143,7 +144,7 @@ function SellerHandoverForm({ sale }: { sale: PrivateSaleDetail }) {
 
   const update = (change: Partial<Entries>) => {
     edits.current += 1;
-    if ('date' in change || 'time' in change) whenChanged.current = true;
+    if ('date' in change || 'time' in change) setWhenChanged(true);
     setDirty(true);
     if (save.isError) save.reset();
     if (withdraw.isError) withdraw.reset();
@@ -152,8 +153,7 @@ function SellerHandoverForm({ sale }: { sale: PrivateSaleDetail }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (withdraw.isError) withdraw.reset();
-    const sending =
-      stored || whenChanged.current ? entries : { ...entries, ...germanMoment(new Date()) };
+    const sending = stored || whenChanged ? entries : { ...entries, ...germanMoment(new Date()) };
     setEntries(sending);
     const sent = edits.current;
     save.mutate(sending, {
@@ -170,13 +170,16 @@ function SellerHandoverForm({ sale }: { sale: PrivateSaleDetail }) {
   };
   const takeBack = () => {
     if (save.isError) save.reset();
-    // What was entered stays in the form, only no longer confirmed.
+    // What was entered stays in the form, only no longer confirmed. Date and time left as they
+    // were become the moment of confirming again: the real handover comes when the money does.
     edits.current += 1;
     setDirty(true);
     setEntries((current) => ({ ...current, paid: false }));
     withdraw.mutate(undefined, {
-      onSuccess: () =>
-        toast.show('Bestätigung zurückgenommen – der Käufer kann jetzt nichts bestätigen.'),
+      onSuccess: () => {
+        toast.show('Bestätigung zurückgenommen – der Käufer kann jetzt nichts bestätigen.');
+        requestAnimationFrame(() => paidBox.current?.focus());
+      },
     });
   };
 
@@ -193,6 +196,11 @@ function SellerHandoverForm({ sale }: { sale: PrivateSaleDetail }) {
         <TextField
           label="Uhrzeit"
           type="time"
+          hint={
+            stored || whenChanged
+              ? undefined
+              : 'Lässt du Datum und Uhrzeit so, gilt der Moment, in dem du bestätigst'
+          }
           value={entries.time}
           onChange={(event) => update({ time: event.target.value })}
           error={errors.time}
@@ -264,6 +272,7 @@ function SellerHandoverForm({ sale }: { sale: PrivateSaleDetail }) {
           <input
             type="checkbox"
             className="checkbox"
+            ref={paidBox}
             checked={entries.paid}
             onChange={(event) => update({ paid: event.target.checked })}
             aria-invalid={errors.paid ? true : undefined}
@@ -279,7 +288,12 @@ function SellerHandoverForm({ sale }: { sale: PrivateSaleDetail }) {
       </div>
       {otherError && <Alert tone="error">{otherError}</Alert>}
       <div className="sale-part__save">
-        <Button type="submit" variant="primary" loading={save.isPending}>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={save.isPending}
+          disabled={withdraw.isPending}
+        >
           Übergabe bestätigen
         </Button>
         <span className="muted" role="status">
@@ -296,10 +310,16 @@ function SellerHandoverForm({ sale }: { sale: PrivateSaleDetail }) {
         <>
           <p className="muted">
             Änderst du etwas, bestätigst du neu; der Käufer sieht dann die neue Fassung. Fehlt das
-            Geld doch, nimm deine Bestätigung zurück.
+            Geld doch, nimm deine Bestätigung zurück und unterschreib die Quittung nicht. Gib nichts
+            heraus, bis das Geld da ist.
           </p>
           <div>
-            <Button variant="secondary" onClick={takeBack} loading={withdraw.isPending}>
+            <Button
+              variant="secondary"
+              onClick={takeBack}
+              loading={withdraw.isPending}
+              disabled={save.isPending}
+            >
               Bestätigung zurücknehmen
             </Button>
           </div>
@@ -334,8 +354,11 @@ function BuyerConfirmation({
   }
   const form = useRef<HTMLFormElement>(null);
   useWarnUnsaved(note.trim() !== '');
-  const errors = fieldErrors(save.error);
-  const otherError = save.error && Object.keys(errors).length === 0 ? errorText(save.error) : null;
+  // Only what was said about the entries shown: after new ones, a change of them is told below.
+  const sentFor = save.variables && 'version' in save.variables ? save.variables.version : null;
+  const error = sentFor === entries.updatedAt ? save.error : null;
+  const errors = fieldErrors(error);
+  const otherError = error && Object.keys(errors).length === 0 ? errorText(error) : null;
   const withoutBrief = !entries.values.documents.includes('registrationPart2');
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -371,7 +394,8 @@ function BuyerConfirmation({
           <p>
             Ohne die Zulassungsbescheinigung Teil II kannst du das Auto nicht auf dich{' '}
             <Link to="/auto-ummelden">ummelden</Link>. Fehlt sie, kann das Auto zum Beispiel noch
-            bei einer Bank finanziert sein. Bestätige erst, wenn du sie hast.
+            bei einer Bank finanziert sein. Bestätige erst, wenn du sie hast. Hast du sie bekommen,
+            bitte den Verkäufer, sie in der Liste anzukreuzen.
           </p>
         </Alert>
       )}

@@ -144,6 +144,9 @@ const completed = () =>
     message: 'Die Übergabe ist abgeschlossen; ändern lässt sich dieser Kauf nicht mehr.',
   });
 
+/** How far a handover may lie ahead of the server's clock. */
+const CLOCK_TOLERANCE_MS = 5 * 60 * 1000;
+
 /** After the handover both sides stay until the sale is deleted; a guest can still leave. */
 const staysAfterHandover = () =>
   new AppError('FORBIDDEN', {
@@ -425,18 +428,19 @@ export class PrivateSaleService {
     if ('seller' in input) {
       // Entered when it happens: in Germany, not later than now and not before the sale began.
       const { date, time } = input.seller;
-      const today = germanMoment(now);
+      // A few minutes ahead are fine: a device clock that runs a little fast.
+      const latest = germanMoment(new Date(now.getTime() + CLOCK_TOLERANCE_MS));
       const refuse = (field: 'date' | 'time', message: string) =>
         new AppError('VALIDATION_ERROR', {
           message,
           details: { fieldErrors: { [field]: [message] } },
         });
-      if (date > today.date)
+      if (date > latest.date)
         throw refuse(
           'date',
           'Das Datum liegt in der Zukunft. Bestätige die Übergabe, wenn sie war.',
         );
-      if (date === today.date && time > today.time)
+      if (date === latest.date && time > latest.time)
         throw refuse(
           'time',
           'Die Uhrzeit liegt in der Zukunft. Bestätige die Übergabe, wenn sie war.',
@@ -622,8 +626,6 @@ export class PrivateSaleService {
                 buyerPartAt: null,
                 buyerQuestions: Prisma.DbNull,
                 buyerQuestionsAt: null,
-                sellerReplies: Prisma.DbNull,
-                sellerRepliesAt: null,
               }),
           guestTokenHash: null,
           guestJoinedAt: null,
@@ -632,12 +634,14 @@ export class PrivateSaleService {
           lastActivityAt: this.now(),
         },
       }),
-      // Until the buyer confirms, the handover is between the two who are there: without a
-      // guest the seller's entries go. After the completion it stays until the sale is deleted:
-      // that is the record both confirmed.
+      // Until the buyer confirms, the seller's answers and the handover are for the buyer who is
+      // there: without a guest they go. After the completion they stay until the sale is
+      // deleted: that is the record both confirmed.
       this.db.privateSale.updateMany({
         where: { id: row.id, completedAt: null, guestTokenHash: null },
         data: {
+          sellerReplies: Prisma.DbNull,
+          sellerRepliesAt: null,
           sellerHandover: Prisma.DbNull,
           sellerHandoverAt: null,
           buyerHandover: Prisma.DbNull,

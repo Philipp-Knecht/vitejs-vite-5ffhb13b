@@ -205,18 +205,23 @@ function removedText(sale: PrivateSaleDetail, guest: 'other' | 'you'): string {
   const you = guest === 'you';
   const their = you ? 'deine' : 'seine';
   const items = [`${their} Angaben im Kaufvertrag`];
-  // Until the completion the handover entries go with the guest; after it they stay.
+  let kept = 'Die bestätigte Übergabe bleibt';
   if ((you ? sale.you : otherSide(sale.you)) === 'seller') {
     items.push(`${their} Antworten`);
     if (!done && sale.handover.seller) items.push(`${their} Angaben zur Übergabe`);
   } else {
-    items.push(`${their} Fragen`, `${you ? 'die' : 'deine'} Antworten darauf`);
-    // The seller's handover entries were for this buyer.
-    if (!done && sale.handover.seller)
-      items.push(you ? 'die Angaben des Verkäufers zur Übergabe' : 'deine Angaben zur Übergabe');
+    items.push(`${their} Fragen`);
+    // The seller's answers and handover entries were for this buyer: until the completion they
+    // go too, after it they stay.
+    if (done) kept = 'Die Antworten des Verkäufers und die bestätigte Übergabe bleiben';
+    else {
+      items.push(`${you ? 'die' : 'deine'} Antworten darauf`);
+      if (sale.handover.seller)
+        items.push(you ? 'die Angaben des Verkäufers zur Übergabe' : 'deine Angaben zur Übergabe');
+    }
   }
   const list = `${items.slice(0, -1).join(', ')} und ${items[items.length - 1]}`;
-  return `${list.charAt(0).toUpperCase()}${list.slice(1)} werden gelöscht.${done ? ' Die bestätigte Übergabe bleibt, bis der Kauf gelöscht wird.' : ''}`;
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} werden gelöscht.${done ? ` ${kept}, bis der Kauf gelöscht wird.` : ''}`;
 }
 
 function SaleView({
