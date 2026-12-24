@@ -78,6 +78,15 @@ test('a visit and a click on „Starten“ are counted with the channel, nothing
 }) => {
   await sql('DELETE FROM "User" WHERE email = $1', [OPERATOR]);
   await sql('DELETE FROM "AnalyticsEvent"');
+  // As in production until the operator switches the shared sale on: then the test page counts.
+  await page.route('**/api/config', async (route) => {
+    const response = await route.fetch();
+    const config = (await response.json()) as { features: Record<string, unknown> };
+    await route.fulfill({
+      response,
+      json: { ...config, features: { ...config.features, privateSale: false } },
+    });
+  });
 
   // The battery page was a test page until its feature was built: nothing is counted there.
   await page.goto('/e-auto-akku?k=forum');

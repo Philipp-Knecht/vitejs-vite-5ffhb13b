@@ -607,7 +607,10 @@ the test began, against the goal of 300 visits and a 10 % click rate (`CONCEPT_T
 `packages/shared/src/concept-test.ts`). The browser sends these events, so anyone can post them;
 `/api/events` stores them only for a test page and a known channel, and crawlers (user agent) are
 not counted. `/e-auto-akku` was the second test page until 22 December 2026; it now carries the
-battery guide.
+battery guide. Once the shared sale is on (`features.privateSale`), the guide shows a way into it
+(`PrivateSaleEntry`) instead of the test box and its last section describes the shared sale; the
+page then counts nothing. Until the configuration has loaded it shows the test box, as
+prerendered, and counts the visit only once it is known that the test still runs.
 
 **Battery guide (Akku-Lotse).** On `/e-auto-akku`: pick an electric model, enter the first
 registration, the mileage and a stated state of health (SoH). It shows the manufacturer's battery

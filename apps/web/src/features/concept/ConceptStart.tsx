@@ -36,6 +36,7 @@ export function ConceptStart({
   plan,
   missing,
   alternatives,
+  count = true,
 }: {
   path: ConceptPage;
   /** What the feature will do, one or two sentences. */
@@ -43,11 +44,15 @@ export function ConceptStart({
   /** The feature as the object of „… gibt es noch nicht“, e.g. „Den Akku-Lotsen“. */
   missing: string;
   alternatives: ConceptAlternative[];
+  /** False while it is not known yet whether the test still runs: the visit is counted later. */
+  count?: boolean;
 }) {
   const [started, setStarted] = useState(false);
   const done = useRef<HTMLDivElement>(null);
 
-  useEffect(() => countConcept('concept_page_view', path), [path]);
+  useEffect(() => {
+    if (count) countConcept('concept_page_view', path);
+  }, [path, count]);
   useEffect(() => {
     if (started) done.current?.focus();
   }, [started]);

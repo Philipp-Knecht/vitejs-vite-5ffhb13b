@@ -618,6 +618,34 @@ test('the terms and the privacy policy describe the shared sale, linked before j
   ).toBeInViewport();
 });
 
+test('the guide to the private sale leads into the shared sale and counts nothing', async ({
+  page,
+}) => {
+  const counted: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/events')) counted.push(request.postData() ?? '');
+  });
+  await page.goto('/privat-kaufen-verkaufen?k=forum');
+  const start = page.getByRole('link', { name: 'Gemeinsamen Kauf anlegen' });
+  await expect(start).toBeVisible();
+  await expect(page.getByText('In Arbeit', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Starten' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'Der gemeinsame Kauf' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Was wir bauen' })).toHaveCount(0);
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Inhalt' })
+      .getByRole('link', { name: 'Der gemeinsame Kauf' }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Er gilt 14 Tage; die andere Seite braucht kein Konto/),
+  ).toBeVisible();
+  await start.click();
+  await expect(page).toHaveURL(/\/kauf$/);
+  await expect(page.getByRole('link', { name: 'Kostenloses Konto erstellen' })).toBeVisible();
+  expect(counted.filter((body) => body.includes('concept_'))).toEqual([]);
+});
+
 test('an incomplete invitation link says so', async ({ page }) => {
   await page.goto('/kauf/einladung#abc');
   await expect(page.getByText('Der Link ist unvollständig')).toBeVisible();
