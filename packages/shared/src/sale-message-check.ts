@@ -121,7 +121,9 @@ const gap = (n: number, stop = NO) => String.raw`(?:(?!${stop}\b)[\p{L}\p{N}-]+\
  * No word that starts another clause: not „Nimm das Geld mit und ruf mich an“, nor „… mitbringen
  * damit ich ihn dir bestätigen kann“.
  */
-const SAME_CLAUSE = String.raw`(?:${NO}|und|oder|aber|sondern|damit|bevor|wenn|weil|dass|sobald|ob)`;
+const SAME_CLAUSE = String.raw`(?:${NO}|und|oder|aber|sondern|damit|bevor|weil|dass|ob|wenn(?!\s+möglich)|sobald(?!\s+(?:wie|als)\s+möglich))`;
+/** A second verb that acts on the money: „öffnen und bestätigen“ – not „und erhältst dann das Auto“. */
+const AND_MONEY_VERB = String.raw`und\s+(?=bestätig|frei(?:zu|ge)?geb|frei(?:zu|ge)?schalt|ab(?:zu)?ruf|ein(?:zu)?lös|verifizier|an(?:zu)?nehm|entgegen(?:zu)?nehm)`;
 /** The money as the object of the sentence. */
 const THE_MONEY = String.raw`(?:die\s+zahlung|das\s+geld|den\s+betrag|den\s+kaufpreis)`;
 /**
@@ -209,7 +211,8 @@ const TO_SOMEONE = rx(String.raw`(?<!\b(?:von|bei|mit|zu|an)\s+)\b(?:mir|uns)\b`
  * Confirming to someone is agreeing: „Du musst mir nur noch den Kaufpreis bestätigen“.
  */
 function honestConfirm(match: string, clause: string, context: string): boolean {
-  if (HONEST_PLACE.test(clause)) return true;
+  // Confirming in an app, a mail or the banking app is never the honest way.
+  if (HONEST_PLACE.test(clause) && !ANY_CHANNEL.test(clause)) return true;
   if (TO_SOMEONE.test(match) && /bestätig/iu.test(match)) return true;
   if (ASKS.test(clause) && context.trimEnd().endsWith('?')) return true;
   // Not the buyer's own banking app either: the scam asks just that, and the text says so.
@@ -219,6 +222,7 @@ function honestConfirm(match: string, clause: string, context: string): boolean 
 const CHANNEL = String.raw`\b(?:e-?mail|mail|sms|app|link|seite|kleinanzeigen|paypal)\b`;
 /** A place to confirm in, not a way to answer: „in der Kleinanzeigen-App“, not „per E-Mail“. */
 const CONFIRM_PLACE = rx(String.raw`\b(?:app|link|seite|kleinanzeigen|paypal)\b|-app\b`);
+const ANY_CHANNEL = rx(String.raw`${CHANNEL}|-app\b|\b\p{L}*-?banking`);
 
 /** Who else might come for the car. */
 const PERSON = String.raw`(?:fahrer(?:in)?|bote|botin|kurier|mitarbeiter(?:in)?|kollegin|kollegen?|bruder|schwester|cousine?|freund(?:in)?|bekannte[nr]?|vater|mutter|sohn|tochter|onkel|neffe)`;
@@ -246,7 +250,7 @@ const RULES: readonly Rule[] = [
     sources: [...CONFIRM_PAYMENT.sources],
     // Not „die Überweisung freigeben“: that is how the buyer pays.
     pattern: rx(
-      String.raw`${YOU_MUST}${THE_MONEY}\s+${gap(8, SAME_CLAUSE)}(?:und\s+)?(?:${ACTION}|${ACCEPT})`,
+      String.raw`${YOU_MUST}${THE_MONEY}\s+${gap(8, SAME_CLAUSE)}(?:${AND_MONEY_VERB})?(?:${ACTION}|${ACCEPT})`,
     ),
     honest: honestConfirm,
   },
@@ -263,7 +267,7 @@ const RULES: readonly Rule[] = [
     sources: [...CONFIRM_PAYMENT.sources],
     // „Das Geld ist unterwegs, du musst es nur noch freigeben.“
     pattern: rx(
-      String.raw`${YOU_MUST}(?:es|sie)\s+${gap(8, SAME_CLAUSE)}(?:und\s+)?(?:${ACTION}|${ACCEPT})`,
+      String.raw`${YOU_MUST}(?:es|sie)\s+${gap(8, SAME_CLAUSE)}(?:${AND_MONEY_VERB})?(?:${ACTION}|${ACCEPT})`,
     ),
     sentence: rx(MONEY),
     honest: honestConfirm,
@@ -431,6 +435,8 @@ const RULES: readonly Rule[] = [
     pattern: rx([
       String.raw`\b${PERSON}\b[^.!?\n]{0,40}\b(?:ab(?:hol|geholt)\p{L}*|holt\b[^.!?\n]{0,30}\bab\b|holen\b[^.!?\n]{0,30}\bab\b)`,
       // The verb first: „Am Samstag holt mein Fahrer das Auto ab.“
+      // „Bei Abholung durch meinen Fahrer …“
+      String.raw`\babholung\s+durch\s+(?:\p{L}+\s+)?${PERSON}\b`,
       // Not „holt mich mein Bruder ab“, „holen meinen Bruder ab“.
       String.raw`\bhol(?:t|en)\s+(?:(?!(?:mich|dich|uns|euch|meinen|deinen|seinen|ihren|unseren)\b)\p{L}+\s+){0,2}?${PERSON}\b[^.!?\n]{0,40}\bab\b`,
     ]),

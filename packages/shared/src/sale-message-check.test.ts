@@ -185,7 +185,17 @@ describe('the message check of a private sale', () => {
       'Sie müssen die Zahlung nur noch ansehen und freigeben, dann ist das Geld bei Ihnen.',
       'Das Geld ist unterwegs, du musst es nur noch öffnen und annehmen.',
       'Du musst die Zahlung nur noch in der App öffnen und bestätigen.',
+      // The handover, but confirmed in an app; urgency.
+      'Bei Abholung durch meinen Fahrer müssen Sie nur noch die Zahlung in der App bestätigen.',
+      'Bei Abholung musst du nur noch das Geld in deiner Banking-App annehmen.',
+      'Bei der Übergabe musst du die Zahlung nur noch in der Kleinanzeigen-App bestätigen.',
+      'Sie müssen die Zahlung wenn möglich noch heute bestätigen.',
+      'Du musst die Zahlung sobald wie möglich bestätigen.',
     ].map((message): [string, MessageSignalKind] => [message, 'confirmPayment']),
+    [
+      'Bei Abholung durch meinen Fahrer müssen Sie nur noch die Zahlung in der App bestätigen.',
+      'thirdParty',
+    ],
     ['Am Samstag holt mein Fahrer das Auto ab.', 'thirdParty'],
     ['Dann holt mein Bruder das Auto ab.', 'thirdParty'],
     [
@@ -272,6 +282,11 @@ describe('the message check of a private sale', () => {
     'Nimm das Geld mit und ruf mich an, wenn du da bist, oder schreib mir über die App.',
     'Du musst den Betrag am Samstag mitbringen damit ich ihn dir bestätigen kann.',
     'Du musst das Geld bei Abholung nur noch entgegennehmen.',
+    'Sie müssen nur das Geld mitbringen und erhalten dann Fahrzeug und Papiere.',
+    'Du musst nur das Geld mitbringen und erhältst dann die Schlüssel.',
+    'Du musst nur die Zahlung abwarten und erhältst dann das Auto.',
+    'Bei Übergabe musst du das Geld nur noch annehmen.',
+    'Bei der Abholung musst du das Geld nur noch annehmen und nachzählen.',
   ])('finds nothing in „%s“', (message) => {
     expect(kinds(message)).toEqual([]);
   });
