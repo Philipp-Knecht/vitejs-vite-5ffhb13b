@@ -17,6 +17,9 @@ import { createTestApp, errorOf, PASSWORD, resetDatabase, TestClient } from './h
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const tokenOf = (url: string) => new URL(url).hash.slice(1);
+/** The fields a refused request names. */
+const fieldsOf = (response: Parameters<typeof errorOf>[0]) =>
+  Object.keys(errorOf(response).details?.fieldErrors ?? {});
 
 describe('Privatkauf-Begleiter (shared private sale)', () => {
   let built: BuiltApp;
@@ -388,6 +391,179 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     const after = (await owner.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
     expect(after.questions.asked?.values).toEqual(['testDrive']);
     expect(after.questions.replies).toBeNull();
+  });
+
+  it('lets the seller enter the handover and the buyer confirm it, which completes the sale', async () => {
+    const { owner, sale, token } = await ownerWithSale('seller');
+    expect(sale.handover).toEqual({ seller: null, buyer: null });
+    const entries = {
+      date: '2026-12-24',
+      time: '14:30',
+      odometerKm: ' 84.500 ',
+      keys: '2',
+      documents: ['registrationPart2', 'registrationPart1', 'registrationPart2', 'unknown'],
+      remarks: '  Kratzer\u202e an der Stoßstange hinten  ',
+      paid: true,
+    };
+    clock = new Date('2026-12-24T15:00:00Z');
+
+    // Not on their own: the buyer takes part.
+    const alone = await owner.put(`/api/sales/${sale.id}/handover`, entries);
+    expect(alone.statusCode).toBe(403);
+    expect(errorOf(alone).message).toContain('Käufer ist nicht dabei');
+    const guest = client();
+    expect((await guest.post('/api/sales/invitations/accept', { token })).statusCode).toBe(200);
+
+    // Nothing to confirm yet.
+    const early = await guest.put(`/api/sales/${sale.id}/handover`, {
+      version: '',
+      note: '',
+      received: true,
+    });
+    expect(early.statusCode).toBe(403);
+    expect(errorOf(early).message).toContain('noch nicht eingetragen');
+
+    // The seller's checks: paid in full, a real date not in the future, mileage and keys.
+    for (const [change, field] of [
+      [{ paid: false }, 'paid'],
+      [{ paid: undefined }, 'paid'],
+      [{ date: '2026-02-30' }, 'date'],
+      [{ date: '2026-12-25' }, 'date'],
+      [{ time: '25:00' }, 'time'],
+      [{ odometerKm: '84,5' }, 'odometerKm'],
+      [{ odometerKm: '' }, 'odometerKm'],
+      [{ keys: '0' }, 'keys'],
+      [{ remarks: 'a\nb\nc\nd\ne\nf\ng\nh\ni' }, 'remarks'],
+    ] as const) {
+      const refused = await owner.put(`/api/sales/${sale.id}/handover`, { ...entries, ...change });
+      expect(refused.statusCode, JSON.stringify(change)).toBe(400);
+      expect(fieldsOf(refused), JSON.stringify(change)).toEqual([field]);
+    }
+    // The buyer cannot enter the seller's side.
+    expect((await guest.put(`/api/sales/${sale.id}/handover`, entries)).statusCode).toBe(400);
+
+    // Stored as it reads; the buyer sees it.
+    const entered = await owner.put(`/api/sales/${sale.id}/handover`, entries);
+    expect(entered.statusCode, entered.body).toBe(200);
+    const stored = {
+      ...entries,
+      odometerKm: '84.500',
+      documents: ['registrationPart1', 'registrationPart2'],
+      remarks: 'Kratzer an der Stoßstange hinten',
+    };
+    expect(entered.json<PrivateSaleDetail>().handover).toEqual({
+      seller: { values: stored, updatedAt: clock.toISOString() },
+      buyer: null,
+    });
+    expect(entered.json<PrivateSaleDetail>().completedAt).toBeNull();
+    const first = clock.toISOString();
+    const seen = (await guest.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
+    expect(seen.handover.seller?.values).toEqual(stored);
+
+    // The buyer confirms only what they saw: not after the seller changed it.
+    clock = new Date(clock.getTime() + 60 * 1000);
+    expect(
+      (await owner.put(`/api/sales/${sale.id}/handover`, { ...entries, keys: '1' })).statusCode,
+    ).toBe(200);
+    const stale = await guest.put(`/api/sales/${sale.id}/handover`, {
+      version: first,
+      note: '',
+      received: true,
+    });
+    expect(stale.statusCode).toBe(403);
+    expect(errorOf(stale).message).toContain('gerade geändert');
+    const unconfirmed = await guest.put(`/api/sales/${sale.id}/handover`, {
+      version: clock.toISOString(),
+      note: '',
+    });
+    expect(unconfirmed.statusCode).toBe(400);
+    expect(fieldsOf(unconfirmed)).toEqual(['received']);
+
+    // With the buyer's confirmation the sale is completed, and deleted 30 days later.
+    const version = clock.toISOString();
+    clock = new Date(clock.getTime() + 60 * 1000);
+    const confirmed = await guest.put(`/api/sales/${sale.id}/handover`, {
+      version,
+      note: ' Zweiter Schlüssel kommt per Post. ',
+      received: true,
+    });
+    expect(confirmed.statusCode, confirmed.body).toBe(200);
+    const done = confirmed.json<PrivateSaleDetail>();
+    expect(done.completedAt).toBe(clock.toISOString());
+    expect(done.deleteAt).toBe(new Date(clock.getTime() + 30 * DAY_MS).toISOString());
+    expect(done.handover.buyer).toEqual({
+      values: { note: 'Zweiter Schlüssel kommt per Post.' },
+      updatedAt: clock.toISOString(),
+    });
+    expect(done.handover.seller?.values.keys).toBe('1');
+
+    // After that, nothing changes any more.
+    for (const [side, body] of [
+      [owner, entries],
+      [guest, { version, note: '', received: true }],
+    ] as const) {
+      const late = await side.put(`/api/sales/${sale.id}/handover`, body);
+      expect(late.statusCode).toBe(403);
+      expect(errorOf(late).message).toContain('abgeschlossen');
+    }
+    expect((await owner.put(`/api/sales/${sale.id}/part`, EMPTY_SELLER_PART)).statusCode).toBe(403);
+
+    // A buyer who leaves takes their confirmation along; the seller's record stays.
+    expect((await guest.delete(`/api/sales/${sale.id}/guest`)).statusCode).toBe(204);
+    const after = (await owner.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
+    expect(after.handover.buyer).toBeNull();
+    expect(after.handover.seller?.values.keys).toBe('1');
+    expect(after.completedAt).toBe(done.completedAt);
+  });
+
+  it('drops the handover entries with a buyer who leaves before confirming, and lets an owning buyer confirm', async () => {
+    const entries = {
+      date: '2026-12-23',
+      time: '08:00',
+      odometerKm: '120000',
+      keys: '1',
+      documents: [],
+      remarks: '',
+      paid: true,
+    };
+    // The seller's entries were for the buyer who left.
+    const first = await ownerWithSale('seller');
+    const buyer = client();
+    await buyer.post('/api/sales/invitations/accept', { token: first.token });
+    expect(
+      (await first.owner.put(`/api/sales/${first.sale.id}/handover`, entries)).statusCode,
+    ).toBe(200);
+    expect((await first.owner.delete(`/api/sales/${first.sale.id}/guest`)).statusCode).toBe(204);
+    const gone = (await first.owner.get(`/api/sales/${first.sale.id}`)).json<PrivateSaleDetail>();
+    expect(gone.handover).toEqual({ seller: null, buyer: null });
+
+    // A buyer who started the sale confirms what the invited seller entered.
+    const second = await ownerWithSale('buyer');
+    const seller = client();
+    await seller.post('/api/sales/invitations/accept', { token: second.token });
+    const entered = await seller.put(`/api/sales/${second.sale.id}/handover`, entries);
+    expect(entered.statusCode, entered.body).toBe(200);
+    // The seller's own entries go when the seller leaves.
+    expect((await seller.delete(`/api/sales/${second.sale.id}/guest`)).statusCode).toBe(204);
+    const left = await second.owner.put(`/api/sales/${second.sale.id}/handover`, {
+      version: entered.json<PrivateSaleDetail>().handover.seller?.updatedAt,
+      note: '',
+      received: true,
+    });
+    expect(left.statusCode).toBe(403);
+    expect(errorOf(left).message).toContain('Verkäufer ist nicht dabei');
+
+    const third = await ownerWithSale('buyer');
+    const nextSeller = client();
+    await nextSeller.post('/api/sales/invitations/accept', { token: third.token });
+    const saved = await nextSeller.put(`/api/sales/${third.sale.id}/handover`, entries);
+    const confirmed = await third.owner.put(`/api/sales/${third.sale.id}/handover`, {
+      version: saved.json<PrivateSaleDetail>().handover.seller?.updatedAt,
+      note: '',
+      received: true,
+    });
+    expect(confirmed.statusCode, confirmed.body).toBe(200);
+    expect(confirmed.json<PrivateSaleDetail>().completedAt).toBe(clock.toISOString());
   });
 
   it('shows a sale to nobody else', async () => {

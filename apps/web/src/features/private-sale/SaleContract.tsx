@@ -395,7 +395,7 @@ function OwnPart({
   );
 }
 
-function Facts({ rows }: { rows: [string, ReactNode][] }) {
+export function Facts({ rows }: { rows: [string, ReactNode][] }) {
   const filled = rows.filter(([, value]) => value !== '' && value !== null);
   if (filled.length === 0) return <p className="muted">Noch nichts eingetragen.</p>;
   return (

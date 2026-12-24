@@ -2405,3 +2405,25 @@
   justify-items: start;
   margin-top: 12px;
 }
+
+/* Übergabe im gemeinsamen Kauf */
+.sale-handover {
+  margin-block: 24px;
+  display: grid;
+  gap: 12px;
+}
+
+.sale-handover h2,
+.sale-handover p {
+  margin: 0;
+}
+
+.sale-handover__form {
+  display: grid;
+  gap: 16px;
+}
+
+.sale-handover__documents {
+  margin: 0;
+  padding-left: 1.2em;
+}

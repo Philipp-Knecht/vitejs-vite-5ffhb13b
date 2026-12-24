@@ -722,6 +722,19 @@ it. Unsaved answers make the PDF dialog warn, like an unsaved contract part. The
 seller what the tick means for liability and that knowingly wrong answers count either way, and
 tells the buyer that the other answers go with the sale.
 
+At the handover, the seller enters on `/kauf/<id>` (`SaleHandover.tsx`) the date and time, the
+mileage read off together, the number of keys, the documents handed over and remarks, and confirms
+having received the price in full; the buyer reads it and confirms receiving the car, the keys and
+those documents, with an optional note of their own. Both go through `PUT /api/sales/<id>/handover`
+(`packages/shared/src/schemas/private-sale-handover.ts`): the seller sends the entries, the buyer `{
+version, note, received }`, where `version` is when the seller last saved the entries the buyer saw.
+Only while both sides are there, with a date not after today (German time); entries changed since
+are refused and shown again. The buyer's confirmation completes the sale (`completedAt`): after that
+nothing can be changed, and the 30-day deletion period starts. Until then the seller's entries go
+with a buyer who leaves or is removed; afterwards each side's entries go only with that side. The
+section asks both to sign the protocol and receipt in the PDF too, as the paper stays when the sale
+is deleted.
+
 ## Architecture
 
 ```

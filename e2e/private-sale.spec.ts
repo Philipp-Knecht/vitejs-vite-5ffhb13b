@@ -406,6 +406,112 @@ test('the payment guide follows the contract, and a message is checked without l
   expect(sent.filter((line) => line.includes('Zebrafink') || line.includes('Samstag'))).toEqual([]);
 });
 
+test('the seller enters the handover, the buyer confirms it, and the sale is completed', async ({
+  page,
+  browser,
+}) => {
+  await registerFromStart(page);
+  const link = await startSale(page, 'Seat Leon');
+  const handover = page.getByRole('region', { name: 'Übergabe', exact: true });
+  await expect(
+    handover.getByText('Sobald der Käufer dabei ist, tragt ihr hier die Übergabe ein.'),
+  ).toBeVisible();
+  // The keys from the contract are the start.
+  const contract = page.getByRole('region', { name: 'Kaufvertrag' });
+  await contract.getByLabel('Zahl der Schlüssel').fill('2');
+  await contract.getByRole('button', { name: 'Speichern' }).click();
+  await expect(contract.getByRole('status').getByText(/^Gespeichert am /)).toBeVisible();
+
+  const buyerContext = await browser.newContext();
+  const buyer = await buyerContext.newPage();
+  await buyer.goto(link);
+  await buyer.getByRole('button', { name: 'Einladung annehmen' }).click();
+  await expect(buyer).toHaveURL(SALE_URL);
+  const buyerHandover = buyer.getByRole('region', { name: 'Übergabe', exact: true });
+  await expect(
+    buyerHandover.getByText(/Sobald der Verkäufer die Übergabe eingetragen hat/),
+  ).toBeVisible();
+
+  // The seller enters it once the price is paid in full.
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(handover.getByLabel('Zahl der übergebenen Schlüssel')).toHaveValue('2');
+  await expect(handover.getByLabel(/Teil II \(Fahrzeugbrief\)/)).not.toBeChecked();
+  await handover.getByLabel('Tachostand bei der Übergabe in km').fill('84.500');
+  await handover.getByLabel(/Teil I \(Fahrzeugschein\)/).check();
+  await handover.getByLabel(/Teil II \(Fahrzeugbrief\)/).check();
+  await handover.getByRole('button', { name: 'Übergabe bestätigen' }).click();
+  await expect(
+    handover.getByText(
+      'Bestätige die Übergabe erst, wenn du den Kaufpreis vollständig erhalten hast.',
+    ),
+  ).toBeVisible();
+  await handover.getByLabel('Ich habe den Kaufpreis vollständig erhalten.').check();
+  await handover.getByRole('button', { name: 'Übergabe bestätigen' }).click();
+  await expect(
+    page.getByText('Übergabe bestätigt – jetzt bestätigt der Käufer den Empfang.'),
+  ).toBeVisible();
+  await expect(handover.getByRole('status').getByText(/^Bestätigt am /)).toBeVisible();
+  await expectAccessible(page);
+
+  // The buyer reads it and confirms receiving it all.
+  await buyer.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(buyerHandover.getByText('84.500 km')).toBeVisible();
+  await expect(buyerHandover.getByText(/Teil II \(Fahrzeugbrief\)/)).toBeVisible();
+  const confirm = buyerHandover.getByRole('button', {
+    name: 'Empfang bestätigen und Kauf abschließen',
+  });
+  await confirm.click();
+  await expect(
+    buyerHandover.getByText(
+      'Bestätige erst, wenn du Auto, Schlüssel und Unterlagen erhalten hast.',
+    ),
+  ).toBeVisible();
+  await expectAccessible(buyer);
+
+  // Only for what the buyer saw: the seller changed it meanwhile.
+  await handover.getByLabel('Zahl der übergebenen Schlüssel').fill('1');
+  await handover.getByRole('button', { name: 'Übergabe bestätigen' }).click();
+  await expect(handover.getByRole('status').getByText(/^Bestätigt am /)).toBeVisible();
+  await buyerHandover
+    .getByLabel('Ich habe das Auto, die Schlüssel und die genannten Unterlagen erhalten.')
+    .check();
+  await confirm.click();
+  await expect(
+    buyerHandover.getByText(/Der Verkäufer hat die Übergabe gerade geändert/),
+  ).toBeVisible();
+  await expect(
+    buyerHandover.getByLabel(
+      'Ich habe das Auto, die Schlüssel und die genannten Unterlagen erhalten.',
+    ),
+  ).not.toBeChecked();
+  await expect(buyerHandover.getByRole('definition').filter({ hasText: /^1$/ })).toBeVisible();
+
+  await buyerHandover
+    .getByLabel('Deine Bemerkung (freiwillig)')
+    .fill('Serviceheft kommt per Post.');
+  await buyerHandover
+    .getByLabel('Ich habe das Auto, die Schlüssel und die genannten Unterlagen erhalten.')
+    .check();
+  await confirm.click();
+  await expect(buyer.getByText('Empfang bestätigt – der Kauf ist abgeschlossen.')).toBeVisible();
+  await expect(buyer.getByText(/^Kauf abgeschlossen am /)).toBeVisible();
+  await expect(
+    buyerHandover.getByText(/Der Käufer hat den Empfang am .* bestätigt\./),
+  ).toBeVisible();
+  await expect(buyerHandover.getByText('Serviceheft kommt per Post.')).toBeVisible();
+  await expect(buyerHandover.getByRole('button')).toHaveCount(0);
+  await expectAccessible(buyer);
+
+  // Both see it, and nothing can be changed any more.
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByText(/^Kauf abgeschlossen am /)).toBeVisible();
+  await expect(handover.getByRole('button')).toHaveCount(0);
+  await expect(handover.getByText('Serviceheft kommt per Post.')).toBeVisible();
+  await expect(contract.getByRole('button', { name: 'Speichern' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Die andere Seite' })).toBeVisible();
+  await buyerContext.close();
+});
+
 test('an incomplete invitation link says so', async ({ page }) => {
   await page.goto('/kauf/einladung#abc');
   await expect(page.getByText('Der Link ist unvollständig')).toBeVisible();
