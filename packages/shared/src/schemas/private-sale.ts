@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PrivateSalePartsSchema } from './private-sale-contract';
+import { PrivateSaleQuestionsSchema } from './private-sale-questions';
 
 /**
  * Privatkauf-Begleiter: a private car sale that seller and buyer go through
@@ -92,9 +93,10 @@ export const PrivateSaleDtoSchema = z.object({
 });
 export type PrivateSaleDto = z.infer<typeof PrivateSaleDtoSchema>;
 
-/** One sale with what both sides filled in for the contract. */
+/** One sale with what both sides filled in: the contract, the questions and their answers. */
 export const PrivateSaleDetailSchema = PrivateSaleDtoSchema.extend({
   parts: PrivateSalePartsSchema,
+  questions: PrivateSaleQuestionsSchema,
 });
 export type PrivateSaleDetail = z.infer<typeof PrivateSaleDetailSchema>;
 

@@ -1,7 +1,9 @@
 import {
   otherSide,
   privateSalePartErrors,
+  restoreAsked,
   restoreBuyerPart,
+  restoreReplies,
   restoreSellerPart,
   PRIVATE_SALE_INVITE_DAYS,
   PRIVATE_SALE_MAX_OPEN,
@@ -15,6 +17,9 @@ import {
   type PrivateSaleInvitePreview,
   type PrivateSalePart,
   type PrivateSaleParts,
+  type PrivateSaleQuestions,
+  type SaleQuestion,
+  type SaleReplies,
   type PrivateSalesResponse,
   type SaleSide,
 } from '@kaufcheck/shared';
@@ -43,6 +48,10 @@ interface SaleRow {
   sellerPartAt: Date | null;
   buyerPart: Prisma.JsonValue | null;
   buyerPartAt: Date | null;
+  buyerQuestions: Prisma.JsonValue | null;
+  buyerQuestionsAt: Date | null;
+  sellerReplies: Prisma.JsonValue | null;
+  sellerRepliesAt: Date | null;
   lastActivityAt: Date;
   createdAt: Date;
 }
@@ -60,6 +69,30 @@ function partsOf(row: SaleRow): PrivateSaleParts {
       buyer && row.buyerPartAt ? { values: buyer, updatedAt: row.buyerPartAt.toISOString() } : null,
   };
 }
+
+/** The buyer's questions and the seller's answers, as stored. */
+function questionsOf(row: SaleRow): PrivateSaleQuestions {
+  const asked = restoreAsked(row.buyerQuestions);
+  const replies = restoreReplies(row.sellerReplies);
+  return {
+    asked:
+      asked && row.buyerQuestionsAt
+        ? { values: asked, updatedAt: row.buyerQuestionsAt.toISOString() }
+        : null,
+    replies:
+      replies && row.sellerRepliesAt
+        ? { values: replies, updatedAt: row.sellerRepliesAt.toISOString() }
+        : null,
+  };
+}
+
+/** The buyer saves which questions to ask, the seller the answers. */
+export type SaleQuestionsInput = { asked: SaleQuestion[] } | { replies: SaleReplies };
+
+const buyerGone = () =>
+  new AppError('FORBIDDEN', {
+    message: 'Der Käufer ist nicht mehr dabei; deine Antworten sind nicht gespeichert.',
+  });
 
 const completed = () =>
   new AppError('FORBIDDEN', {
@@ -131,7 +164,7 @@ export class PrivateSaleService {
   }
 
   private toDetail(row: SaleRow, access: SaleAccess): PrivateSaleDetail {
-    return { ...this.toDto(row, access), parts: partsOf(row) };
+    return { ...this.toDto(row, access), parts: partsOf(row), questions: questionsOf(row) };
   }
 
   /** A new invitation: the token is returned once, only its hash is stored. */
@@ -269,6 +302,50 @@ export class PrivateSaleService {
     return this.get(actor, id, guestToken);
   }
 
+  /**
+   * Saves the caller's own side of the questions: the buyer which ones to ask, the seller the
+   * answers. `parse` checks the input against the side's schema.
+   */
+  async saveQuestions(
+    actor: Actor,
+    id: string,
+    guestToken: string | undefined,
+    parse: (side: SaleSide) => SaleQuestionsInput,
+  ): Promise<{ sale: PrivateSaleDetail; access: SaleAccess }> {
+    const { row, access } = await this.load(actor, id, guestToken);
+    if (row.completedAt) throw completed();
+    const ownerSide = asSide(row.ownerSide);
+    const side = access === 'owner' ? ownerSide : otherSide(ownerSide);
+    const input = parse(side);
+    // Answers are written for the buyer who is there: they go when the buyer goes, so they are
+    // not saved without a buyer, nor for one who left meanwhile.
+    if ('replies' in input && !row.guestTokenHash) throw buyerGone();
+    const now = this.now();
+    const tiedToGuest = access === 'guest' || 'replies' in input;
+    // Not after the sale was completed, and for a guest only while still the guest.
+    const { count } = await this.db.privateSale.updateMany({
+      where: {
+        id: row.id,
+        completedAt: null,
+        ...(tiedToGuest ? { guestTokenHash: row.guestTokenHash } : {}),
+      },
+      data:
+        'asked' in input
+          ? { buyerQuestions: input.asked, buyerQuestionsAt: now, lastActivityAt: now }
+          : {
+              sellerReplies: input.replies as Prisma.InputJsonValue,
+              sellerRepliesAt: now,
+              lastActivityAt: now,
+            },
+    });
+    if (count === 0) {
+      const { row: current } = await this.load(actor, id, guestToken);
+      if (current.completedAt) throw completed();
+      throw access === 'owner' ? buyerGone() : notFound();
+    }
+    return this.get(actor, id, guestToken);
+  }
+
   /** A new link for the other side; the previous one stops working. */
   async invite(actor: Actor, id: string): Promise<PrivateSaleInvite> {
     const { row, access } = await this.load(actor, id, undefined);
@@ -356,13 +433,26 @@ export class PrivateSaleService {
     const { row, access } = await this.load(actor, id, guestToken);
     const guestSide = otherSide(asSide(row.ownerSide));
     // Removes only the guest that was there when the request came, not one who joined since,
-    // and with them what they filled in.
+    // and with them what they filled in: their part of the contract, their questions or
+    // answers. The seller's answers were written for this buyer, so they go with the buyer.
     await this.db.privateSale.updateMany({
       where: { id: row.id, guestTokenHash: row.guestTokenHash },
       data: {
         ...(guestSide === 'seller'
-          ? { sellerPart: Prisma.DbNull, sellerPartAt: null }
-          : { buyerPart: Prisma.DbNull, buyerPartAt: null }),
+          ? {
+              sellerPart: Prisma.DbNull,
+              sellerPartAt: null,
+              sellerReplies: Prisma.DbNull,
+              sellerRepliesAt: null,
+            }
+          : {
+              buyerPart: Prisma.DbNull,
+              buyerPartAt: null,
+              buyerQuestions: Prisma.DbNull,
+              buyerQuestionsAt: null,
+              sellerReplies: Prisma.DbNull,
+              sellerRepliesAt: null,
+            }),
         guestTokenHash: null,
         guestJoinedAt: null,
         inviteTokenHash: null,

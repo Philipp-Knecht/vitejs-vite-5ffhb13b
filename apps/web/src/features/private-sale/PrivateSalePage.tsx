@@ -36,6 +36,7 @@ import {
 } from './sale-text';
 import { SaleContractSection } from './SaleContract';
 import { SalePaymentSection } from './SalePayment';
+import { SaleQuestionsSection } from './SaleQuestions';
 
 const META = appPageMeta('Gemeinsamer Kauf');
 
@@ -283,6 +284,7 @@ function SaleView({
         </section>
       )}
 
+      <SaleQuestionsSection sale={sale} />
       <SaleContractSection sale={sale} />
       <SalePaymentSection sale={sale} />
 
@@ -329,7 +331,7 @@ function SaleView({
       <Confirm
         open={confirming === 'remove-guest'}
         title={`${other} entfernen?`}
-        text={`Der ${other} kommt dann nicht mehr in diesen Kauf, und die Angaben des ${other}s im Kaufvertrag werden gelöscht. Danach kannst du jemand anderen einladen.`}
+        text={`Der ${other} kommt dann nicht mehr in diesen Kauf. ${sale.you === 'seller' ? 'Seine Angaben im Kaufvertrag, seine Fragen und deine Antworten darauf werden gelöscht.' : 'Seine Angaben im Kaufvertrag und seine Antworten werden gelöscht.'} Danach kannst du jemand anderen einladen.`}
         action={`${other} entfernen`}
         busy={removeGuest.isPending}
         error={removeGuest.error}
@@ -339,7 +341,7 @@ function SaleView({
       <Confirm
         open={confirming === 'leave'}
         title="Kauf verlassen?"
-        text="Du kommst dann nicht mehr in diesen Kauf, und deine Angaben im Kaufvertrag werden gelöscht. Zurück geht es nur mit einem neuen Link der anderen Seite."
+        text={`Du kommst dann nicht mehr in diesen Kauf. ${sale.you === 'buyer' ? 'Deine Angaben im Kaufvertrag, deine Fragen und die Antworten darauf werden gelöscht.' : 'Deine Angaben im Kaufvertrag und deine Antworten werden gelöscht.'} Zurück geht es nur mit einem neuen Link der anderen Seite.`}
         action="Kauf verlassen"
         busy={removeGuest.isPending}
         error={removeGuest.error}

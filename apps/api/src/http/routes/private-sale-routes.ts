@@ -1,7 +1,9 @@
 import {
+  PrivateSaleAskedSchema,
   PrivateSaleBuyerPartSchema,
   PrivateSaleCreateSchema,
   PrivateSaleInviteTokenSchema,
+  PrivateSaleRepliesSchema,
   PrivateSaleSellerPartSchema,
 } from '@kaufcheck/shared';
 import type { FastifyInstance, FastifyReply } from 'fastify';
@@ -96,6 +98,33 @@ export function privateSaleRoutes(app: FastifyInstance, services: Services): voi
           side === 'seller'
             ? parseInput(PrivateSaleSellerPartSchema, request.body)
             : parseInput(PrivateSaleBuyerPartSchema, request.body),
+        );
+        if (access === 'guest' && token)
+          setGuestCookie(reply, sale.id, token, new Date(sale.deleteAt));
+        return sale;
+      } catch (error) {
+        clearIfGone(reply, id, token, error);
+        throw error;
+      }
+    },
+  );
+
+  // The buyer saves which questions to ask, the seller the answers.
+  app.put<{ Params: { id: string } }>(
+    '/api/sales/:id/questions',
+    { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const { id } = request.params;
+      const token = request.cookies[SALE_COOKIE];
+      try {
+        const { sale, access } = await privateSales.saveQuestions(
+          request.actor,
+          id,
+          token,
+          (side) =>
+            side === 'buyer'
+              ? parseInput(PrivateSaleAskedSchema, request.body)
+              : parseInput(PrivateSaleRepliesSchema, request.body),
         );
         if (access === 'guest' && token)
           setGuestCookie(reply, sale.id, token, new Date(sale.deleteAt));
