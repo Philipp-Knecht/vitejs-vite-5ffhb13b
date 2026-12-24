@@ -307,7 +307,7 @@ export function powerErrors(kw: string, ps: string): { powerKw?: string; powerPs
 }
 
 /** A date from an `<input type="date">` (YYYY-MM-DD) that exists. */
-function isDate(value: string): boolean {
+export function isDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));

@@ -1,10 +1,12 @@
 import {
+  BuyerHandoverSchema,
   PrivateSaleAskedSchema,
   PrivateSaleBuyerPartSchema,
   PrivateSaleCreateSchema,
   PrivateSaleInviteTokenSchema,
   PrivateSaleRepliesSchema,
   PrivateSaleSellerPartSchema,
+  SellerHandoverSchema,
 } from '@kaufcheck/shared';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Services } from '../../container';
@@ -126,6 +128,54 @@ export function privateSaleRoutes(app: FastifyInstance, services: Services): voi
               ? parseInput(PrivateSaleAskedSchema, request.body)
               : parseInput(PrivateSaleRepliesSchema, request.body),
         );
+        if (access === 'guest' && token)
+          setGuestCookie(reply, sale.id, token, new Date(sale.deleteAt));
+        return sale;
+      } catch (error) {
+        clearIfGone(reply, id, token, error);
+        throw error;
+      }
+    },
+  );
+
+  // The seller enters the handover, the buyer confirms it; that completes the sale.
+  app.put<{ Params: { id: string } }>(
+    '/api/sales/:id/handover',
+    { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const { id } = request.params;
+      const token = request.cookies[SALE_COOKIE];
+      try {
+        const { sale, access } = await privateSales.saveHandover(
+          request.actor,
+          id,
+          token,
+          (side) => {
+            if (side === 'seller')
+              return { seller: parseInput(SellerHandoverSchema, request.body) };
+            const { version, note } = parseInput(BuyerHandoverSchema, request.body);
+            return { buyer: { version, note } };
+          },
+        );
+        if (access === 'guest' && token)
+          setGuestCookie(reply, sale.id, token, new Date(sale.deleteAt));
+        return sale;
+      } catch (error) {
+        clearIfGone(reply, id, token, error);
+        throw error;
+      }
+    },
+  );
+
+  // The seller takes the handover entries back, e.g. when the money is not there after all.
+  app.delete<{ Params: { id: string } }>(
+    '/api/sales/:id/handover',
+    { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const { id } = request.params;
+      const token = request.cookies[SALE_COOKIE];
+      try {
+        const { sale, access } = await privateSales.withdrawHandover(request.actor, id, token);
         if (access === 'guest' && token)
           setGuestCookie(reply, sale.id, token, new Date(sale.deleteAt));
         return sale;

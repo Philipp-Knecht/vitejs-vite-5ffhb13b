@@ -22,6 +22,8 @@ import type {
   OwnedCarsResponse,
   PublicConfig,
   PrivateSaleAsked,
+  BuyerHandoverInput,
+  SellerHandoverInput,
   PrivateSaleCreate,
   PrivateSaleCreated,
   PrivateSaleDetail,
@@ -614,6 +616,43 @@ export function useSavePrivateSaleQuestions(id: string) {
       queryClient.setQueryData(queryKeys.privateSale(id), sale);
       return queryClient.invalidateQueries({ queryKey: queryKeys.privateSales });
     },
+  });
+}
+
+/**
+ * The handover: the seller sends the entries, the buyer the confirmation of the entries they
+ * saw, which completes the sale. A refused confirmation reloads the sale: the entries changed.
+ */
+export function useSavePrivateSaleHandover(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // Unticked boxes go to the server too: it says what is missing.
+    mutationFn: (
+      input:
+        | (Omit<SellerHandoverInput, 'paid'> & { paid: boolean })
+        | (Omit<BuyerHandoverInput, 'received'> & { received: boolean }),
+    ) => api.put<PrivateSaleDetail>(`${salePath(id)}/handover`, input),
+    onSuccess: async (sale) => {
+      // A reload on its way may have been read before the save: its answer would be older.
+      await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
+      queryClient.setQueryData(queryKeys.privateSale(id), sale);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.privateSales });
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
+  });
+}
+
+/** The seller takes the handover entries back, e.g. when the money is not there after all. */
+export function useWithdrawPrivateSaleHandover(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.delete<PrivateSaleDetail>(`${salePath(id)}/handover`),
+    onSuccess: async (sale) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
+      queryClient.setQueryData(queryKeys.privateSale(id), sale);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.privateSales });
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
   });
 }
 

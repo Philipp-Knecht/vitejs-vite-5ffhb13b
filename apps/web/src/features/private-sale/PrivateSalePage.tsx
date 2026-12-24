@@ -35,6 +35,7 @@ import {
   YOU_DO,
 } from './sale-text';
 import { SaleContractSection } from './SaleContract';
+import { SaleHandoverSection } from './SaleHandover';
 import { SalePaymentSection } from './SalePayment';
 import { SaleQuestionsSection } from './SaleQuestions';
 
@@ -198,6 +199,31 @@ function Confirm({
   );
 }
 
+/** What goes with the guest, said to the owner who removes them or to the guest who leaves. */
+function removedText(sale: PrivateSaleDetail, guest: 'other' | 'you'): string {
+  const done = sale.completedAt !== null;
+  const you = guest === 'you';
+  const their = you ? 'deine' : 'seine';
+  const items = [`${their} Angaben im Kaufvertrag`];
+  let kept = 'Die bestätigte Übergabe bleibt';
+  if ((you ? sale.you : otherSide(sale.you)) === 'seller') {
+    items.push(`${their} Antworten`);
+    if (!done && sale.handover.seller) items.push(`${their} Angaben zur Übergabe`);
+  } else {
+    items.push(`${their} Fragen`);
+    // The seller's answers and handover entries were for this buyer: until the completion they
+    // go too, after it they stay.
+    if (done) kept = 'Die Antworten des Verkäufers und die bestätigte Übergabe bleiben';
+    else {
+      items.push(`${you ? 'die' : 'deine'} Antworten darauf`);
+      if (sale.handover.seller)
+        items.push(you ? 'die Angaben des Verkäufers zur Übergabe' : 'deine Angaben zur Übergabe');
+    }
+  }
+  const list = `${items.slice(0, -1).join(', ')} und ${items[items.length - 1]}`;
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} werden gelöscht.${done ? ` ${kept}, bis der Kauf gelöscht wird.` : ''}`;
+}
+
 function SaleView({
   sale,
   initialInvite,
@@ -213,6 +239,7 @@ function SaleView({
   // Answers not saved yet do not go into the contract: the PDF dialog says so.
   const [answersUnsaved, setAnswersUnsaved] = useState(false);
   const owner = sale.access === 'owner';
+  const done = sale.completedAt !== null;
   const other = SIDE_LABEL[otherSide(sale.you)];
   const close = () => {
     setConfirming(null);
@@ -251,22 +278,44 @@ function SaleView({
         {YOU_DO[sale.you]} ({SIDE_LABEL[sale.you]}).{' '}
         {sale.counterpart === 'joined'
           ? `Der ${other} ist dabei.`
-          : `Der ${other} ist noch nicht dabei.`}
+          : done
+            ? `Der ${other} ist nicht mehr dabei.`
+            : `Der ${other} ist noch nicht dabei.`}
       </p>
+      {sale.completedAt && (
+        <Alert tone="success" title={`Übergabe abgeschlossen am ${formatDate(sale.completedAt)}`}>
+          <p>
+            Der Käufer hat den Empfang bestätigt; ändern lässt sich hier nichts mehr. Am{' '}
+            {formatDate(sale.deleteAt)} löschen wir den Kauf mit allem, was darin steht. Heb den
+            unterschriebenen Kaufvertrag mit Übergabeprotokoll und Quittung gut auf.
+          </p>
+        </Alert>
+      )}
 
-      {owner && sale.counterpart !== 'joined' && <Invitation sale={sale} initial={initialInvite} />}
+      {owner && !done && sale.counterpart !== 'joined' && (
+        <Invitation sale={sale} initial={initialInvite} />
+      )}
       {owner && sale.counterpart === 'joined' && (
         <section className="card sale-counterpart" aria-labelledby="sale-counterpart-title">
           <h2 id="sale-counterpart-title">Die andere Seite</h2>
-          <p>
-            Der {other} ist über deinen Link beigetreten. Soll jemand anderes dabei sein, entfernst
-            du ihn und lädst neu ein.
-          </p>
-          <div>
-            <Button variant="secondary" onClick={() => setConfirming('remove-guest')}>
-              {other} entfernen
-            </Button>
-          </div>
+          {done ? (
+            <p>
+              Der {other} ist über deinen Link beigetreten. Bis zum {formatDate(sale.deleteAt)} seht
+              ihr beide diesen Kauf.
+            </p>
+          ) : (
+            <>
+              <p>
+                Der {other} ist über deinen Link beigetreten. Soll jemand anderes dabei sein,
+                entfernst du ihn und lädst neu ein.
+              </p>
+              <div>
+                <Button variant="secondary" onClick={() => setConfirming('remove-guest')}>
+                  {other} entfernen
+                </Button>
+              </div>
+            </>
+          )}
         </section>
       )}
       {!owner && (
@@ -275,8 +324,9 @@ function SaleView({
           <p>
             Du bist über eine Einladung dabei, ohne Konto. Deshalb kommst du nur in diesem Browser
             wieder hierher: Setz dir am besten ein Lesezeichen. Dein Zugang gilt, solange es den
-            Kauf gibt – zurzeit bis zum {formatDate(sale.deleteAt)}. Schau ab und zu vorbei:
-            Verschiebt sich das Löschdatum, übernimmt dein Browser dabei das spätere.
+            Kauf gibt – {done ? 'bis' : 'zurzeit bis'} zum {formatDate(sale.deleteAt)}.
+            {!done &&
+              ' Schau ab und zu vorbei: Verschiebt sich das Löschdatum, übernimmt dein Browser dabei das spätere.'}
           </p>
           <div>
             <Button variant="secondary" onClick={() => setConfirming('leave')}>
@@ -289,6 +339,7 @@ function SaleView({
       <SaleQuestionsSection sale={sale} onDirty={setAnswersUnsaved} />
       <SaleContractSection sale={sale} unsavedElsewhere={answersUnsaved} />
       <SalePaymentSection sale={sale} />
+      <SaleHandoverSection sale={sale} />
 
       <section className="sale-steps" aria-labelledby="sale-steps-title">
         <h2 id="sale-steps-title">Die Schritte</h2>
@@ -309,7 +360,8 @@ function SaleView({
         <h2 id="sale-retention-title">Wann dieser Kauf gelöscht wird</h2>
         <p>
           Am <strong>{formatDate(sale.deleteAt)}</strong> löschen wir diesen Kauf mit allem, was
-          darin steht: 30 Tage nach dem Abschluss, spätestens 90 Tage nach der letzten Änderung.
+          darin steht: 30 Tage nach der abgeschlossenen Übergabe, spätestens 90 Tage nach der
+          letzten Änderung.
         </p>
         {owner && (
           <div>
@@ -333,7 +385,7 @@ function SaleView({
       <Confirm
         open={confirming === 'remove-guest'}
         title={`${other} entfernen?`}
-        text={`Der ${other} kommt dann nicht mehr in diesen Kauf. ${sale.you === 'seller' ? 'Seine Angaben im Kaufvertrag, seine Fragen und deine Antworten darauf werden gelöscht.' : 'Seine Angaben im Kaufvertrag und seine Antworten werden gelöscht.'} Danach kannst du jemand anderen einladen.`}
+        text={`Der ${other} kommt dann nicht mehr in diesen Kauf. ${removedText(sale, 'other')}${done ? '' : ' Danach kannst du jemand anderen einladen.'}`}
         action={`${other} entfernen`}
         busy={removeGuest.isPending}
         error={removeGuest.error}
@@ -343,7 +395,7 @@ function SaleView({
       <Confirm
         open={confirming === 'leave'}
         title="Kauf verlassen?"
-        text={`Du kommst dann nicht mehr in diesen Kauf. ${sale.you === 'buyer' ? 'Deine Angaben im Kaufvertrag, deine Fragen und die Antworten darauf werden gelöscht.' : 'Deine Angaben im Kaufvertrag und deine Antworten werden gelöscht.'} Zurück geht es nur mit einem neuen Link der anderen Seite.`}
+        text={`Du kommst dann nicht mehr in diesen Kauf. ${removedText(sale, 'you')}${done ? '' : ' Zurück geht es nur mit einem neuen Link der anderen Seite.'}`}
         action="Kauf verlassen"
         busy={removeGuest.isPending}
         error={removeGuest.error}

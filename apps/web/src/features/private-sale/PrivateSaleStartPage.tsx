@@ -29,8 +29,11 @@ function SaleRow({ sale }: { sale: PrivateSaleDto }) {
         {sale.label}
       </Link>
       <span className="muted">
-        {YOU_DO[sale.you]} · {COUNTERPART_STATE[sale.counterpart]} · Löschung am{' '}
-        {formatDate(sale.deleteAt)}
+        {YOU_DO[sale.you]} ·{' '}
+        {sale.completedAt
+          ? `Übergabe abgeschlossen am ${formatDate(sale.completedAt)}`
+          : COUNTERPART_STATE[sale.counterpart]}{' '}
+        · Löschung am {formatDate(sale.deleteAt)}
       </span>
     </li>
   );

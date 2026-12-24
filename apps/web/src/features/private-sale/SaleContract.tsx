@@ -395,7 +395,7 @@ function OwnPart({
   );
 }
 
-function Facts({ rows }: { rows: [string, ReactNode][] }) {
+export function Facts({ rows }: { rows: [string, ReactNode][] }) {
   const filled = rows.filter(([, value]) => value !== '' && value !== null);
   if (filled.length === 0) return <p className="muted">Noch nichts eingetragen.</p>;
   return (
@@ -645,7 +645,7 @@ export function SaleContractSection({
         und unterschreibt beide. Was du hier speicherst, sieht der {other}.
       </p>
       {done ? (
-        <Alert tone="info" title="Dieser Kauf ist abgeschlossen">
+        <Alert tone="info" title="Die Übergabe ist abgeschlossen">
           <p>Die Angaben lassen sich nicht mehr ändern.</p>
         </Alert>
       ) : (
