@@ -430,6 +430,10 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
       [{ date: '2026-02-30' }, 'date'],
       [{ date: '2026-12-25' }, 'date'],
       [{ time: '25:00' }, 'time'],
+      // 16:00 in Germany now; the sale was started the day before.
+      [{ time: '16:01' }, 'time'],
+      [{ date: '2026-12-22' }, 'date'],
+      [{ keys: '2,5' }, 'keys'],
       [{ odometerKm: '84,5' }, 'odometerKm'],
       [{ odometerKm: '' }, 'odometerKm'],
       [{ keys: '0' }, 'keys'],
@@ -447,7 +451,7 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect(entered.statusCode, entered.body).toBe(200);
     const stored = {
       ...entries,
-      odometerKm: '84.500',
+      odometerKm: '84500',
       documents: ['registrationPart1', 'registrationPart2'],
       remarks: 'Kratzer an der Stoßstange hinten',
     };
@@ -459,6 +463,25 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     const first = clock.toISOString();
     const seen = (await guest.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
     expect(seen.handover.seller?.values).toEqual(stored);
+
+    // The seller can take it back, e.g. when the money is not there after all; the buyer cannot.
+    expect((await guest.delete(`/api/sales/${sale.id}/handover`)).statusCode).toBe(403);
+    clock = new Date(clock.getTime() + 60 * 1000);
+    const withdrawn = await owner.delete(`/api/sales/${sale.id}/handover`);
+    expect(withdrawn.statusCode, withdrawn.body).toBe(200);
+    expect(withdrawn.json<PrivateSaleDetail>().handover).toEqual({ seller: null, buyer: null });
+    const nothing = await guest.put(`/api/sales/${sale.id}/handover`, {
+      version: first,
+      note: '',
+      received: true,
+    });
+    expect(errorOf(nothing).message).toContain('noch nicht eingetragen');
+    expect(
+      (await owner.put(`/api/sales/${sale.id}/handover`, { ...entries, odometerKm: '84.500,-' }))
+        .statusCode,
+    ).toBe(200);
+    const again = (await guest.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
+    expect(again.handover.seller?.values.odometerKm).toBe('84500');
 
     // The buyer confirms only what they saw: not after the seller changed it.
     clock = new Date(clock.getTime() + 60 * 1000);
@@ -508,11 +531,18 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     }
     expect((await owner.put(`/api/sales/${sale.id}/part`, EMPTY_SELLER_PART)).statusCode).toBe(403);
 
-    // A buyer who leaves takes their confirmation along; the seller's record stays.
+    // The owner can no longer remove the buyer, only delete the whole sale.
+    const removal = await owner.delete(`/api/sales/${sale.id}/guest`);
+    expect(removal.statusCode).toBe(403);
+    expect(errorOf(removal).message).toContain('nur noch ganz löschen');
+    expect((await guest.get(`/api/sales/${sale.id}`)).statusCode).toBe(200);
+
+    // A buyer who leaves still takes their part of the contract and their questions along, but
+    // the handover both confirmed stays until the sale is deleted.
     expect((await guest.delete(`/api/sales/${sale.id}/guest`)).statusCode).toBe(204);
     const after = (await owner.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
-    expect(after.handover.buyer).toBeNull();
-    expect(after.handover.seller?.values.keys).toBe('1');
+    expect(after.handover).toEqual(done.handover);
+    expect((await guest.get(`/api/sales/${sale.id}`)).statusCode).toBe(404);
     expect(after.completedAt).toBe(done.completedAt);
   });
 

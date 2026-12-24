@@ -642,6 +642,20 @@ export function useSavePrivateSaleHandover(id: string) {
   });
 }
 
+/** The seller takes the handover entries back, e.g. when the money is not there after all. */
+export function useWithdrawPrivateSaleHandover(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.delete<PrivateSaleDetail>(`${salePath(id)}/handover`),
+    onSuccess: async (sale) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
+      queryClient.setQueryData(queryKeys.privateSale(id), sale);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.privateSales });
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
+  });
+}
+
 /** Saves the caller's own part of the contract; the answer is the sale with both parts. */
 export function useSavePrivateSalePart(id: string) {
   const queryClient = useQueryClient();

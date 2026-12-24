@@ -205,20 +205,18 @@ function removedText(sale: PrivateSaleDetail, guest: 'other' | 'you'): string {
   const you = guest === 'you';
   const their = you ? 'deine' : 'seine';
   const items = [`${their} Angaben im Kaufvertrag`];
+  // Until the completion the handover entries go with the guest; after it they stay.
   if ((you ? sale.you : otherSide(sale.you)) === 'seller') {
     items.push(`${their} Antworten`);
-    if (sale.handover.seller) items.push(`${their} Angaben zur Übergabe`);
+    if (!done && sale.handover.seller) items.push(`${their} Angaben zur Übergabe`);
   } else {
     items.push(`${their} Fragen`, `${you ? 'die' : 'deine'} Antworten darauf`);
-    // The seller's handover entries were for this buyer: until the completion they go too.
-    if (done) {
-      if (sale.handover.buyer) items.push(`${their} Bestätigung der Übergabe`);
-    } else if (sale.handover.seller) {
+    // The seller's handover entries were for this buyer.
+    if (!done && sale.handover.seller)
       items.push(you ? 'die Angaben des Verkäufers zur Übergabe' : 'deine Angaben zur Übergabe');
-    }
   }
   const list = `${items.slice(0, -1).join(', ')} und ${items[items.length - 1]}`;
-  return `${list.charAt(0).toUpperCase()}${list.slice(1)} werden gelöscht.`;
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} werden gelöscht.${done ? ' Die bestätigte Übergabe bleibt, bis der Kauf gelöscht wird.' : ''}`;
 }
 
 function SaleView({
@@ -280,11 +278,11 @@ function SaleView({
             : `Der ${other} ist noch nicht dabei.`}
       </p>
       {sale.completedAt && (
-        <Alert tone="success" title={`Kauf abgeschlossen am ${formatDate(sale.completedAt)}`}>
+        <Alert tone="success" title={`Übergabe abgeschlossen am ${formatDate(sale.completedAt)}`}>
           <p>
-            Der Käufer hat den Empfang bestätigt; ändern lässt sich nichts mehr. Am{' '}
+            Der Käufer hat den Empfang bestätigt; ändern lässt sich hier nichts mehr. Am{' '}
             {formatDate(sale.deleteAt)} löschen wir den Kauf mit allem, was darin steht. Heb den
-            unterschriebenen Kaufvertrag mit Übergabeprotokoll gut auf.
+            unterschriebenen Kaufvertrag mit Übergabeprotokoll und Quittung gut auf.
           </p>
         </Alert>
       )}
@@ -295,15 +293,24 @@ function SaleView({
       {owner && sale.counterpart === 'joined' && (
         <section className="card sale-counterpart" aria-labelledby="sale-counterpart-title">
           <h2 id="sale-counterpart-title">Die andere Seite</h2>
-          <p>
-            Der {other} ist über deinen Link beigetreten. Soll jemand anderes dabei sein, entfernst
-            du ihn und lädst neu ein.
-          </p>
-          <div>
-            <Button variant="secondary" onClick={() => setConfirming('remove-guest')}>
-              {other} entfernen
-            </Button>
-          </div>
+          {done ? (
+            <p>
+              Der {other} ist über deinen Link beigetreten. Bis zum {formatDate(sale.deleteAt)} seht
+              ihr beide diesen Kauf.
+            </p>
+          ) : (
+            <>
+              <p>
+                Der {other} ist über deinen Link beigetreten. Soll jemand anderes dabei sein,
+                entfernst du ihn und lädst neu ein.
+              </p>
+              <div>
+                <Button variant="secondary" onClick={() => setConfirming('remove-guest')}>
+                  {other} entfernen
+                </Button>
+              </div>
+            </>
+          )}
         </section>
       )}
       {!owner && (
@@ -312,8 +319,9 @@ function SaleView({
           <p>
             Du bist über eine Einladung dabei, ohne Konto. Deshalb kommst du nur in diesem Browser
             wieder hierher: Setz dir am besten ein Lesezeichen. Dein Zugang gilt, solange es den
-            Kauf gibt – zurzeit bis zum {formatDate(sale.deleteAt)}. Schau ab und zu vorbei:
-            Verschiebt sich das Löschdatum, übernimmt dein Browser dabei das spätere.
+            Kauf gibt – {done ? 'bis' : 'zurzeit bis'} zum {formatDate(sale.deleteAt)}.
+            {!done &&
+              ' Schau ab und zu vorbei: Verschiebt sich das Löschdatum, übernimmt dein Browser dabei das spätere.'}
           </p>
           <div>
             <Button variant="secondary" onClick={() => setConfirming('leave')}>
@@ -347,7 +355,8 @@ function SaleView({
         <h2 id="sale-retention-title">Wann dieser Kauf gelöscht wird</h2>
         <p>
           Am <strong>{formatDate(sale.deleteAt)}</strong> löschen wir diesen Kauf mit allem, was
-          darin steht: 30 Tage nach dem Abschluss, spätestens 90 Tage nach der letzten Änderung.
+          darin steht: 30 Tage nach der abgeschlossenen Übergabe, spätestens 90 Tage nach der
+          letzten Änderung.
         </p>
         {owner && (
           <div>

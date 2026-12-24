@@ -167,6 +167,25 @@ export function privateSaleRoutes(app: FastifyInstance, services: Services): voi
     },
   );
 
+  // The seller takes the handover entries back, e.g. when the money is not there after all.
+  app.delete<{ Params: { id: string } }>(
+    '/api/sales/:id/handover',
+    { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const { id } = request.params;
+      const token = request.cookies[SALE_COOKIE];
+      try {
+        const { sale, access } = await privateSales.withdrawHandover(request.actor, id, token);
+        if (access === 'guest' && token)
+          setGuestCookie(reply, sale.id, token, new Date(sale.deleteAt));
+        return sale;
+      } catch (error) {
+        clearIfGone(reply, id, token, error);
+        throw error;
+      }
+    },
+  );
+
   app.post<{ Params: { id: string } }>(
     '/api/sales/:id/invite',
     { config: limit },

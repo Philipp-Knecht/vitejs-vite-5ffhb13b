@@ -434,7 +434,7 @@ export function SaleQuestionsSection({
         </Alert>
       )}
       {sale.completedAt !== null && (
-        <Alert tone="info" title="Dieser Kauf ist abgeschlossen">
+        <Alert tone="info" title="Die Übergabe ist abgeschlossen">
           <p>Fragen und Antworten lassen sich nicht mehr ändern.</p>
         </Alert>
       )}

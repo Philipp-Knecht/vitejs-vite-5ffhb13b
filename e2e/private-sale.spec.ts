@@ -438,14 +438,18 @@ test('the seller enters the handover, the buyer confirms it, and the sale is com
   await expect(handover.getByLabel(/Teil II \(Fahrzeugbrief\)/)).not.toBeChecked();
   await handover.getByLabel('Tachostand bei der Übergabe in km').fill('84.500');
   await handover.getByLabel(/Teil I \(Fahrzeugschein\)/).check();
-  await handover.getByLabel(/Teil II \(Fahrzeugbrief\)/).check();
+  await expect(
+    handover.getByText(/Den Fahrzeugbrief \(Teil II\) braucht der Käufer/),
+  ).toBeVisible();
+  const paid = handover.getByLabel('Ich habe den Kaufpreis vollständig erhalten.');
   await handover.getByRole('button', { name: 'Übergabe bestätigen' }).click();
   await expect(
     handover.getByText(
       'Bestätige die Übergabe erst, wenn du den Kaufpreis vollständig erhalten hast.',
     ),
   ).toBeVisible();
-  await handover.getByLabel('Ich habe den Kaufpreis vollständig erhalten.').check();
+  await expect(paid).toBeFocused();
+  await paid.check();
   await handover.getByRole('button', { name: 'Übergabe bestätigen' }).click();
   await expect(
     page.getByText('Übergabe bestätigt – jetzt bestätigt der Käufer den Empfang.'),
@@ -453,13 +457,30 @@ test('the seller enters the handover, the buyer confirms it, and the sale is com
   await expect(handover.getByRole('status').getByText(/^Bestätigt am /)).toBeVisible();
   await expectAccessible(page);
 
-  // The buyer reads it and confirms receiving it all.
+  // The buyer sees it, and that the registration certificate part II is missing.
   await buyer.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
   await expect(buyerHandover.getByText('84.500 km')).toBeVisible();
+  await expect(buyerHandover.getByText('Der Fahrzeugbrief fehlt in der Liste')).toBeVisible();
+
+  // The seller takes it back, e.g. when the money is not there after all, and enters it again.
+  await handover.getByRole('button', { name: 'Bestätigung zurücknehmen' }).click();
+  await expect(page.getByText(/^Bestätigung zurückgenommen/)).toBeVisible();
+  await expect(paid).not.toBeChecked();
+  await expect(handover.getByLabel('Tachostand bei der Übergabe in km')).toHaveValue('84500');
+  await buyer.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(
+    buyerHandover.getByText(/Sobald der Verkäufer die Übergabe eingetragen hat/),
+  ).toBeVisible();
+  await handover.getByLabel(/Teil II \(Fahrzeugbrief\)/).check();
+  await paid.check();
+  await handover.getByRole('button', { name: 'Übergabe bestätigen' }).click();
+  await expect(handover.getByRole('status').getByText(/^Bestätigt am /)).toBeVisible();
+
+  // The buyer reads it and confirms receiving it all.
+  await buyer.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
   await expect(buyerHandover.getByText(/Teil II \(Fahrzeugbrief\)/)).toBeVisible();
-  const confirm = buyerHandover.getByRole('button', {
-    name: 'Empfang bestätigen und Kauf abschließen',
-  });
+  await expect(buyerHandover.getByText('Der Fahrzeugbrief fehlt in der Liste')).toHaveCount(0);
+  const confirm = buyerHandover.getByRole('button', { name: 'Empfang bestätigen' });
   await confirm.click();
   await expect(
     buyerHandover.getByText(
@@ -493,8 +514,11 @@ test('the seller enters the handover, the buyer confirms it, and the sale is com
     .getByLabel('Ich habe das Auto, die Schlüssel und die genannten Unterlagen erhalten.')
     .check();
   await confirm.click();
-  await expect(buyer.getByText('Empfang bestätigt – der Kauf ist abgeschlossen.')).toBeVisible();
-  await expect(buyer.getByText(/^Kauf abgeschlossen am /)).toBeVisible();
+  await expect(
+    buyer.getByText('Empfang bestätigt – die Übergabe ist abgeschlossen.'),
+  ).toBeVisible();
+  await expect(buyer.getByText(/^Übergabe abgeschlossen am /)).toBeVisible();
+  await expect(buyerHandover.getByRole('heading', { name: 'Übergabe' })).toBeFocused();
   await expect(
     buyerHandover.getByText(/Der Käufer hat den Empfang am .* bestätigt\./),
   ).toBeVisible();
@@ -504,11 +528,15 @@ test('the seller enters the handover, the buyer confirms it, and the sale is com
 
   // Both see it, and nothing can be changed any more.
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
-  await expect(page.getByText(/^Kauf abgeschlossen am /)).toBeVisible();
+  await expect(page.getByText(/^Übergabe abgeschlossen am /)).toBeVisible();
   await expect(handover.getByRole('button')).toHaveCount(0);
   await expect(handover.getByText('Serviceheft kommt per Post.')).toBeVisible();
   await expect(contract.getByRole('button', { name: 'Speichern' })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Die andere Seite' })).toBeVisible();
+  const counterpart = page.getByRole('region', { name: 'Die andere Seite' });
+  await expect(counterpart.getByText(/seht ihr beide diesen Kauf/)).toBeVisible();
+  await expect(counterpart.getByRole('button')).toHaveCount(0);
+  await page.goto('/kauf');
+  await expect(page.getByText(/Übergabe abgeschlossen am /)).toBeVisible();
   await buyerContext.close();
 });
 

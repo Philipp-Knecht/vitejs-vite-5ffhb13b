@@ -26,16 +26,33 @@ const remarks = z
     `Bitte höchstens ${HANDOVER_NOTE_LIMITS.lines} Zeilen.`,
   );
 
-/** A whole number as typed, e.g. „84.500“, stored as typed after a check. */
+/** A whole number as typed, e.g. „84.500“, stored as digits only: „84500“. */
 const wholeNumber = (min: number, max: number, message: string) =>
   z
     .string()
     .max(40)
-    .transform((value) => value.trim())
-    .refine((value) => {
-      const parsed = parseWholeNumber(value);
-      return parsed !== null && parsed >= min && parsed <= max;
-    }, message);
+    .transform((value) => parseWholeNumber(value.trim()))
+    .refine((value) => value !== null && value >= min && value <= max, message)
+    .transform(String);
+
+/** Date („YYYY-MM-DD“) and time („HH:MM“) in Germany at that moment. */
+export function germanMoment(at: Date): { date: string; time: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? '';
+  return {
+    date: `${part('year')}-${part('month')}-${part('day')}`,
+    time: `${part('hour')}:${part('minute')}`,
+  };
+}
 
 /** What the seller enters at the handover. */
 export const SellerHandoverSchema = z.object({

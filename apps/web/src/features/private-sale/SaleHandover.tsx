@@ -1,14 +1,16 @@
 import {
   CONTRACT_DOCUMENT_LABELS,
   CONTRACT_DOCUMENTS,
+  germanMoment,
   HANDOVER_NOTE_LIMITS,
   type ContractDocument,
   type PrivateSaleDetail,
   type PrivateSaleHandover,
 } from '@kaufcheck/shared';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { ApiRequestError } from '../../api/client';
-import { useSavePrivateSaleHandover } from '../../api/queries';
+import { useSavePrivateSaleHandover, useWithdrawPrivateSaleHandover } from '../../api/queries';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { TextAreaField, TextField } from '../../components/ui/Field';
@@ -54,21 +56,17 @@ interface Entries {
   paid: boolean;
 }
 
-const pad = (value: number) => String(value).padStart(2, '0');
-
-/** What the seller saved; else the keys from the contract, at this very moment. */
+/** What the seller saved; else the keys from the contract, at this very moment in Germany. */
 function startEntries(sale: PrivateSaleDetail): Entries {
   const stored = sale.handover.seller?.values;
   if (stored) return stored;
-  const now = new Date();
   const part = sale.parts.seller?.values;
   return {
-    date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
-    time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    ...germanMoment(new Date()),
     // Read off together at the handover, not taken from the contract.
     odometerKm: '',
     keys: part?.keys ?? '',
-    // The form here does not offer them: they are ticked on the paper contract.
+    // The shared contract form does not offer them: they are ticked on the paper contract.
     documents: [],
     remarks: '',
     paid: false,
@@ -80,12 +78,20 @@ const formatDay = (value: string) => {
   return match ? `${match[3]}.${match[2]}.${match[1]}` : value;
 };
 
+/** Whole numbers as stored get their thousands separator; anything else stays as it is. */
+const whole = (value: string) =>
+  /^\d+$/.test(value) ? Number(value).toLocaleString('de-DE') : value;
+
+/** Focuses the first field the server refused, once it is marked. */
+const focusInvalid = (form: HTMLFormElement | null) =>
+  requestAnimationFrame(() => form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+
 /** The seller's entries as both sides read them. */
 function HandoverFacts({ entries }: { entries: NonNullable<PrivateSaleHandover['seller']> }) {
   const { values } = entries;
   const rows: [string, ReactNode][] = [
     ['Übergabe', `${formatDay(values.date)}, ${values.time} Uhr`],
-    ['Tachostand', `${values.odometerKm} km`],
+    ['Tachostand', `${whole(values.odometerKm)} km`],
     ['Schlüssel', values.keys],
     [
       'Unterlagen',
@@ -114,6 +120,7 @@ function HandoverFacts({ entries }: { entries: NonNullable<PrivateSaleHandover['
 function SellerHandoverForm({ sale }: { sale: PrivateSaleDetail }) {
   const toast = useToast();
   const save = useSavePrivateSaleHandover(sale.id);
+  const withdraw = useWithdrawPrivateSaleHandover(sale.id);
   const stored = sale.handover.seller;
   const [entries, setEntries] = useState<Entries>(() => startEntries(sale));
   const [dirty, setDirty] = useState(false);
@@ -126,20 +133,30 @@ function SellerHandoverForm({ sale }: { sale: PrivateSaleDetail }) {
     if (!dirty) setEntries(startEntries(sale));
   }
   const edits = useRef(0);
+  // Date and time as set when the page opened: the moment of confirming, unless changed.
+  const whenChanged = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
   useWarnUnsaved(dirty);
   const errors = fieldErrors(save.error);
-  const otherError = save.error && Object.keys(errors).length === 0 ? errorText(save.error) : null;
+  const failed = save.error ?? withdraw.error;
+  const otherError = failed && Object.keys(errors).length === 0 ? errorText(failed) : null;
 
   const update = (change: Partial<Entries>) => {
     edits.current += 1;
+    if ('date' in change || 'time' in change) whenChanged.current = true;
     setDirty(true);
     if (save.isError) save.reset();
+    if (withdraw.isError) withdraw.reset();
     setEntries((current) => ({ ...current, ...change }));
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (withdraw.isError) withdraw.reset();
+    const sending =
+      stored || whenChanged.current ? entries : { ...entries, ...germanMoment(new Date()) };
+    setEntries(sending);
     const sent = edits.current;
-    save.mutate(entries, {
+    save.mutate(sending, {
       onSuccess: (saved) => {
         // Changed meanwhile: that stays, still to be confirmed.
         if (edits.current !== sent) return;
@@ -148,11 +165,23 @@ function SellerHandoverForm({ sale }: { sale: PrivateSaleDetail }) {
         setEntries(startEntries(saved));
         toast.show('Übergabe bestätigt – jetzt bestätigt der Käufer den Empfang.');
       },
+      onError: () => focusInvalid(form.current),
+    });
+  };
+  const takeBack = () => {
+    if (save.isError) save.reset();
+    // What was entered stays in the form, only no longer confirmed.
+    edits.current += 1;
+    setDirty(true);
+    setEntries((current) => ({ ...current, paid: false }));
+    withdraw.mutate(undefined, {
+      onSuccess: () =>
+        toast.show('Bestätigung zurückgenommen – der Käufer kann jetzt nichts bestätigen.'),
     });
   };
 
   return (
-    <form className="sale-part sale-handover__form" onSubmit={submit} noValidate>
+    <form ref={form} className="sale-part sale-handover__form" onSubmit={submit} noValidate>
       <div className="sale-contract__grid">
         <TextField
           label="Datum der Übergabe"
@@ -207,20 +236,27 @@ function SellerHandoverForm({ sale }: { sale: PrivateSaleDetail }) {
             </label>
           ))}
         </div>
+        {!entries.documents.includes('registrationPart2') && (
+          <p className="muted">
+            Den Fahrzeugbrief (Teil II) braucht der Käufer, um das Auto auf sich{' '}
+            <Link to="/auto-ummelden">umzumelden</Link>.
+          </p>
+        )}
       </fieldset>
       <TextAreaField
         label="Bemerkungen (freiwillig)"
-        hint="Zum Beispiel Schäden seit dem Vertrag, oder was später nachkommt"
+        hint="Zum Beispiel Schäden seit Vertragsschluss oder was später nachkommt"
         rows={2}
         maxLength={HANDOVER_NOTE_LIMITS.chars}
         value={entries.remarks}
         onChange={(event) => update({ remarks: event.target.value })}
         error={errors.remarks}
       />
-      <Alert tone="warning" title="Erst bestätigen, wenn das Geld da ist">
+      <Alert tone="warning" title="Erst übergeben, wenn das Geld da ist">
         <p>
-          Bar in deiner Hand oder in deinem eigenen Onlinebanking gutgeschrieben. Ein Screenshot
-          oder eine E-Mail mit „Zahlungsbestätigung“ beweist nichts.
+          Gib Auto, Schlüssel und Fahrzeugbrief erst heraus, wenn das Geld bar in deiner Hand ist
+          oder in deinem eigenen Onlinebanking gutgeschrieben. Ein Screenshot oder eine E-Mail mit
+          „Zahlungsbestätigung“ beweist nichts.
         </p>
       </Alert>
       <div className="field">
@@ -257,24 +293,35 @@ function SellerHandoverForm({ sale }: { sale: PrivateSaleDetail }) {
         </span>
       </div>
       {stored && (
-        <p className="muted">
-          Änderst du etwas, bestätigst du neu; der Käufer sieht dann die neue Fassung.
-        </p>
+        <>
+          <p className="muted">
+            Änderst du etwas, bestätigst du neu; der Käufer sieht dann die neue Fassung. Fehlt das
+            Geld doch, nimm deine Bestätigung zurück.
+          </p>
+          <div>
+            <Button variant="secondary" onClick={takeBack} loading={withdraw.isPending}>
+              Bestätigung zurücknehmen
+            </Button>
+          </div>
+        </>
       )}
     </form>
   );
 }
 
+const RECEIVED_LABEL = 'Ich habe das Auto, die Schlüssel und die genannten Unterlagen erhalten.';
+
 /** The buyer reads the seller's entries and confirms receiving it all; that completes the sale. */
 function BuyerConfirmation({
-  sale,
   entries,
+  save,
+  onConfirmed,
 }: {
-  sale: PrivateSaleDetail;
   entries: NonNullable<PrivateSaleHandover['seller']>;
+  /** Kept by the section: this form is gone once the sale is completed. */
+  save: ReturnType<typeof useSavePrivateSaleHandover>;
+  onConfirmed: () => void;
 }) {
-  const save = useSavePrivateSaleHandover(sale.id);
-  const toast = useToast();
   const [note, setNote] = useState('');
   const [received, setReceived] = useState(false);
   // New entries from the seller: nothing stays ticked for what was not seen.
@@ -285,21 +332,52 @@ function BuyerConfirmation({
     setChanged(received);
     setReceived(false);
   }
+  const form = useRef<HTMLFormElement>(null);
   useWarnUnsaved(note.trim() !== '');
   const errors = fieldErrors(save.error);
   const otherError = save.error && Object.keys(errors).length === 0 ? errorText(save.error) : null;
+  const withoutBrief = !entries.values.documents.includes('registrationPart2');
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate(
       { version: entries.updatedAt, note, received },
-      { onSuccess: () => toast.show('Empfang bestätigt – der Kauf ist abgeschlossen.') },
+      { onSuccess: onConfirmed, onError: () => focusInvalid(form.current) },
     );
   };
   return (
-    <form className="sale-part sale-handover__form" onSubmit={submit} noValidate>
+    <form ref={form} className="sale-part sale-handover__form" onSubmit={submit} noValidate>
+      <Alert tone="info" title="Vorher prüfen">
+        <ul>
+          <li>Vergleich die FIN am Auto mit der in den Papieren und im Kaufvertrag.</li>
+          <li>
+            Lass dir den Ausweis des Verkäufers zeigen. Steht im Fahrzeugbrief jemand anderes, lass
+            dir das erklären.
+          </li>
+          <li>
+            Vergleich Datum, Uhrzeit, Tachostand, Schlüssel und Unterlagen mit den Angaben oben.
+          </li>
+          <li>
+            Zahlst du bar, lass dir die Zahlung auf der Quittung im Kaufvertrag unterschreiben.
+          </li>
+        </ul>
+        <p>
+          Mehr dazu im <Link to="/kaufvertrag#uebergabe">Ratgeber zum Kaufvertrag</Link>. Du
+          bestätigst nur, was du bekommen hast; was im Kaufvertrag steht, gilt weiter. Stimmt etwas
+          nicht, klärt es vorher: Danach lässt sich hier nichts mehr ändern.
+        </p>
+      </Alert>
+      {withoutBrief && (
+        <Alert tone="warning" title="Der Fahrzeugbrief fehlt in der Liste">
+          <p>
+            Ohne die Zulassungsbescheinigung Teil II kannst du das Auto nicht auf dich{' '}
+            <Link to="/auto-ummelden">ummelden</Link>. Fehlt sie, kann das Auto zum Beispiel noch
+            bei einer Bank finanziert sein. Bestätige erst, wenn du sie hast.
+          </p>
+        </Alert>
+      )}
       <TextAreaField
         label="Deine Bemerkung (freiwillig)"
-        hint="Zum Beispiel, was noch fehlt oder anders ist als eingetragen"
+        hint="Zum Beispiel, was anders ist als eingetragen. Fehlt etwas Wichtiges, bestätige noch nicht."
         rows={2}
         maxLength={HANDOVER_NOTE_LIMITS.chars}
         value={note}
@@ -309,13 +387,6 @@ function BuyerConfirmation({
         }}
         error={errors.note}
       />
-      <Alert tone="info" title="Vorher am Auto prüfen">
-        <p>
-          Vergleich Tachostand, Schlüssel und Unterlagen mit den Angaben oben. Stimmt etwas nicht,
-          klärt es, bevor du bestätigst: Mit deiner Bestätigung ist der Kauf abgeschlossen, danach
-          lässt sich nichts mehr ändern.
-        </p>
-      </Alert>
       <div className="field">
         <label className="consent">
           <input
@@ -330,7 +401,7 @@ function BuyerConfirmation({
             aria-invalid={errors.received ? true : undefined}
             aria-describedby={errors.received ? 'sale-handover-received-error' : undefined}
           />
-          <span>Ich habe das Auto, die Schlüssel und die genannten Unterlagen erhalten.</span>
+          <span>{RECEIVED_LABEL}</span>
         </label>
         {errors.received && (
           <p className="field__error" id="sale-handover-received-error">
@@ -338,19 +409,19 @@ function BuyerConfirmation({
           </p>
         )}
       </div>
-      {otherError ? (
-        <Alert tone="error">{otherError}</Alert>
-      ) : (
-        changed && (
-          <Alert tone="warning">
+      {otherError && <Alert tone="error">{otherError}</Alert>}
+      {/* Always there, so that a change from the seller is read out when it comes. */}
+      <div aria-live="polite">
+        {!otherError && changed && (
+          <p className="field__error">
             Der Verkäufer hat die Übergabe gerade geändert. Sieh sie dir noch einmal an und
             bestätige dann.
-          </Alert>
-        )
-      )}
+          </p>
+        )}
+      </div>
       <div>
         <Button type="submit" variant="primary" loading={save.isPending}>
-          Empfang bestätigen und Kauf abschließen
+          Empfang bestätigen
         </Button>
       </div>
     </form>
@@ -362,19 +433,28 @@ export function SaleHandoverSection({ sale }: { sale: PrivateSaleDetail }) {
   const { seller, buyer } = sale.handover;
   const done = sale.completedAt !== null;
   const together = sale.counterpart === 'joined' || sale.access === 'guest';
+  const toast = useToast();
+  const confirm = useSavePrivateSaleHandover(sale.id);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const confirmed = () => {
+    toast.show('Empfang bestätigt – die Übergabe ist abgeschlossen.');
+    requestAnimationFrame(() => heading.current?.focus());
+  };
   return (
     <section className="sale-handover" aria-labelledby="sale-handover-title">
-      <h2 id="sale-handover-title">Übergabe</h2>
+      <h2 id="sale-handover-title" ref={heading} tabIndex={-1}>
+        Übergabe
+      </h2>
       {!done && (
         <p>
           {sale.you === 'seller'
-            ? 'Bei der Übergabe trägst du hier ein, was der Käufer bekommt, und bestätigst, dass du den Kaufpreis vollständig erhalten hast. Bestätigt der Käufer den Empfang, ist der Kauf abgeschlossen.'
-            : 'Bei der Übergabe trägt der Verkäufer hier ein, was du bekommst, und bestätigt, dass er den Kaufpreis vollständig erhalten hat. Bestätigst du den Empfang, ist der Kauf abgeschlossen.'}
+            ? 'Bei der Übergabe trägst du hier ein, was der Käufer bekommt, und bestätigst, dass du den Kaufpreis vollständig erhalten hast. Bestätigt der Käufer den Empfang, ist die Übergabe abgeschlossen; danach lässt sich hier nichts mehr ändern.'
+            : 'Bei der Übergabe trägt der Verkäufer hier ein, was du bekommst, und bestätigt, dass er den Kaufpreis vollständig erhalten hat. Bestätigst du den Empfang, ist die Übergabe abgeschlossen; danach lässt sich hier nichts mehr ändern.'}
         </p>
       )}
       <p className="muted">
-        Unterschreibt zusätzlich das Übergabeprotokoll und die Quittung im Kaufvertrag: Das Papier
-        bleibt, wenn dieser Kauf gelöscht wird.
+        Was zählt, ist das Papier: Unterschreibt das Übergabeprotokoll und die Quittung im
+        Kaufvertrag. Die Bestätigungen hier sind nur eine Hilfe und werden mit dem Kauf gelöscht.
       </p>
 
       {done ? (
@@ -390,7 +470,7 @@ export function SaleHandoverSection({ sale }: { sale: PrivateSaleDetail }) {
               {buyer.values.note && <Facts rows={[['Bemerkung des Käufers', buyer.values.note]]} />}
             </>
           ) : (
-            <p className="muted">Der Kauf ist abgeschlossen.</p>
+            <p className="muted">Die Übergabe ist abgeschlossen.</p>
           )}
         </>
       ) : !together ? (
@@ -404,7 +484,7 @@ export function SaleHandoverSection({ sale }: { sale: PrivateSaleDetail }) {
       ) : seller ? (
         <>
           <HandoverFacts entries={seller} />
-          <BuyerConfirmation sale={sale} entries={seller} />
+          <BuyerConfirmation entries={seller} save={confirm} onConfirmed={confirmed} />
         </>
       ) : (
         <p className="muted">

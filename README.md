@@ -722,18 +722,23 @@ it. Unsaved answers make the PDF dialog warn, like an unsaved contract part. The
 seller what the tick means for liability and that knowingly wrong answers count either way, and
 tells the buyer that the other answers go with the sale.
 
-At the handover, the seller enters on `/kauf/<id>` (`SaleHandover.tsx`) the date and time, the
-mileage read off together, the number of keys, the documents handed over and remarks, and confirms
-having received the price in full; the buyer reads it and confirms receiving the car, the keys and
-those documents, with an optional note of their own. Both go through `PUT /api/sales/<id>/handover`
+At the handover, the seller enters on `/kauf/<id>` (`SaleHandover.tsx`) the date and time (German
+time, set to the moment of confirming unless changed), the mileage read off together, the number of
+keys, the documents handed over and remarks, and confirms having received the price in full; the
+buyer reads it and confirms receiving the car, the keys and those documents, with an optional note
+of their own. Both go through `PUT /api/sales/<id>/handover`
 (`packages/shared/src/schemas/private-sale-handover.ts`): the seller sends the entries, the buyer `{
 version, note, received }`, where `version` is when the seller last saved the entries the buyer saw.
-Only while both sides are there, with a date not after today (German time); entries changed since
-are refused and shown again. The buyer's confirmation completes the sale (`completedAt`): after that
-nothing can be changed, and the 30-day deletion period starts. Until then the seller's entries go
-with a buyer who leaves or is removed; afterwards each side's entries go only with that side. The
-section asks both to sign the protocol and receipt in the PDF too, as the paper stays when the sale
-is deleted.
+Only while both sides are there, at a moment not later than now and not before the day the sale was
+started; numbers are stored as digits; entries changed since are refused and shown again. Until then
+the seller can take the entries back (`DELETE /api/sales/<id>/handover`), e.g. when the money is not
+there after all. The buyer's confirmation completes the handover (`completedAt`): after that nothing
+can be changed here, the owner can no longer remove the other side (only delete the sale), and the
+30-day deletion period starts. Until then the seller's entries go with a buyer who leaves or is
+removed; afterwards the confirmed handover stays until the sale is deleted, also when the guest
+leaves. The buyer is told to compare the VIN and to ask about a missing registration certificate
+part II, with links to the guides. The section says that the signed protocol and receipt in the PDF
+are what counts, as the confirmations here are deleted with the sale.
 
 ## Architecture
 

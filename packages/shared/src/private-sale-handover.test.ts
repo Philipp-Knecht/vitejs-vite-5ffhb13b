@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BuyerHandoverSchema,
+  germanMoment,
   restoreBuyerHandover,
   restoreSellerHandover,
   SellerHandoverSchema,
@@ -55,11 +56,28 @@ describe('the handover of a shared sale', () => {
       documents: ['coc', 'registrationPart2', 'coc', 'idCard', 7],
       remarks: '  Kratzer\u200b hinten\n\n\n\nSonst nichts  ',
     });
-    expect(parsed.odometerKm).toBe('120 000');
+    // Numbers as digits only, whatever was typed around them.
+    expect(parsed.odometerKm).toBe('120000');
+    expect(SellerHandoverSchema.parse({ ...entries, keys: '2,-' }).keys).toBe('2');
     expect(parsed.documents).toEqual(['registrationPart2', 'coc']);
     expect(parsed.remarks).toBe('Kratzer hinten\n\nSonst nichts');
     expect(fieldsOf({ ...entries, remarks: 'x'.repeat(501) })).toEqual(['remarks']);
     expect(fieldsOf({ ...entries, remarks: Array(9).fill('x').join('\n') })).toEqual(['remarks']);
+  });
+
+  it('tells date and time in Germany', () => {
+    expect(germanMoment(new Date('2026-12-24T23:30:00Z'))).toEqual({
+      date: '2026-12-25',
+      time: '00:30',
+    });
+    expect(germanMoment(new Date('2026-07-01T22:05:00Z'))).toEqual({
+      date: '2026-07-02',
+      time: '00:05',
+    });
+    expect(germanMoment(new Date('2026-12-24T11:00:00Z'))).toEqual({
+      date: '2026-12-24',
+      time: '12:00',
+    });
   });
 
   it('takes the buyer’s confirmation only with the box ticked', () => {
@@ -72,7 +90,7 @@ describe('the handover of a shared sale', () => {
   });
 
   it('reads stored entries, and nothing from what no longer reads', () => {
-    expect(restoreSellerHandover(entries)).toEqual(entries);
+    expect(restoreSellerHandover(entries)).toEqual({ ...entries, odometerKm: '84500' });
     expect(restoreSellerHandover({ ...entries, paid: false })).toBeNull();
     expect(restoreSellerHandover(null)).toBeNull();
     expect(restoreBuyerHandover({ note: 'Alles da' })).toEqual({ note: 'Alles da' });

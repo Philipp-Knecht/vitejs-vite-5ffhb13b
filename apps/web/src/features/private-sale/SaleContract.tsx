@@ -645,7 +645,7 @@ export function SaleContractSection({
         und unterschreibt beide. Was du hier speicherst, sieht der {other}.
       </p>
       {done ? (
-        <Alert tone="info" title="Dieser Kauf ist abgeschlossen">
+        <Alert tone="info" title="Die Übergabe ist abgeschlossen">
           <p>Die Angaben lassen sich nicht mehr ändern.</p>
         </Alert>
       ) : (

@@ -1,5 +1,5 @@
 import {
-  germanDay,
+  germanMoment,
   otherSide,
   privateSalePartErrors,
   restoreAsked,
@@ -141,7 +141,14 @@ const buyerGone = () =>
 
 const completed = () =>
   new AppError('FORBIDDEN', {
-    message: 'Dieser Kauf ist abgeschlossen; ändern lässt er sich nicht mehr.',
+    message: 'Die Übergabe ist abgeschlossen; ändern lässt sich dieser Kauf nicht mehr.',
+  });
+
+/** After the handover both sides stay until the sale is deleted; a guest can still leave. */
+const staysAfterHandover = () =>
+  new AppError('FORBIDDEN', {
+    message:
+      'Die Übergabe ist abgeschlossen: Die andere Seite bleibt dabei, bis der Kauf gelöscht wird. Du kannst ihn nur noch ganz löschen.',
   });
 
 const asSide = (value: string): SaleSide => (value === 'buyer' ? 'buyer' : 'seller');
@@ -416,14 +423,26 @@ export class PrivateSaleService {
     const input = parse(side);
     const now = this.now();
     if ('seller' in input) {
-      // Entered when it happens: not a day after today in Germany.
-      if (input.seller.date > germanDay(now)) {
-        const message = 'Das Datum liegt in der Zukunft. Bestätige die Übergabe, wenn sie war.';
-        throw new AppError('VALIDATION_ERROR', {
+      // Entered when it happens: in Germany, not later than now and not before the sale began.
+      const { date, time } = input.seller;
+      const today = germanMoment(now);
+      const refuse = (field: 'date' | 'time', message: string) =>
+        new AppError('VALIDATION_ERROR', {
           message,
-          details: { fieldErrors: { date: [message] } },
+          details: { fieldErrors: { [field]: [message] } },
         });
-      }
+      if (date > today.date)
+        throw refuse(
+          'date',
+          'Das Datum liegt in der Zukunft. Bestätige die Übergabe, wenn sie war.',
+        );
+      if (date === today.date && time > today.time)
+        throw refuse(
+          'time',
+          'Die Uhrzeit liegt in der Zukunft. Bestätige die Übergabe, wenn sie war.',
+        );
+      if (date < germanMoment(row.createdAt).date)
+        throw refuse('date', 'Das Datum liegt vor dem Tag, an dem dieser Kauf angelegt wurde.');
     } else if (!row.sellerHandoverAt) {
       throw new AppError('FORBIDDEN', {
         message: 'Der Verkäufer hat die Übergabe noch nicht eingetragen.',
@@ -464,12 +483,40 @@ export class PrivateSaleService {
     return this.get(actor, id, guestToken);
   }
 
+  /**
+   * The seller takes back the handover entries, e.g. when the money is not there after all;
+   * only until the buyer confirms.
+   */
+  async withdrawHandover(
+    actor: Actor,
+    id: string,
+    guestToken: string | undefined,
+  ): Promise<{ sale: PrivateSaleDetail; access: SaleAccess }> {
+    const { row, access } = await this.load(actor, id, guestToken);
+    if (row.completedAt) throw completed();
+    const ownerSide = asSide(row.ownerSide);
+    if ((access === 'owner' ? ownerSide : otherSide(ownerSide)) !== 'seller')
+      throw new AppError('FORBIDDEN', {
+        message: 'Nur der Verkäufer kann seine Angaben zur Übergabe zurücknehmen.',
+      });
+    const now = this.now();
+    const { count } = await this.db.privateSale.updateMany({
+      where: { id: row.id, completedAt: null, guestTokenHash: row.guestTokenHash },
+      data: { sellerHandover: Prisma.DbNull, sellerHandoverAt: null, lastActivityAt: now },
+    });
+    if (count === 0) {
+      const { row: current } = await this.load(actor, id, guestToken);
+      if (current.completedAt) throw completed();
+    }
+    return this.get(actor, id, guestToken);
+  }
+
   /** A new link for the other side; the previous one stops working. */
   async invite(actor: Actor, id: string): Promise<PrivateSaleInvite> {
     const { row, access } = await this.load(actor, id, undefined);
     if (access !== 'owner') throw notFound();
     if (row.completedAt)
-      throw new AppError('FORBIDDEN', { message: 'Dieser Kauf ist schon abgeschlossen.' });
+      throw new AppError('FORBIDDEN', { message: 'Die Übergabe ist schon abgeschlossen.' });
     const invite = this.newInvite();
     // Only while nobody has joined, also if someone accepts in this very moment.
     const { count } = await this.db.privateSale.updateMany({
@@ -549,14 +596,19 @@ export class PrivateSaleService {
    */
   async removeGuest(actor: Actor, id: string, guestToken: string | undefined): Promise<SaleAccess> {
     const { row, access } = await this.load(actor, id, guestToken);
+    if (access === 'owner' && row.completedAt) throw staysAfterHandover();
     const guestSide = otherSide(asSide(row.ownerSide));
     // Removes only the guest that was there when the request came, not one who joined since,
     // and with them what they filled in: their part of the contract, their questions or
     // answers, their side of the handover. The seller's answers were written for this buyer,
-    // so they go with the buyer.
-    await this.db.$transaction([
+    // so they go with the buyer. The owner only until the handover is completed.
+    const [removed] = await this.db.$transaction([
       this.db.privateSale.updateMany({
-        where: { id: row.id, guestTokenHash: row.guestTokenHash },
+        where: {
+          id: row.id,
+          guestTokenHash: row.guestTokenHash,
+          ...(access === 'owner' ? { completedAt: null } : {}),
+        },
         data: {
           ...(guestSide === 'seller'
             ? {
@@ -564,8 +616,6 @@ export class PrivateSaleService {
                 sellerPartAt: null,
                 sellerReplies: Prisma.DbNull,
                 sellerRepliesAt: null,
-                sellerHandover: Prisma.DbNull,
-                sellerHandoverAt: null,
               }
             : {
                 buyerPart: Prisma.DbNull,
@@ -574,8 +624,6 @@ export class PrivateSaleService {
                 buyerQuestionsAt: null,
                 sellerReplies: Prisma.DbNull,
                 sellerRepliesAt: null,
-                buyerHandover: Prisma.DbNull,
-                buyerHandoverAt: null,
               }),
           guestTokenHash: null,
           guestJoinedAt: null,
@@ -584,13 +632,24 @@ export class PrivateSaleService {
           lastActivityAt: this.now(),
         },
       }),
-      // Until the buyer confirms, the seller's handover entries are for the guest who is
-      // there; without a guest they go. After the completion they stay: that is the record.
+      // Until the buyer confirms, the handover is between the two who are there: without a
+      // guest the seller's entries go. After the completion it stays until the sale is deleted:
+      // that is the record both confirmed.
       this.db.privateSale.updateMany({
         where: { id: row.id, completedAt: null, guestTokenHash: null },
-        data: { sellerHandover: Prisma.DbNull, sellerHandoverAt: null },
+        data: {
+          sellerHandover: Prisma.DbNull,
+          sellerHandoverAt: null,
+          buyerHandover: Prisma.DbNull,
+          buyerHandoverAt: null,
+        },
       }),
     ]);
+    if (removed.count === 0 && access === 'owner') {
+      // Completed in this very moment.
+      const { row: current } = await this.load(actor, id, guestToken);
+      if (current.completedAt) throw staysAfterHandover();
+    }
     return access;
   }
 
