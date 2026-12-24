@@ -343,6 +343,12 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect((await owner.delete(`/api/sales/${sale.id}/guest`)).statusCode).toBe(204);
     const after = (await owner.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
     expect(after.questions).toEqual({ asked: null, replies: null });
+    // Without a buyer there is nobody to answer: nothing is saved for the next one.
+    const nobody = await owner.put(`/api/sales/${sale.id}/questions`, {
+      replies: { service: { answer: 'yes', note: 'Für den vorigen Käufer' } },
+    });
+    expect(nobody.statusCode).toBe(403);
+    expect(errorOf(nobody).message).toContain('nicht mehr dabei');
 
     // A completed sale stays as it is.
     await built.services.db.privateSale.update({

@@ -89,6 +89,11 @@ function questionsOf(row: SaleRow): PrivateSaleQuestions {
 /** The buyer saves which questions to ask, the seller the answers. */
 export type SaleQuestionsInput = { asked: SaleQuestion[] } | { replies: SaleReplies };
 
+const buyerGone = () =>
+  new AppError('FORBIDDEN', {
+    message: 'Der Käufer ist nicht mehr dabei; deine Antworten sind nicht gespeichert.',
+  });
+
 const completed = () =>
   new AppError('FORBIDDEN', {
     message: 'Dieser Kauf ist abgeschlossen; ändern lässt er sich nicht mehr.',
@@ -312,9 +317,10 @@ export class PrivateSaleService {
     const ownerSide = asSide(row.ownerSide);
     const side = access === 'owner' ? ownerSide : otherSide(ownerSide);
     const input = parse(side);
-    const now = this.now();
     // Answers are written for the buyer who is there: they go when the buyer goes, so they are
-    // not saved for one who left meanwhile.
+    // not saved without a buyer, nor for one who left meanwhile.
+    if ('replies' in input && !row.guestTokenHash) throw buyerGone();
+    const now = this.now();
     const tiedToGuest = access === 'guest' || 'replies' in input;
     // Not after the sale was completed, and for a guest only while still the guest.
     const { count } = await this.db.privateSale.updateMany({
@@ -335,12 +341,7 @@ export class PrivateSaleService {
     if (count === 0) {
       const { row: current } = await this.load(actor, id, guestToken);
       if (current.completedAt) throw completed();
-      throw access === 'owner'
-        ? new AppError('FORBIDDEN', {
-            message:
-              'Der Käufer hat den Kauf gerade verlassen oder wurde entfernt; deine Antworten sind nicht gespeichert.',
-          })
-        : notFound();
+      throw access === 'owner' ? buyerGone() : notFound();
     }
     return this.get(actor, id, guestToken);
   }
