@@ -2304,6 +2304,18 @@
   white-space: pre-line;
 }
 
+.sale-question__contract {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--c-info-border);
+  border-radius: 999px;
+  background: var(--c-info-bg);
+  color: var(--c-info);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 .sale-replies {
   display: grid;
   gap: 16px;

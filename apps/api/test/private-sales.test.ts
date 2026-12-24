@@ -282,8 +282,15 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     clock = new Date(start.getTime() + 2 * DAY_MS);
     const answered = await owner.put(`/api/sales/${sale.id}/questions`, {
       replies: {
-        service: { answer: 'yes', note: '  Zuletzt im März\u202e, Werkstatt in Köln  ' },
+        service: {
+          answer: 'yes',
+          note: '  Zuletzt im März\u202e, Werkstatt in Köln  ',
+          inContract: true,
+        },
         smoking: { answer: 'no', note: '' },
+        // Into the contract only with an answer, and not for the way to the sale.
+        rust: { answer: '', note: '', inContract: true },
+        testDrive: { answer: 'yes', note: '', inContract: true },
       },
     });
     expect(answered.statusCode, answered.body).toBe(200);
@@ -292,9 +299,12 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect(replies?.values.service).toEqual({
       answer: 'yes',
       note: 'Zuletzt im März, Werkstatt in Köln',
+      inContract: true,
     });
-    expect(replies?.values.smoking).toEqual({ answer: 'no', note: '' });
-    expect(replies?.values.rust).toEqual({ answer: '', note: '' });
+    expect(replies?.values.smoking).toEqual({ answer: 'no', note: '', inContract: false });
+    expect(replies?.values.rust).toEqual({ answer: '', note: '', inContract: false });
+    expect(replies?.values.testDrive.inContract).toBe(false);
+    expect(replies?.values.pets).toEqual({ answer: '', note: '', inContract: false });
     // Both sides see both.
     for (const side of [owner, guest]) {
       const seen = (await side.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
@@ -336,7 +346,11 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     });
     const restored = (await owner.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
     expect(restored.questions.asked?.values).toEqual(['service']);
-    expect(restored.questions.replies?.values.service).toEqual({ answer: '', note: '' });
+    expect(restored.questions.replies?.values.service).toEqual({
+      answer: '',
+      note: '',
+      inContract: false,
+    });
     expect(Object.keys(restored.questions.replies?.values ?? {})).not.toContain('askAnything');
 
     // A removed buyer's questions go with them, and so do the answers written for them.

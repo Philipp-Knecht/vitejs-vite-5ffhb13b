@@ -255,7 +255,16 @@ test('the buyer picks questions from the list, and the seller answers them', asy
   const warning = sellerQuestions.getByRole('group', { name: /Warnleuchte im Cockpit/ });
   await expect(warning).toBeVisible();
   await expect(sellerQuestions.getByRole('group')).toHaveCount(2);
+  // Into the contract only with a tick, after an answer, and not for the way to the sale.
+  const intoContract = sellerQuestions.getByLabel(
+    /In den Kaufvertrag übernehmen, Frage: Warnleuchten/,
+  );
+  await expect(intoContract).toBeDisabled();
+  await expect(
+    sellerQuestions.getByLabel(/In den Kaufvertrag übernehmen, Frage: Probefahrt/),
+  ).toHaveCount(0);
   await warning.getByLabel('Nein', { exact: true }).check();
+  await intoContract.check();
   await sellerQuestions
     .getByRole('group', { name: /Probefahrt/ })
     .getByLabel('Ja', { exact: true })
@@ -283,6 +292,14 @@ test('the buyer picks questions from the list, and the seller answers them', asy
   await expect(answers.getByText('Nein', { exact: true })).toBeVisible();
   await expect(answers.getByText('Ja', { exact: true })).toBeVisible();
   await expect(questions.getByText('Noch keine Antwort.')).toHaveCount(0);
+  // The buyer sees which answer the seller takes into the contract.
+  await expect(answers.getByText(/Steht im Kaufvertrag/)).toHaveCount(1);
+  await expect(
+    answers
+      .getByRole('listitem')
+      .filter({ hasText: 'Warnleuchte' })
+      .getByText(/Steht im Kaufvertrag/),
+  ).toBeVisible();
   await buyerContext.close();
 
   // The seller removes the buyer: the answers written for them go too, also from the open form.

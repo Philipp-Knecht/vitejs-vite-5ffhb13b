@@ -3,6 +3,7 @@ import {
   CONTRACT_LIMITS,
   CONTRACT_STATEMENT_TEXTS,
   CONTRACT_STATEMENTS,
+  contractQuestions,
   EMPTY_BUYER_PART,
   EMPTY_SELLER_PART,
   otherSide,
@@ -516,11 +517,15 @@ function ContractPdf({ sale, unsaved }: { sale: PrivateSaleDetail; unsaved: bool
       const empty = { idNumber: '', birthDate: '' };
       const seller = fresh.parts.seller?.values;
       const buyer = fresh.parts.buyer?.values;
-      const values = privateSaleContract(
-        seller ? offered(seller) : null,
-        buyer ? { party: offeredParty(buyer.party) } : null,
-        side === 'seller' ? { seller: paper, buyer: empty } : { seller: empty, buyer: paper },
-      );
+      const values = {
+        ...privateSaleContract(
+          seller ? offered(seller) : null,
+          buyer ? { party: offeredParty(buyer.party) } : null,
+          side === 'seller' ? { seller: paper, buyer: empty } : { seller: empty, buyer: paper },
+        ),
+        // The answers the seller takes into the contract, to questions the buyer still asks.
+        questions: contractQuestions(fresh.questions),
+      };
       const found = validateSaleContract(values);
       const own = {
         birthDate: found[`${side}.birthDate`],
@@ -540,7 +545,11 @@ function ContractPdf({ sale, unsaved }: { sale: PrivateSaleDetail; unsaved: bool
           return `${SIDE_LABEL[part]}: ${saved ? savedAt(saved.updatedAt) : 'nichts gespeichert'}`;
         })
         .join(' · ');
-      buildSaleContractPdf(values, fonts, `Stand der Angaben – ${stand}`).save(
+      const answers =
+        values.questions && fresh.questions.replies
+          ? ` · Antworten: ${savedAt(fresh.questions.replies.updatedAt)}`
+          : '';
+      buildSaleContractPdf(values, fonts, `Stand der Angaben – ${stand}${answers}`).save(
         saleContractFileName(values, new Date()),
       );
       toast.show('Vertrag erstellt – druckt ihn zweimal aus.');

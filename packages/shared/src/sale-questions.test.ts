@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  contractQuestions,
   EMPTY_SALE_REPLIES,
   PrivateSaleAskedSchema,
   PrivateSaleRepliesSchema,
@@ -40,7 +41,11 @@ describe('questions in a shared private sale', () => {
     const parsed = PrivateSaleRepliesSchema.parse({
       replies: { rust: { answer: 'yes', note: ' \u200bKleine Stelle\r\n\r\n\r\nam Radlauf ' } },
     });
-    expect(parsed.replies.rust).toEqual({ answer: 'yes', note: 'Kleine Stelle\n\nam Radlauf' });
+    expect(parsed.replies.rust).toEqual({
+      answer: 'yes',
+      note: 'Kleine Stelle\n\nam Radlauf',
+      inContract: false,
+    });
     expect(parsed.replies).toEqual({ ...EMPTY_SALE_REPLIES, rust: parsed.replies.rust });
 
     const long = PrivateSaleRepliesSchema.safeParse({
@@ -63,6 +68,66 @@ describe('questions in a shared private sale', () => {
     ).toEqual({ replies: EMPTY_SALE_REPLIES });
   });
 
+  it('takes an answer into the contract only when the seller ticks it, answers, and may', () => {
+    const { replies } = PrivateSaleRepliesSchema.parse({
+      replies: {
+        rust: { answer: 'yes', note: 'Radlauf', inContract: true },
+        pets: { answer: '', note: 'Hund', inContract: true },
+        smoking: { answer: 'no', note: '' },
+        testDrive: { answer: 'yes', note: '', inContract: true },
+      },
+    });
+    expect(replies.rust.inContract).toBe(true);
+    expect(replies.pets.inContract).toBe(false);
+    expect(replies.smoking.inContract).toBe(false);
+    expect(replies.testDrive.inContract).toBe(false);
+    expect(
+      PrivateSaleRepliesSchema.safeParse({
+        replies: { rust: { answer: 'yes', note: '', inContract: 'ja' } },
+      }).success,
+    ).toBe(false);
+    expect(SALE_QUESTIONS.filter((question) => !SALE_QUESTION_TEXTS[question].contract)).toEqual([
+      'testDrive',
+      'inspection',
+    ]);
+  });
+
+  it('gives the contract the ticked answers to questions still asked, in the order of the list', () => {
+    const replies = {
+      ...EMPTY_SALE_REPLIES,
+      rust: { answer: 'yes' as const, note: 'Radlauf', inContract: true },
+      service: { answer: 'no' as const, note: '', inContract: true },
+      smoking: { answer: 'no' as const, note: '', inContract: false },
+      pets: { answer: 'unknown' as const, note: '', inContract: true },
+    };
+    const at = new Date(2026, 11, 24, 23, 30).toISOString();
+    expect(
+      contractQuestions({
+        asked: { values: ['service', 'rust', 'smoking'], updatedAt: at },
+        replies: { values: replies, updatedAt: at },
+      }),
+    ).toEqual({
+      at: '2026-12-24',
+      items: [
+        { text: SALE_QUESTION_TEXTS.service.text, answer: 'no', note: '' },
+        { text: SALE_QUESTION_TEXTS.rust.text, answer: 'yes', note: 'Radlauf' },
+      ],
+    });
+    // Nothing ticked, nothing answered or nothing asked: no block in the contract.
+    expect(
+      contractQuestions({
+        asked: { values: ['smoking'], updatedAt: at },
+        replies: { values: replies, updatedAt: at },
+      }),
+    ).toBeNull();
+    expect(
+      contractQuestions({ asked: null, replies: { values: replies, updatedAt: at } }),
+    ).toBeNull();
+    expect(
+      contractQuestions({ asked: { values: ['rust'], updatedAt: at }, replies: null }),
+    ).toBeNull();
+  });
+
   it('reads what was stored, question by question', () => {
     expect(restoreAsked(null)).toBeNull();
     expect(restoreAsked({})).toBeNull();
@@ -71,6 +136,16 @@ describe('questions in a shared private sale', () => {
     expect(restoreReplies([])).toBeNull();
     expect(
       restoreReplies({ pets: { answer: 'no', note: 'Nie' }, rust: { answer: 'maybe' }, gone: 1 }),
-    ).toEqual({ ...EMPTY_SALE_REPLIES, pets: { answer: 'no', note: 'Nie' } });
+    ).toEqual({ ...EMPTY_SALE_REPLIES, pets: { answer: 'no', note: 'Nie', inContract: false } });
+    // Taken into the contract only where that is allowed.
+    expect(
+      restoreReplies({
+        pets: { answer: 'no', note: '', inContract: true },
+        testDrive: { answer: 'yes', note: '', inContract: true },
+      }),
+    ).toMatchObject({
+      pets: { inContract: true },
+      testDrive: { inContract: false },
+    });
   });
 });

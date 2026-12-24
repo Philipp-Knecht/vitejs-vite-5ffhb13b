@@ -84,6 +84,9 @@ function Answer({ reply }: { reply: SaleReply | undefined }) {
     <p className="sale-question__answer">
       {reply.answer && <strong>{SALE_REPLY_LABELS[reply.answer]}</strong>}
       {reply.note && <span className="sale-question__note">{reply.note}</span>}
+      {reply.inContract && (
+        <span className="sale-question__contract">Steht im Kaufvertrag (§&nbsp;3)</span>
+      )}
     </p>
   );
 }
@@ -304,6 +307,26 @@ function SellerReplies({ sale }: { sale: PrivateSaleDetail }) {
             onChange={(event) => update(question, { note: event.target.value })}
             error={errors[question]}
           />
+          {SALE_QUESTION_TEXTS[question].contract && (
+            <label className="consent">
+              <input
+                type="checkbox"
+                className="checkbox"
+                checked={replies[question].inContract && replies[question].answer !== ''}
+                disabled={replies[question].answer === ''}
+                onChange={(event) => update(question, { inContract: event.target.checked })}
+              />
+              <span>
+                In den Kaufvertrag übernehmen
+                <span className="visually-hidden">
+                  , Frage: {SALE_QUESTION_TEXTS[question].short}
+                </span>
+                {replies[question].answer === '' && (
+                  <span className="muted"> – erst nach einer Antwort</span>
+                )}
+              </span>
+            </label>
+          )}
         </div>
       ))}
       {otherError && <Alert tone="error">{otherError}</Alert>}
@@ -332,21 +355,28 @@ export function SaleQuestionsSection({ sale }: { sale: PrivateSaleDetail }) {
       </p>
       {sale.you === 'seller' ? (
         sale.completedAt === null && (
-          <Alert tone="info" title="Die Antworten stehen nicht im Vertrag">
+          <Alert tone="info" title="In den Kaufvertrag nur mit Haken">
             <p>
-              Antworte trotzdem nach bestem Wissen, und wähl „Weiß nicht“, wenn du es nicht sicher
-              weißt: Wer wissentlich falsch oder ins Blaue hinein antwortet, haftet auch so, und der
-              Ausschluss der Sachmängelhaftung im Vertrag hilft dann nicht. Mängel, die du hier
-              nennst, etwa Rost oder eine Warnleuchte, trägst du auch im Vertrag unter „Weitere
-              bekannte Mängel und Schäden“ ein.
+              Antworte nach bestem Wissen, und wähl „Weiß nicht“, wenn du es nicht sicher weißt: Wer
+              wissentlich falsch oder ins Blaue hinein antwortet, haftet dafür, auch ohne Vertrag,
+              und der Ausschluss der Sachmängelhaftung hilft dann nicht.
+            </p>
+            <p>
+              Mit dem Haken „In den Kaufvertrag übernehmen“ wird eine Antwort Teil des Vertrags
+              (§&nbsp;3). Ein „Ja“ oder „Nein“ gilt dann als vereinbarte Beschaffenheit: Stimmt es
+              nicht, haftest du dafür, auch wenn die Sachmängelhaftung sonst ausgeschlossen ist.
+              Fragt die Frage nur nach deinem Wissen, gibst du nur wieder, was du weißt. Mängel, die
+              du hier nennst, gehören in den Vertrag: Übernimm die Antwort, oder trag sie unter
+              „Weitere bekannte Mängel und Schäden“ ein.
             </p>
           </Alert>
         )
       ) : (
-        <Alert tone="info" title="Die Antworten stehen nicht im Vertrag">
+        <Alert tone="info" title="Was davon im Kaufvertrag steht">
           <p>
-            Die Antworten werden mit dem Kauf gelöscht. Was dir wichtig ist, schreibt ihr in den
-            Vertrag, zum Beispiel von Hand unter „§ 8 Weitere Vereinbarungen“.
+            Nur Antworten, die der Verkäufer in den Kaufvertrag übernimmt, stehen im Vertrag; sie
+            sind hier markiert. Die anderen werden mit dem Kauf gelöscht. Was dir sonst wichtig ist,
+            schreibt ihr in den Vertrag, zum Beispiel von Hand unter „§ 8 Weitere Vereinbarungen“.
           </p>
         </Alert>
       )}

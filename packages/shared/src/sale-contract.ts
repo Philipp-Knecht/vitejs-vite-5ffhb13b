@@ -54,6 +54,13 @@ export interface ContractParty {
   representative: string;
 }
 
+/** An answer to one of the buyer's questions, as the contract prints it (shared private sale). */
+export interface ContractQuestion {
+  text: string;
+  answer: 'yes' | 'no' | 'unknown';
+  note: string;
+}
+
 export interface SaleContractValues {
   seller: ContractParty;
   buyer: ContractParty;
@@ -97,6 +104,11 @@ export interface SaleContractValues {
   accessories: string;
   notIncluded: string;
   otherAgreements: string;
+  /**
+   * Only in a shared private sale: answers the seller takes into the contract, with the day
+   * (YYYY-MM-DD) they were saved. The form at /kaufvertrag has none.
+   */
+  questions?: { at: string; items: ContractQuestion[] } | null;
 }
 
 const EMPTY_PARTY: ContractParty = {
@@ -623,6 +635,32 @@ export function saleContractBlocks(values: SaleContractValues): ContractBlock[] 
         value: answer === 'yes' ? cleanText(values.details[statement]) : '',
       },
     });
+  }
+  const questions = values.questions?.items ?? [];
+  if (values.questions && questions.length > 0) {
+    add(
+      {
+        kind: 'paragraph',
+        text: 'Für die folgenden Antworten des Verkäufers auf Fragen des Käufers gilt dasselbe wie für die Angaben oben: Angaben mit „Ja“ oder „Nein“ gehören zur vereinbarten Beschaffenheit. Fragt eine Frage nur nach dem Wissen des Verkäufers („nach Wissen des Verkäufers“, „dem Verkäufer bekannt“), gibt die Antwort nur wieder, was der Verkäufer weiß. „Weiß nicht“ bedeutet: Der Verkäufer weiß es nicht und macht dazu keine Angabe. Eine Frage nach dem jetzigen Zustand meint den Tag der Antwort.',
+      },
+      {
+        kind: 'paragraph',
+        text: `Antworten des Verkäufers vom ${formatDate(values.questions.at)}:`,
+      },
+    );
+    for (const question of questions) {
+      const checked = optionIndex(question.answer, ['yes', 'no', 'unknown']);
+      const note = cleanText(question.note);
+      add({
+        kind: 'choice',
+        text: question.text,
+        options: ['Ja', 'Nein', 'Weiß nicht'],
+        checked,
+        ...(note && checked !== null
+          ? { detail: { label: 'Anmerkung', value: note, option: checked } }
+          : {}),
+      });
+    }
   }
   add(
     {

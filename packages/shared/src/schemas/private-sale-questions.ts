@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { cleanText } from '../sale-contract';
+import { cleanText, type ContractQuestion } from '../sale-contract';
 import {
   EMPTY_SALE_REPLY,
   SALE_NOTE_LIMITS,
+  SALE_QUESTION_TEXTS,
   SALE_QUESTIONS,
   SALE_REPLY_ANSWERS,
   type SaleQuestion,
@@ -44,11 +45,20 @@ const note = z
 const SaleReplySchema = z.object({
   answer: z.enum(SALE_REPLY_ANSWERS).or(z.literal('')),
   note,
+  // Older answers had no such field: not in the contract.
+  inContract: z.boolean().default(false),
 });
 
+/** An answer to one question: into the contract only with an answer, and where the question allows it. */
+const replyFor = (question: SaleQuestion) =>
+  SaleReplySchema.transform((reply): SaleReply => ({
+    ...reply,
+    inContract: reply.inContract && reply.answer !== '' && SALE_QUESTION_TEXTS[question].contract,
+  }));
+
 const repliesShape = Object.fromEntries(
-  SALE_QUESTIONS.map((question) => [question, SaleReplySchema.default({ ...EMPTY_SALE_REPLY })]),
-) as Record<SaleQuestion, z.ZodDefault<typeof SaleReplySchema>>;
+  SALE_QUESTIONS.map((question) => [question, replyFor(question).default({ ...EMPTY_SALE_REPLY })]),
+) as Record<SaleQuestion, z.ZodDefault<ReturnType<typeof replyFor>>>;
 
 export const PrivateSaleRepliesSchema = z.object({ replies: z.object(repliesShape) });
 export type PrivateSaleReplies = z.infer<typeof PrivateSaleRepliesSchema>;
@@ -79,8 +89,32 @@ export function restoreReplies(value: unknown): SaleReplies | null {
   const source = value as Record<string, unknown>;
   return Object.fromEntries(
     SALE_QUESTIONS.map((question) => {
-      const parsed = SaleReplySchema.safeParse(source[question]);
+      const parsed = replyFor(question).safeParse(source[question]);
       return [question, parsed.success ? parsed.data : EMPTY_SALE_REPLY];
     }),
   ) as SaleReplies;
+}
+
+/**
+ * The answers the seller takes into the contract, to questions the buyer still asks, in the
+ * order of the list; with the day they were saved (in the browser's time zone). Null if none.
+ */
+export function contractQuestions(
+  questions: PrivateSaleQuestions,
+): { at: string; items: ContractQuestion[] } | null {
+  const asked = questions.asked?.values ?? [];
+  const replies = questions.replies;
+  if (!replies) return null;
+  const items = SALE_QUESTIONS.filter((question) => asked.includes(question)).flatMap(
+    (question): ContractQuestion[] => {
+      const { answer, note, inContract } = replies.values[question];
+      return inContract && answer !== '' && SALE_QUESTION_TEXTS[question].contract
+        ? [{ text: SALE_QUESTION_TEXTS[question].text, answer, note }]
+        : [];
+    },
+  );
+  if (items.length === 0) return null;
+  const day = new Date(replies.updatedAt);
+  const at = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  return { at, items };
 }

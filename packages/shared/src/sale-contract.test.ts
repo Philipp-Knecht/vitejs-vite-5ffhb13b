@@ -100,6 +100,57 @@ describe('saleContractBlocks', () => {
     expect(text(blocks)).toContain('spätestens am 27.10.2026');
   });
 
+  it('prints the answers the seller takes into the contract in § 3, and nothing without them', () => {
+    const without = text(saleContractBlocks(filled));
+    expect(without).not.toContain('Antworten des Verkäufers');
+    expect(text(saleContractBlocks({ ...filled, questions: null }))).toBe(without);
+    const blocks = saleContractBlocks({
+      ...filled,
+      questions: {
+        at: '2026-12-24',
+        items: [
+          {
+            text: 'Ist dem Verkäufer Rost bekannt?',
+            answer: 'yes',
+            note: ' Radlauf\u202e hinten ',
+          },
+          { text: 'Funktioniert die Klimaanlage?', answer: 'unknown', note: '' },
+        ],
+      },
+    });
+    const heading = (title: string) =>
+      blocks.findIndex((block) => block.kind === 'heading' && block.text.startsWith(title));
+    const lead = blocks.findIndex(
+      (block) =>
+        block.kind === 'paragraph' && block.text === 'Antworten des Verkäufers vom 24.12.2026:',
+    );
+    expect(lead).toBeGreaterThan(heading('§ 3'));
+    expect(lead).toBeLessThan(heading('§ 4'));
+    const rules = blocks[lead - 1];
+    expect(rules?.kind === 'paragraph' && rules.text).toContain(
+      'gehören zur vereinbarten Beschaffenheit',
+    );
+    expect(blocks[lead + 1]).toEqual({
+      kind: 'choice',
+      text: 'Ist dem Verkäufer Rost bekannt?',
+      options: ['Ja', 'Nein', 'Weiß nicht'],
+      checked: 0,
+      detail: { label: 'Anmerkung', value: 'Radlauf hinten', option: 0 },
+    });
+    // Without a note, no line to fill in.
+    expect(blocks[lead + 2]).toEqual({
+      kind: 'choice',
+      text: 'Funktioniert die Klimaanlage?',
+      options: ['Ja', 'Nein', 'Weiß nicht'],
+      checked: 2,
+    });
+    // Before the known defects, so that the paragraph on stated defects covers them too.
+    expect(blocks[lead + 3]).toMatchObject({
+      kind: 'lines',
+      label: 'Weitere dem Verkäufer bekannte Mängel und Schäden',
+    });
+  });
+
   it('ticks the seller’s answers and prints details only for „Ja“', () => {
     const statements = choices(saleContractBlocks(filled)).slice(
       -CONTRACT_STATEMENTS.length - 2,
