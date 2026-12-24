@@ -395,6 +395,9 @@ test('the Chat tab in an open chat goes to its end, and at the end starts a new 
   await tab.tap();
   await expect(input).toHaveValue('Und ein Polo?');
   await expect(chat.getByText('Such mir einen Golf', { exact: true })).toBeVisible();
+  // The links to go on come while the answer streams; only a finished answer starts a new chat.
+  // With a message typed, „Senden“ is enabled once it is finished.
+  await expect(chat.getByRole('button', { name: 'Senden' })).toBeEnabled();
   await input.fill('');
 
   // At the end: a new chat; the last one is kept in the menu.
