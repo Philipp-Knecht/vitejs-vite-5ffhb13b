@@ -44,7 +44,7 @@ export function ConceptStart({
   /** The feature as the object of „… gibt es noch nicht“, e.g. „Den Akku-Lotsen“. */
   missing: string;
   alternatives: ConceptAlternative[];
-  /** False while it is not known yet whether the test still runs: the visit is counted later. */
+  /** False while it is not known yet whether the test still runs: visit and click count later. */
   count?: boolean;
 }) {
   const [started, setStarted] = useState(false);
@@ -53,14 +53,15 @@ export function ConceptStart({
   useEffect(() => {
     if (count) countConcept('concept_page_view', path);
   }, [path, count]);
+  // Like the visit, the click is counted once it is known that the test still runs.
+  useEffect(() => {
+    if (count && started) countConcept('concept_start_clicked', path);
+  }, [path, count, started]);
   useEffect(() => {
     if (started) done.current?.focus();
   }, [started]);
 
-  const start = () => {
-    countConcept('concept_start_clicked', path);
-    setStarted(true);
-  };
+  const start = () => setStarted(true);
 
   return (
     <div className="concept-start">

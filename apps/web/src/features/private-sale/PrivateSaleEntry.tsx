@@ -16,7 +16,7 @@ export function PrivateSaleEntry() {
         <p>
           Im <strong>gemeinsamen Kauf</strong> seht ihr beide denselben Stand: Ihr füllt den
           Kaufvertrag zusammen aus, klärt Fragen zum Auto, bestätigt die Übergabe und hakt ab, was
-          danach noch zu tun ist. Kostenlos; ein Konto braucht nur, wer den Kauf anlegt.
+          danach noch zu tun ist. Das ist kostenlos; ein Konto braucht nur, wer den Kauf anlegt.
         </p>
       </div>
       <ButtonLink to={PRIVATE_SALE_PATH}>Gemeinsamen Kauf anlegen</ButtonLink>
@@ -44,8 +44,12 @@ export function PrivateSaleSteps() {
           mit Ja, Nein oder Weiß nicht.
         </li>
         <li>
-          Übergabe: Der Verkäufer hält Tachostand, Schlüssel und Unterlagen fest und bestätigt den
-          Kaufpreis; der Käufer bestätigt den Empfang.
+          Bezahlung: Hinweise zu Bargeld und Überweisung; eine verdächtige Nachricht könnt ihr auf
+          bekannte Maschen prüfen.
+        </li>
+        <li>
+          Übergabe: Der Verkäufer hält Tachostand, Schlüssel und Unterlagen fest und bestätigt, dass
+          er den Kaufpreis erhalten hat; der Käufer bestätigt den Empfang.
         </li>
         <li>
           Danach: Jede Seite hakt ab, was noch zu tun ist – etwa die Ummeldung und die Meldungen an

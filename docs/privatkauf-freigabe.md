@@ -18,7 +18,9 @@ Schalter erscheinen in Produktion:
 - auf `/privat-kaufen-verkaufen` statt des Kastens „In Arbeit“ ein Einstieg in den gemeinsamen Kauf
   und statt „Was wir bauen“ ein Abschnitt „Der gemeinsame Kauf“; Aufrufe und Klicks zählt die Seite
   dann nicht mehr, und die Datenschutzerklärung beschreibt diese Zählung unter „Nutzungsstatistik“
-  in der Vergangenheit.
+  in der Vergangenheit. Die Zahlen der Testseite unter `/betreiber/zahlen` bleiben danach stehen.
+  Die vorgerenderte Fassung der Seite, die etwa Link-Vorschauen ohne JavaScript zeigen, behält den
+  Kasten „In Arbeit“; im Browser wechselt er, sobald die Seite geladen ist.
 
 Die AGB für KaufCheck Pro bleiben unverändert. Sie gelten nach ihrem § 1 Abs. 4 nicht für die
 kostenlose Nutzung; deshalb hat der gemeinsame Kauf eigene Nutzungsbedingungen.
