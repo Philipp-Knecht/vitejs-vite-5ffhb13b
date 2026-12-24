@@ -423,7 +423,8 @@ export class PrivateSaleService {
     const { row, access } = await this.load(actor, id, guestToken);
     const guestSide = otherSide(asSide(row.ownerSide));
     // Removes only the guest that was there when the request came, not one who joined since,
-    // and with them what they filled in: their part of the contract, their questions or answers.
+    // and with them what they filled in: their part of the contract, their questions or
+    // answers. The seller's answers were written for this buyer, so they go with the buyer.
     await this.db.privateSale.updateMany({
       where: { id: row.id, guestTokenHash: row.guestTokenHash },
       data: {
@@ -439,6 +440,8 @@ export class PrivateSaleService {
               buyerPartAt: null,
               buyerQuestions: Prisma.DbNull,
               buyerQuestionsAt: null,
+              sellerReplies: Prisma.DbNull,
+              sellerRepliesAt: null,
             }),
         guestTokenHash: null,
         guestJoinedAt: null,

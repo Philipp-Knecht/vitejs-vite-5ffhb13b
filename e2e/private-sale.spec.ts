@@ -239,7 +239,7 @@ test('the buyer picks questions from the list, and the seller answers them', asy
   const questions = buyer.getByRole('region', { name: 'Fragen zum Auto' });
   // A fixed list: no free text to send.
   await expect(questions.getByRole('textbox')).toHaveCount(0);
-  await questions.getByLabel(/Leuchtet zurzeit eine Warn- oder Kontrollleuchte/).check();
+  await questions.getByLabel(/Leuchtet zurzeit eine Warnleuchte/).check();
   await questions.getByLabel(/Ist eine Probefahrt möglich/).check();
   await expect(questions.getByText('Noch nicht gespeichert')).toBeVisible();
   await questions.getByRole('button', { name: 'Fragen speichern' }).click();
@@ -252,7 +252,7 @@ test('the buyer picks questions from the list, and the seller answers them', asy
 
   // The seller sees the questions when the page is looked at again, and answers them.
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
-  const warning = sellerQuestions.getByRole('group', { name: /Warn- oder Kontrollleuchte/ });
+  const warning = sellerQuestions.getByRole('group', { name: /Warnleuchte im Cockpit/ });
   await expect(warning).toBeVisible();
   await expect(sellerQuestions.getByRole('group')).toHaveCount(2);
   await warning.getByLabel('Nein', { exact: true }).check();
@@ -261,14 +261,14 @@ test('the buyer picks questions from the list, and the seller answers them', asy
     .getByLabel('Ja', { exact: true })
     .check();
   await sellerQuestions
-    .getByLabel('Anmerkung (freiwillig) zu Probefahrt')
+    .getByLabel('Anmerkung (freiwillig), Frage: Probefahrt')
     .fill('  Gern am Wochenende,   bitte Führerschein mitbringen.  ');
   await sellerQuestions.getByRole('button', { name: 'Antworten speichern' }).click();
   await expect(
     page.getByText('Gespeichert – der Käufer sieht deine Antworten jetzt.'),
   ).toBeVisible();
   // As stored: without spare spaces.
-  await expect(sellerQuestions.getByLabel('Anmerkung (freiwillig) zu Probefahrt')).toHaveValue(
+  await expect(sellerQuestions.getByLabel('Anmerkung (freiwillig), Frage: Probefahrt')).toHaveValue(
     'Gern am Wochenende, bitte Führerschein mitbringen.',
   );
   await expect(sellerQuestions.getByRole('status').getByText(/^Gespeichert am /)).toBeVisible();

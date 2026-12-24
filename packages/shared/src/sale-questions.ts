@@ -44,8 +44,9 @@ export type SaleReply = {
 export const SALE_NOTE_LIMITS = { chars: 300, lines: 5 } as const;
 
 /**
- * Each question in a word, as the buyer asks it („du“ is the seller), and what the seller's
- * note could say.
+ * Each question in a word and in full, in the contract's neutral wording (both sides read it),
+ * and what the seller's note could say. Where a „Nein“ could reach beyond what the seller can
+ * know, the question asks for the seller's ownership or knowledge, as the contract does.
  */
 export const SALE_QUESTION_TEXTS: Record<
   SaleQuestion,
@@ -53,37 +54,37 @@ export const SALE_QUESTION_TEXTS: Record<
 > = {
   service: {
     short: 'Wartung',
-    text: 'Wurde das Auto in deiner Besitzzeit nach den Vorgaben des Herstellers gewartet?',
+    text: 'Wurde das Auto in der Besitzzeit des Verkäufers nach den Vorgaben des Herstellers gewartet?',
     hint: 'Wann war die letzte Inspektion, und wo?',
   },
   timingBelt: {
     short: 'Zahnriemen',
-    text: 'Falls der Motor einen Zahnriemen hat: Wurde er schon gewechselt?',
+    text: 'Falls der Motor einen Zahnriemen hat: Wurde er nach Wissen des Verkäufers schon gewechselt?',
     hint: 'Wann und bei welchem Kilometerstand? Gibt es eine Rechnung?',
   },
   warningLights: {
     short: 'Warnleuchten',
-    text: 'Leuchtet zurzeit eine Warn- oder Kontrollleuchte im Cockpit?',
+    text: 'Leuchtet zurzeit eine Warnleuchte im Cockpit, zum Beispiel die Motorkontrollleuchte?',
     hint: 'Welche?',
   },
   rust: {
     short: 'Rost',
-    text: 'Ist dir Rost an Karosserie oder Unterboden bekannt?',
+    text: 'Ist dem Verkäufer Rost an Karosserie oder Unterboden bekannt?',
     hint: 'Wo, und wie stark?',
   },
   modifications: {
     short: 'Umbauten',
-    text: 'Wurde das Auto technisch verändert, zum Beispiel an Fahrwerk, Rädern, Auspuff oder Motorleistung?',
+    text: 'Wurde das Auto nach Wissen des Verkäufers technisch verändert, zum Beispiel an Fahrwerk, Rädern, Auspuff oder Motorleistung?',
     hint: 'Was wurde verändert, und ist es in den Papieren eingetragen?',
   },
   smoking: {
     short: 'Rauchen',
-    text: 'Wurde in deiner Besitzzeit im Auto geraucht?',
+    text: 'Wurde in der Besitzzeit des Verkäufers im Auto geraucht?',
     hint: 'Gelegentlich oder regelmäßig?',
   },
   pets: {
     short: 'Tiere',
-    text: 'Wurden in deiner Besitzzeit Tiere im Auto mitgenommen?',
+    text: 'Wurden in der Besitzzeit des Verkäufers Tiere im Auto mitgenommen?',
     hint: 'Welche, und wo im Auto?',
   },
   airCon: {
@@ -108,7 +109,7 @@ export const SALE_QUESTION_TEXTS: Record<
   },
   inspection: {
     short: 'Durchsicht vor dem Kauf',
-    text: 'Darf ich das Auto vor dem Kauf in einer Werkstatt oder bei einer Prüfstelle durchsehen lassen?',
+    text: 'Darf der Käufer das Auto vor dem Kauf in einer Werkstatt oder bei einer Prüfstelle durchsehen lassen?',
     hint: 'Wo und wann würde es passen?',
   },
 };

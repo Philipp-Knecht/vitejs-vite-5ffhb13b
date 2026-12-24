@@ -602,7 +602,6 @@ export function useRemovePrivateSaleGuest() {
   });
 }
 
-/** Saves the caller's own part of the contract; the answer is the sale with both parts. */
 /** The buyer saves which questions to ask, the seller the answers. */
 export function useSavePrivateSaleQuestions(id: string) {
   const queryClient = useQueryClient();
@@ -618,6 +617,7 @@ export function useSavePrivateSaleQuestions(id: string) {
   });
 }
 
+/** Saves the caller's own part of the contract; the answer is the sale with both parts. */
 export function useSavePrivateSalePart(id: string) {
   const queryClient = useQueryClient();
   return useMutation({

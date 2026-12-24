@@ -77,12 +77,12 @@ function SaveRow({
   );
 }
 
-/** The seller's answer as the buyer reads it. */
+/** The seller's answer as the buyer reads it; a note counts even without Ja, Nein or Weiß nicht. */
 function Answer({ reply }: { reply: SaleReply | undefined }) {
-  if (!reply?.answer) return <p className="muted">Noch keine Antwort.</p>;
+  if (!reply?.answer && !reply?.note) return <p className="muted">Noch keine Antwort.</p>;
   return (
     <p className="sale-question__answer">
-      <strong>{SALE_REPLY_LABELS[reply.answer]}</strong>
+      {reply.answer && <strong>{SALE_REPLY_LABELS[reply.answer]}</strong>}
       {reply.note && <span className="sale-question__note">{reply.note}</span>}
     </p>
   );
@@ -98,7 +98,8 @@ function BuyerQuestions({ sale }: { sale: PrivateSaleDetail }) {
   const [asked, setAsked] = useState<SaleQuestion[]>(stored?.values ?? []);
   const [dirty, setDirty] = useState(false);
   const edits = useRef(0);
-  useWarnUnsaved(dirty);
+  // Only while the form is there: what can no longer be saved is no reason to ask.
+  useWarnUnsaved(dirty && !done);
   const shown = stored?.values ?? [];
 
   const toggle = (question: SaleQuestion, on: boolean) => {
@@ -194,8 +195,12 @@ function SellerReplies({ sale }: { sale: PrivateSaleDetail }) {
   const [dirty, setDirty] = useState(false);
   const edits = useRef(0);
   const form = useRef<HTMLFormElement>(null);
-  useWarnUnsaved(dirty);
+  // Only while the form is there: what can no longer be saved is no reason to ask.
+  useWarnUnsaved(dirty && !done && asked.length > 0);
   const errors = noteErrors(save.error);
+
+  if (done && asked.length === 0)
+    return <p className="muted">Der Käufer hat keine Fragen ausgewählt.</p>;
 
   if (asked.length === 0)
     return (
@@ -227,8 +232,17 @@ function SellerReplies({ sale }: { sale: PrivateSaleDetail }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const sent = edits.current;
+    // Only what is shown: a question the buyer took back meanwhile keeps what was saved.
+    const shown = Object.fromEntries(
+      SALE_QUESTIONS.map((question) => [
+        question,
+        asked.includes(question)
+          ? replies[question]
+          : (stored?.values[question] ?? EMPTY_SALE_REPLIES[question]),
+      ]),
+    ) as SaleReplies;
     save.mutate(
-      { replies },
+      { replies: shown },
       {
         onSuccess: (saved) => {
           if (edits.current !== sent) return;
@@ -244,7 +258,9 @@ function SellerReplies({ sale }: { sale: PrivateSaleDetail }) {
       },
     );
   };
-  const otherError = save.error && Object.keys(errors).length === 0 ? errorText(save.error) : null;
+  // A message the form cannot show at a field (e.g. for a question taken back meanwhile).
+  const otherError =
+    save.error && !asked.some((question) => errors[question]) ? errorText(save.error) : null;
 
   return (
     <form ref={form} className="sale-part sale-replies" onSubmit={submit} noValidate>
@@ -264,7 +280,9 @@ function SellerReplies({ sale }: { sale: PrivateSaleDetail }) {
             label={
               <>
                 Anmerkung (freiwillig)
-                <span className="visually-hidden"> zu {SALE_QUESTION_TEXTS[question].short}</span>
+                <span className="visually-hidden">
+                  , Frage: {SALE_QUESTION_TEXTS[question].short}
+                </span>
               </>
             }
             hint={SALE_QUESTION_TEXTS[question].hint}
@@ -298,9 +316,25 @@ export function SaleQuestionsSection({ sale }: { sale: PrivateSaleDetail }) {
           : 'Der Käufer wählt Fragen aus einer festen Liste. Du antwortest mit Ja, Nein oder Weiß nicht und kannst kurz etwas dazu schreiben; der Käufer sieht es, sobald du speicherst.'}
       </p>
       <p className="muted">
-        Unfälle, Mängel, Papiere und Schlüssel fragt der Kaufvertrag weiter unten selbst ab. Die
-        Antworten hier stehen nicht im Vertrag.
+        Unfälle, Mängel, Papiere und Schlüssel fragt der Kaufvertrag weiter unten selbst ab.
       </p>
+      {sale.you === 'seller' ? (
+        <Alert tone="info" title="Die Antworten stehen nicht im Vertrag">
+          <p>
+            Antworte trotzdem nach bestem Wissen: Wer wissentlich falsch antwortet, haftet auch so,
+            und der Ausschluss der Sachmängelhaftung im Vertrag hilft dann nicht. Mängel, die du
+            hier nennst, etwa Rost oder eine Warnleuchte, trägst du auch im Vertrag unter „Weitere
+            bekannte Mängel und Schäden“ ein.
+          </p>
+        </Alert>
+      ) : (
+        <Alert tone="info" title="Die Antworten stehen nicht im Vertrag">
+          <p>
+            Sie werden mit dem Kauf gelöscht. Was dir wichtig ist, schreibt ihr in den Vertrag, zum
+            Beispiel von Hand unter „§ 8 Weitere Vereinbarungen“.
+          </p>
+        </Alert>
+      )}
       {sale.completedAt !== null && (
         <Alert tone="info" title="Dieser Kauf ist abgeschlossen">
           <p>Fragen und Antworten lassen sich nicht mehr ändern.</p>

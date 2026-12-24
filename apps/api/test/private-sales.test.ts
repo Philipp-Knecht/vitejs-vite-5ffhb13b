@@ -339,11 +339,10 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect(restored.questions.replies?.values.service).toEqual({ answer: '', note: '' });
     expect(Object.keys(restored.questions.replies?.values ?? {})).not.toContain('askAnything');
 
-    // A removed buyer's questions go with them; the seller's answers stay.
+    // A removed buyer's questions go with them, and so do the answers written for them.
     expect((await owner.delete(`/api/sales/${sale.id}/guest`)).statusCode).toBe(204);
     const after = (await owner.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
-    expect(after.questions.asked).toBeNull();
-    expect(after.questions.replies).not.toBeNull();
+    expect(after.questions).toEqual({ asked: null, replies: null });
 
     // A completed sale stays as it is.
     await built.services.db.privateSale.update({

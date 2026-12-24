@@ -709,7 +709,10 @@ answers each with Ja, Nein or Weiß nicht and a short note (at most 300 characte
 cleaned as the contract's text). Both are saved with `PUT /api/sales/<id>/questions`: the buyer
 sends `{ asked }`, the seller `{ replies }`, each side only its own, with the same checks as a part
 of the contract. They are stored apart from the contract's parts, in their own columns, and go with
-the side that leaves or is removed. The answers are not part of the contract.
+the side that leaves or is removed; the seller's answers also go with the buyer they were written
+for. The answers are not part of the contract; the section tells the seller that knowingly wrong
+answers still count and that defects belong in the contract too, and tells the buyer that the
+answers go with the sale and that what matters belongs in the contract.
 
 ## Architecture
 
