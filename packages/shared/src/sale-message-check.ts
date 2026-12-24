@@ -222,9 +222,12 @@ function honestConfirm(match: string, clause: string, context: string): boolean 
 const CHANNEL = String.raw`\b(?:e-?mail|mail|sms|app|link|seite|kleinanzeigen|paypal)\b`;
 /** A place to confirm in, not a way to answer: „in der Kleinanzeigen-App“, not „per E-Mail“. */
 const CONFIRM_PLACE = rx(String.raw`\b(?:app|link|seite|kleinanzeigen|paypal)\b|-app\b`);
-/** Where to confirm: „in der App“, „über den Link“, „im Online-Banking“ – not „per Mail“. */
+/**
+ * Where to confirm: „in der App“, „per PayPal“, „im Online-Banking“ – not „per Mail“, nor
+ * „auf WhatsApp“ or „nicht per PayPal“.
+ */
 const CONFIRM_IN = rx(
-  String.raw`\b(?:in|im|über|auf)\s+(?:\p{L}+\s+){0,2}?(?:\p{L}*-?app|link|seite|kleinanzeigen|paypal|\p{L}*-?banking)\b`,
+  String.raw`(?<!\b${NO}\s+)\b(?:in|im|über|auf|mit|per|via)\s+(?:\p{L}+\s+){0,2}?(?:\p{L}*-app|app|link|seite|kleinanzeigen|paypal|\p{L}*-?banking)\b`,
 );
 
 /** Who else might come for the car. */
