@@ -9,6 +9,7 @@ import {
   restoreReplies,
   restoreSellerHandover,
   restoreSellerPart,
+  sharedSteps,
   PRIVATE_SALE_INVITE_DAYS,
   PRIVATE_SALE_MAX_OPEN,
   privateSaleDeleteAt,
@@ -119,22 +120,28 @@ function handoverOf(row: SaleRow): PrivateSaleHandover {
   };
 }
 
-/** The steps each side has ticked off after the handover. */
-function checklistOf(row: SaleRow): PrivateSaleChecklist {
-  return {
-    seller: row.sellerChecklistAt
-      ? {
-          values: restoreChecklist('seller', row.sellerChecklist),
-          updatedAt: row.sellerChecklistAt.toISOString(),
-        }
-      : null,
-    buyer: row.buyerChecklistAt
-      ? {
-          values: restoreChecklist('buyer', row.buyerChecklist),
-          updatedAt: row.buyerChecklistAt.toISOString(),
-        }
-      : null,
+/**
+ * The steps each side has ticked off after the handover: the viewer's own all, the other
+ * side's only those the viewer waits for, and nothing about the rest.
+ */
+function checklistOf(row: SaleRow, viewer: SaleSide): PrivateSaleChecklist {
+  const deregistered = restoreSellerPart(row.sellerPart)?.registration === 'deregistered';
+  const ticksOf = (side: SaleSide) => {
+    const at = side === 'seller' ? row.sellerChecklistAt : row.buyerChecklistAt;
+    if (!at) return null;
+    const ticks = restoreChecklist(
+      side,
+      side === 'seller' ? row.sellerChecklist : row.buyerChecklist,
+    );
+    if (side === viewer) return { values: ticks, updatedAt: at.toISOString() };
+    const shared = sharedSteps(side, deregistered);
+    const seen = Object.fromEntries(
+      Object.entries(ticks).filter(([step]) => shared.includes(step)),
+    );
+    const latest = Object.values(seen).sort().at(-1);
+    return latest ? { values: seen, updatedAt: latest } : null;
   };
+  return { seller: ticksOf('seller'), buyer: ticksOf('buyer') };
 }
 
 /** The seller enters the handover, the buyer confirms the entries they saw. */
@@ -249,7 +256,10 @@ export class PrivateSaleService {
       parts: partsOf(row),
       questions: questionsOf(row),
       handover: handoverOf(row),
-      checklist: checklistOf(row),
+      checklist: checklistOf(
+        row,
+        access === 'owner' ? asSide(row.ownerSide) : otherSide(asSide(row.ownerSide)),
+      ),
     };
   }
 

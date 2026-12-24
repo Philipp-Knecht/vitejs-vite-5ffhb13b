@@ -671,9 +671,10 @@ export function useSavePrivateSaleChecklist(id: string) {
       });
     },
     onSuccess: async (sale) => {
-      // Ticks still on their way would disappear for a moment: the last answer has them all.
-      if (queryClient.isMutating({ mutationKey }) > 1) return;
       await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
+      // Ticks still on their way would disappear for a moment: the last answer has them all.
+      // Checked right before writing, so that no click comes in between.
+      if (queryClient.isMutating({ mutationKey }) > 1) return;
       queryClient.setQueryData(queryKeys.privateSale(id), sale);
     },
     onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),

@@ -2,8 +2,8 @@ import { z } from 'zod';
 import type { SaleSide } from './private-sale';
 
 /**
- * What each side does after the handover, ticked off in the sale; both see the other's ticks.
- * The texts and their sources are in the app, the guides say more.
+ * What each side does after the handover, ticked off in the sale; each sees the other's ticks
+ * on the steps it waits for. The texts and their sources are in the app, the guides say more.
  */
 export const SELLER_STEPS = ['notice', 'insurance', 'tax', 'app'] as const;
 export const BUYER_STEPS = ['insurance', 'registration', 'myCar'] as const;
@@ -12,6 +12,15 @@ export type BuyerStep = (typeof BUYER_STEPS)[number];
 
 export const stepsOf = (side: SaleSide): readonly string[] =>
   side === 'seller' ? SELLER_STEPS : BUYER_STEPS;
+
+/**
+ * The steps the other side sees ticked: what it waits for. Not the seller's tax refund or the
+ * buyer's „Mein Auto“, and for a car that was deregistered not whether the buyer registers it.
+ */
+export function sharedSteps(side: SaleSide, deregistered: boolean): readonly string[] {
+  if (side === 'seller') return ['notice', 'insurance', 'app'];
+  return deregistered ? ['insurance'] : ['insurance', 'registration'];
+}
 
 /** One tick or untick in the caller's own list. */
 export const saleChecklistToggleSchema = (side: SaleSide) =>

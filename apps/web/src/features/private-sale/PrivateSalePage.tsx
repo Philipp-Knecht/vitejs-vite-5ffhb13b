@@ -221,7 +221,8 @@ function removedText(sale: PrivateSaleDetail, guest: 'other' | 'you'): string {
         items.push(you ? 'die Angaben des Verkäufers zur Übergabe' : 'deine Angaben zur Übergabe');
     }
   }
-  if (done && sale.checklist[you ? sale.you : otherSide(sale.you)])
+  const ticks = sale.checklist[you ? sale.you : otherSide(sale.you)]?.values ?? {};
+  if (done && Object.keys(ticks).length > 0)
     items.push(`${their} Häkchen unter „Nach der Übergabe“`);
   const list = `${items.slice(0, -1).join(', ')} und ${items[items.length - 1]}`;
   return `${list.charAt(0).toUpperCase()}${list.slice(1)} werden gelöscht.${done ? ` ${kept}, bis der Kauf gelöscht wird.` : ''}`;

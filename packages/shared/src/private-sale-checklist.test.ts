@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { restoreChecklist, saleChecklistToggleSchema } from './schemas/private-sale-checklist';
+import {
+  restoreChecklist,
+  saleChecklistToggleSchema,
+  sharedSteps,
+} from './schemas/private-sale-checklist';
 
 describe('the steps after the handover', () => {
   it('takes only the side’s own steps', () => {
@@ -13,6 +17,13 @@ describe('the steps after the handover', () => {
       saleChecklistToggleSchema('buyer').safeParse({ step: 'registration', done: false }).success,
     ).toBe(true);
     expect(saleChecklistToggleSchema('buyer').safeParse({ step: 'myCar' }).success).toBe(false);
+  });
+
+  it('shows the other side only what it waits for', () => {
+    expect(sharedSteps('seller', false)).not.toContain('tax');
+    expect(sharedSteps('buyer', false)).toEqual(['insurance', 'registration']);
+    // Whether the buyer registers a deregistered car is no concern of the seller's.
+    expect(sharedSteps('buyer', true)).toEqual(['insurance']);
   });
 
   it('restores only the side’s own steps with a valid time', () => {

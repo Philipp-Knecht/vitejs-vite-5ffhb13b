@@ -547,7 +547,9 @@ test('the seller enters the handover, the buyer confirms it, and the sale is com
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
   const after = page.getByRole('region', { name: 'Nach der Übergabe' });
   await expect(
-    after.getByText(/Der Käufer hat am .* abgehakt, dass er umgemeldet hat/),
+    after.getByText(
+      /Der Käufer hat am .* abgehakt, dass er das Auto umgemeldet oder abgemeldet hat/,
+    ),
   ).toBeVisible();
   await expect(
     after.getByRole('listitem').filter({ hasText: 'Auto auf sich ummelden' }),
@@ -558,6 +560,7 @@ test('the seller enters the handover, the buyer confirms it, and the sale is com
   await expect(
     buyerAfter.getByRole('listitem').filter({ hasText: 'Auto aus seinen Konten entfernen' }),
   ).toContainText('noch offen');
+  await expect(buyerAfter.getByText(/Laut Vertrag \(§ 6\) löst der Verkäufer/)).toBeVisible();
   // Two ticks in a row are both kept.
   await after.getByRole('checkbox', { name: /^Verkauf der Versicherung melden/ }).check();
   await after.getByRole('checkbox', { name: /^Auto aus deinen Konten entfernen/ }).check();

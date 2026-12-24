@@ -662,6 +662,15 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect(unticked.json<PrivateSaleDetail>().checklist.seller?.values).toEqual({
       notice: firstTick,
     });
+    // The other side sees only the steps it waits for: not the seller's tax refund.
+    const taxed = await tick(owner, { step: 'tax', done: true });
+    expect(taxed.json<PrivateSaleDetail>().checklist.seller?.values).toEqual({
+      notice: firstTick,
+      tax: clock.toISOString(),
+    });
+    expect(
+      (await buyer.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>().checklist.seller,
+    ).toEqual({ values: { notice: firstTick }, updatedAt: firstTick });
 
     const buyerTick = await tick(buyer, { step: 'registration', done: true });
     expect(buyerTick.statusCode, buyerTick.body).toBe(200);
@@ -676,11 +685,11 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     // A buyer who leaves takes their ticks along; the seller goes on alone.
     expect((await buyer.delete(`/api/sales/${sale.id}/guest`)).statusCode).toBe(204);
     expect((await tick(buyer, { step: 'insurance', done: true })).statusCode).toBe(404);
-    const alone = await tick(owner, { step: 'tax', done: true });
+    const alone = await tick(owner, { step: 'app', done: true });
     expect(alone.statusCode, alone.body).toBe(200);
     expect(alone.json<PrivateSaleDetail>().checklist).toEqual({
       seller: {
-        values: { notice: firstTick, tax: clock.toISOString() },
+        values: { notice: firstTick, tax: clock.toISOString(), app: clock.toISOString() },
         updatedAt: clock.toISOString(),
       },
       buyer: null,
