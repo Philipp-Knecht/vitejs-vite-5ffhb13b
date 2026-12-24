@@ -23,7 +23,7 @@ describe('the steps after the handover', () => {
     expect(sharedSteps('seller', false)).not.toContain('tax');
     expect(sharedSteps('buyer', false)).toEqual(['insurance', 'registration']);
     // Whether the buyer registers a deregistered car is no concern of the seller's.
-    expect(sharedSteps('buyer', true)).toEqual(['insurance']);
+    expect(sharedSteps('buyer', true)).toEqual([]);
   });
 
   it('restores only the side’s own steps with a valid time', () => {

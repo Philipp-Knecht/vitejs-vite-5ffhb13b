@@ -677,9 +677,13 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect(buyerTick.json<PrivateSaleDetail>().checklist.buyer?.values).toEqual({
       registration: clock.toISOString(),
     });
-    // Ticking does not move the deletion: still 30 days after the handover.
+    // Ticking does not move the deletion, still 30 days after the handover, and is not
+    // shown as activity.
     expect(buyerTick.json<PrivateSaleDetail>().deleteAt).toBe(
       done.json<PrivateSaleDetail>().deleteAt,
+    );
+    expect(buyerTick.json<PrivateSaleDetail>().lastActivityAt).toBe(
+      done.json<PrivateSaleDetail>().lastActivityAt,
     );
 
     // A buyer who leaves takes their ticks along; the seller goes on alone.

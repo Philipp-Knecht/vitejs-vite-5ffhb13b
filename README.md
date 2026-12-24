@@ -752,9 +752,11 @@ off its own steps, one at a time, through `PUT /api/sales/<id>/checklist`
 (`packages/shared/src/schemas/private-sale-checklist.ts`, `{ step, done }`); a step keeps when it
 was first ticked, and two open tabs do not undo each other's ticks. The other side gets only the
 ticks of the steps it waits for (`sharedSteps`): not the seller's tax refund or the buyer's „Mein
-Auto“, and not whether the buyer registers a deregistered car. Ticking works only after the handover
-was completed, also when the other side has left; a guest who leaves takes their ticks along, and
-ticking does not move the deletion.
+Auto“, and nothing of the buyer's for a car that was deregistered. Ticking works only after the
+handover was completed, also when the other side has left; a guest who leaves takes their ticks
+along, and ticking neither moves the deletion nor counts as activity (`lastActivityAt`), which would
+tell the other side when hidden steps change. Where the contract does not say whether the car was
+still registered, or the seller has left with their part, the buyer's text covers both cases.
 
 ## Architecture
 

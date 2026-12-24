@@ -8,6 +8,7 @@ import { formatDate, formatIsoDay } from '../../lib/format';
 import { SIDE_LABEL } from './sale-text';
 
 const FZV_15 = 'https://www.gesetze-im-internet.de/fzv_2023/__15.html';
+const FZV_42 = 'https://www.gesetze-im-internet.de/fzv_2023/__42.html';
 const VVG_97 = 'https://www.gesetze-im-internet.de/vvg_2008/__97.html';
 const ZOLL_TAX =
   'https://www.zoll.de/DE/Privatpersonen/Kraftfahrzeugsteuer/Beginn-und-Ende-der-Steuerpflicht/beginn-und-ende-der-steuerpflicht_node.html';
@@ -46,7 +47,7 @@ const deregisteredIn = (sale: PrivateSaleDetail) =>
  * deregistered there is nothing to tell the registration authority (§ 15 Abs. 6 FZV); the
  * buyer registers it anew if they want to drive it.
  */
-function stepsOf(side: SaleSide, sale: PrivateSaleDetail): Step[] {
+function stepsOf(side: SaleSide, sale: PrivateSaleDetail, together: boolean): Step[] {
   const terms = sale.parts.seller?.values;
   const deregistered = deregisteredIn(sale);
   // Contract § 7: re-registered or deregistered by the buyer, with a copy for the seller.
@@ -115,6 +116,7 @@ function stepsOf(side: SaleSide, sale: PrivateSaleDetail): Step[] {
       },
     ];
   }
+  const seen = together ? ' Dein Häkchen hier sieht er auch.' : '';
   return [
     {
       key: 'insurance',
@@ -127,25 +129,47 @@ function stepsOf(side: SaleSide, sale: PrivateSaleDetail): Step[] {
       ? {
           key: 'registration',
           title: 'Auto auf dich zulassen',
-          text: 'Das Auto ist abgemeldet: Willst du es fahren, lässt du es bei der Zulassungsbehörde deines Wohnorts auf dich zu; eine Frist dafür gibt es nicht. Fahren kannst du es bis dahin zum Beispiel mit einem Kurzzeitkennzeichen.',
-        }
-      : {
-          key: 'registration',
-          title: 'Auto auf dich ummelden oder abmelden',
-          theirs: 'Auto auf sich ummelden oder abmelden',
           text: (
             <>
-              Melde das Auto unverzüglich bei der Zulassungsbehörde deines Wohnorts auf dich um (
-              <Source href={FZV_15}>§ 15 Abs. 5 FZV</Source>)
-              {by ? `, laut Vertrag spätestens am ${by}` : ''}; oft geht das auch online. Willst du
-              es nicht fahren, meldest du es stattdessen ab.{' '}
-              {agreed
-                ? 'Schick dem Verkäufer danach sofort, wie im Vertrag vereinbart, eine Kopie der neuen Zulassungsbescheinigung Teil I oder der Abmeldebestätigung.'
-                : 'Sag dem Verkäufer danach Bescheid.'}{' '}
-              Dein Häkchen hier sieht er auch.
+              Das Auto ist abgemeldet: Willst du es fahren, lässt du es bei der Zulassungsbehörde
+              deines Wohnorts auf dich zu; eine Frist dafür gibt es nicht. Bis dahin brauchst du für
+              Fahrten zum Beispiel ein Kurzzeitkennzeichen, und das gilt nur für Probe- und
+              Überführungsfahrten (<Source href={FZV_42}>§ 42 FZV</Source>).
             </>
           ),
-        },
+        }
+      : agreed
+        ? {
+            key: 'registration',
+            title: 'Auto auf dich ummelden oder abmelden',
+            theirs: 'Auto auf sich ummelden oder abmelden',
+            text: (
+              <>
+                Melde das Auto unverzüglich bei der Zulassungsbehörde deines Wohnorts auf dich um (
+                <Source href={FZV_15}>§ 15 Abs. 5 FZV</Source>)
+                {by ? `, laut Vertrag spätestens am ${by}` : ''}; oft geht das auch online. Willst
+                du es nicht fahren, meldest du es stattdessen ab. Schick dem Verkäufer danach
+                sofort, wie im Vertrag vereinbart, eine Kopie der neuen Zulassungsbescheinigung Teil
+                I oder der Abmeldebestätigung.{seen}
+              </>
+            ),
+          }
+        : {
+            // The contract does not say (or the seller has left with their part).
+            key: 'registration',
+            title: 'Auto auf dich ummelden oder abmelden',
+            theirs: 'Auto auf sich ummelden oder abmelden',
+            text: (
+              <>
+                War das Auto bei der Übergabe noch zugelassen, meldest du es unverzüglich bei der
+                Zulassungsbehörde deines Wohnorts auf dich um (
+                <Source href={FZV_15}>§ 15 Abs. 5 FZV</Source>) oder meldest es ab; oft geht das
+                auch online. War es schon abgemeldet, lässt du es auf dich zu, wenn du es fahren
+                willst.{together && ' Sag dem Verkäufer danach Bescheid.'}
+                {seen}
+              </>
+            ),
+          },
     {
       key: 'myCar',
       title: 'Auto in „Mein Auto“ eintragen (freiwillig)',
@@ -181,12 +205,8 @@ export function SaleChecklistSection({ sale }: { sale: PrivateSaleDetail }) {
   const save = useSavePrivateSaleChecklist(sale.id);
   // A box changes the moment it is clicked; once the sale shows the click, the sale counts.
   const [clicked, setClicked] = useState<Record<string, boolean>>({});
-  // After an error the sale is read again: what it says then counts.
-  const [failed, setFailed] = useState<unknown>(null);
-  if (save.error !== failed) {
-    setFailed(save.error);
-    if (save.error) setClicked({});
-  }
+  // The last step that was not saved, with why; it stays until that step is clicked again.
+  const [failure, setFailure] = useState<{ step: string; message: string } | null>(null);
   const mine = sale.checklist[sale.you]?.values ?? {};
   const shown = Object.keys(clicked).filter((step) => clicked[step] === Boolean(mine[step]));
   if (shown.length > 0)
@@ -197,17 +217,28 @@ export function SaleChecklistSection({ sale }: { sale: PrivateSaleDetail }) {
   const other = otherSide(sale.you);
   const theirs = sale.checklist[other]?.values ?? {};
   const together = sale.counterpart === 'joined' || sale.access === 'guest';
-  const steps = stepsOf(sale.you, sale);
-  const theirSteps = stepsOf(other, sale).filter((step) =>
-    sharedSteps(other, deregisteredIn(sale)).includes(step.key),
+  const deregistered = deregisteredIn(sale);
+  const steps = stepsOf(sale.you, sale, together);
+  const shared = sharedSteps(sale.you, deregistered);
+  const theirSteps = stepsOf(other, sale, together).filter((step) =>
+    sharedSteps(other, deregistered).includes(step.key),
   );
-  const error =
-    save.error instanceof ApiRequestError
-      ? save.error.message
-      : save.error
-        ? 'Das hat nicht geklappt. Bitte versuch es noch einmal.'
-        : null;
-  const failedStep = steps.find((step) => step.key === save.variables?.step);
+  const failedStep = failure && steps.find((step) => step.key === failure.step);
+  const toggle = (step: string, done: boolean) => {
+    setClicked({ ...clicked, [step]: done });
+    if (failure?.step === step) setFailure(null);
+    // Every click is told apart: also one that fails while a later one waits.
+    save.mutateAsync({ step, done }).catch((error: unknown) => {
+      setClicked(({ [step]: _, ...others }) => others);
+      setFailure({
+        step,
+        message:
+          error instanceof ApiRequestError
+            ? error.message
+            : 'Das hat nicht geklappt. Bitte versuch es noch einmal.',
+      });
+    });
+  };
   return (
     <section id="danach" className="sale-checklist" aria-labelledby="sale-checklist-title">
       <h2 id="sale-checklist-title">Nach der Übergabe</h2>
@@ -217,7 +248,7 @@ export function SaleChecklistSection({ sale }: { sale: PrivateSaleDetail }) {
           ? `Der ${SIDE_LABEL[other]} sieht deine Häkchen bei den Schritten, die ihn betreffen, du seine – bis wir den Kauf am ${formatDate(sale.deleteAt)} löschen.`
           : `Die Liste bleibt, bis wir den Kauf am ${formatDate(sale.deleteAt)} löschen.`}
       </p>
-      {error && (
+      {failure && (
         <Alert
           tone="error"
           title={
@@ -226,7 +257,7 @@ export function SaleChecklistSection({ sale }: { sale: PrivateSaleDetail }) {
               : 'Das Häkchen ist nicht gespeichert'
           }
         >
-          <p>{error}</p>
+          <p>{failure.message}</p>
         </Alert>
       )}
       <fieldset className="sale-checklist__list">
@@ -239,14 +270,13 @@ export function SaleChecklistSection({ sale }: { sale: PrivateSaleDetail }) {
                 className="checkbox"
                 checked={clicked[step.key] ?? Boolean(mine[step.key])}
                 aria-describedby={`sale-step-${step.key}`}
-                onChange={(event) => {
-                  const done = event.target.checked;
-                  setClicked({ ...clicked, [step.key]: done });
-                  save.mutate({ step: step.key, done });
-                }}
+                onChange={(event) => toggle(step.key, event.target.checked)}
               />
               <span>
                 <strong>{step.title}</strong>
+                {together && !shared.includes(step.key) && (
+                  <span className="muted"> (siehst nur du)</span>
+                )}
                 {mine[step.key] && (
                   <span className="muted"> – erledigt am {formatDate(mine[step.key]!)}</span>
                 )}
@@ -259,7 +289,7 @@ export function SaleChecklistSection({ sale }: { sale: PrivateSaleDetail }) {
         ))}
         <p className="muted">{GUIDE[sale.you]}</p>
       </fieldset>
-      {together && (
+      {together && theirSteps.length > 0 && (
         <div className="sale-checklist__list">
           <h3>Beim {SIDE_LABEL[other]}</h3>
           <ul className="sale-checklist__theirs">

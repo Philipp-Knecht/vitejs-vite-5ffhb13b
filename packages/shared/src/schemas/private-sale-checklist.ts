@@ -15,11 +15,12 @@ export const stepsOf = (side: SaleSide): readonly string[] =>
 
 /**
  * The steps the other side sees ticked: what it waits for. Not the seller's tax refund or the
- * buyer's „Mein Auto“, and for a car that was deregistered not whether the buyer registers it.
+ * buyer's „Mein Auto“; for a car that was deregistered the seller waits for nothing from the
+ * buyer, also not for their insurance.
  */
 export function sharedSteps(side: SaleSide, deregistered: boolean): readonly string[] {
   if (side === 'seller') return ['notice', 'insurance', 'app'];
-  return deregistered ? ['insurance'] : ['insurance', 'registration'];
+  return deregistered ? [] : ['insurance', 'registration'];
 }
 
 /** One tick or untick in the caller's own list. */

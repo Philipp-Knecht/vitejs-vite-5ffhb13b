@@ -647,6 +647,23 @@ export function useSavePrivateSaleHandover(id: string) {
 export function useSavePrivateSaleChecklist(id: string) {
   const queryClient = useQueryClient();
   const mutationKey = ['privateSaleChecklist', id];
+  /** Sets one step of the caller's own list in the sale as shown. */
+  const show = (step: string, at: string | undefined) =>
+    queryClient.setQueryData<PrivateSaleDetail>(queryKeys.privateSale(id), (sale) => {
+      if (!sale) return sale;
+      const own = sale.checklist[sale.you];
+      const { [step]: _ticked, ...others } = own?.values ?? {};
+      return {
+        ...sale,
+        checklist: {
+          ...sale.checklist,
+          [sale.you]: {
+            values: at ? { ...others, [step]: at } : others,
+            updatedAt: own?.updatedAt ?? new Date().toISOString(),
+          },
+        },
+      };
+    });
   return useMutation({
     mutationKey,
     // One after the other, in the order ticked: the last tick of a step wins.
@@ -656,19 +673,10 @@ export function useSavePrivateSaleChecklist(id: string) {
     // The box changes at once; the server's answer follows.
     onMutate: async ({ step, done }) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
-      queryClient.setQueryData<PrivateSaleDetail>(queryKeys.privateSale(id), (sale) => {
-        if (!sale) return sale;
-        const own = sale.checklist[sale.you];
-        const { [step]: ticked, ...others } = own?.values ?? {};
-        const values = done ? { ...others, [step]: ticked ?? new Date().toISOString() } : others;
-        return {
-          ...sale,
-          checklist: {
-            ...sale.checklist,
-            [sale.you]: { values, updatedAt: own?.updatedAt ?? new Date().toISOString() },
-          },
-        };
-      });
+      const sale = queryClient.getQueryData<PrivateSaleDetail>(queryKeys.privateSale(id));
+      const previous = sale?.checklist[sale.you]?.values[step];
+      show(step, done ? (previous ?? new Date().toISOString()) : undefined);
+      return { previous };
     },
     onSuccess: async (sale) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
@@ -677,7 +685,11 @@ export function useSavePrivateSaleChecklist(id: string) {
       if (queryClient.isMutating({ mutationKey }) > 1) return;
       queryClient.setQueryData(queryKeys.privateSale(id), sale);
     },
-    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
+    // Not saved: the step as it was, until the sale is read again.
+    onError: (_error, { step }, context) => {
+      if (context) show(step, context.previous);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) });
+    },
   });
 }
 

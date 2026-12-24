@@ -579,7 +579,8 @@ export class PrivateSaleService {
       const { [step]: ticked, ...others } = ticks;
       const next = done ? { ...others, [step]: ticked ?? now.toISOString() } : others;
       const at = side === 'seller' ? row.sellerChecklistAt : row.buyerChecklistAt;
-      // Only on the list as read, and a guest only while still there.
+      // Only on the list as read, and a guest only while still there. Not as activity: after
+      // the handover it moves nothing, and would tell the other side when hidden steps change.
       const { count } = await this.db.privateSale.updateMany({
         where: {
           id: row.id,
@@ -590,7 +591,6 @@ export class PrivateSaleService {
           ...(side === 'seller'
             ? { sellerChecklist: next, sellerChecklistAt: now }
             : { buyerChecklist: next, buyerChecklistAt: now }),
-          lastActivityAt: now,
         },
       });
       if (count > 0) return this.get(actor, id, guestToken);
