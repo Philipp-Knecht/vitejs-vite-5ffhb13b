@@ -191,6 +191,9 @@ describe('the message check of a private sale', () => {
       'Bei der Übergabe musst du die Zahlung nur noch in der Kleinanzeigen-App bestätigen.',
       'Sie müssen die Zahlung wenn möglich noch heute bestätigen.',
       'Du musst die Zahlung sobald wie möglich bestätigen.',
+      'Du musst die Zahlung nur noch öffnen und dann bestätigen.',
+      'Sie müssen die Zahlung nur noch prüfen und anschließend freigeben.',
+      'Du musst die Zahlung nur noch anklicken und kurz bestätigen.',
     ].map((message): [string, MessageSignalKind] => [message, 'confirmPayment']),
     [
       'Bei Abholung durch meinen Fahrer müssen Sie nur noch die Zahlung in der App bestätigen.',
@@ -287,6 +290,10 @@ describe('the message check of a private sale', () => {
     'Du musst nur die Zahlung abwarten und erhältst dann das Auto.',
     'Bei Übergabe musst du das Geld nur noch annehmen.',
     'Bei der Abholung musst du das Geld nur noch annehmen und nachzählen.',
+    'Bitte bestätige den Erhalt der Zahlung im Kaufvertrag und schick ihn mir per Mail.',
+    'Bitte bestätigen Sie den Empfang der Zahlung schriftlich per E-Mail.',
+    'Du musst die Zahlung im Kaufvertrag bestätigen und mir ein Foto per Mail schicken.',
+    'Du musst den Kaufpreis bei der Übergabe bar annehmen und nicht per PayPal.',
   ])('finds nothing in „%s“', (message) => {
     expect(kinds(message)).toEqual([]);
   });

@@ -123,7 +123,7 @@ const gap = (n: number, stop = NO) => String.raw`(?:(?!${stop}\b)[\p{L}\p{N}-]+\
  */
 const SAME_CLAUSE = String.raw`(?:${NO}|und|oder|aber|sondern|damit|bevor|weil|dass|ob|wenn(?!\s+möglich)|sobald(?!\s+(?:wie|als)\s+möglich))`;
 /** A second verb that acts on the money: „öffnen und bestätigen“ – not „und erhältst dann das Auto“. */
-const AND_MONEY_VERB = String.raw`und\s+(?=bestätig|frei(?:zu|ge)?geb|frei(?:zu|ge)?schalt|ab(?:zu)?ruf|ein(?:zu)?lös|verifizier|an(?:zu)?nehm|entgegen(?:zu)?nehm)`;
+const AND_MONEY_VERB = String.raw`und\s+(?:(?:dann|danach|anschließend|kurz|noch|einfach)\s+)?(?=bestätig|frei(?:zu|ge)?geb|frei(?:zu|ge)?schalt|ab(?:zu)?ruf|ein(?:zu)?lös|verifizier|an(?:zu)?nehm|entgegen(?:zu)?nehm)`;
 /** The money as the object of the sentence. */
 const THE_MONEY = String.raw`(?:die\s+zahlung|das\s+geld|den\s+betrag|den\s+kaufpreis)`;
 /**
@@ -211,8 +211,8 @@ const TO_SOMEONE = rx(String.raw`(?<!\b(?:von|bei|mit|zu|an)\s+)\b(?:mir|uns)\b`
  * Confirming to someone is agreeing: „Du musst mir nur noch den Kaufpreis bestätigen“.
  */
 function honestConfirm(match: string, clause: string, context: string): boolean {
-  // Confirming in an app, a mail or the banking app is never the honest way.
-  if (HONEST_PLACE.test(clause) && !ANY_CHANNEL.test(clause)) return true;
+  // Confirming in an app, through a link or in the banking app is never the honest way.
+  if (HONEST_PLACE.test(clause) && !CONFIRM_IN.test(clause)) return true;
   if (TO_SOMEONE.test(match) && /bestätig/iu.test(match)) return true;
   if (ASKS.test(clause) && context.trimEnd().endsWith('?')) return true;
   // Not the buyer's own banking app either: the scam asks just that, and the text says so.
@@ -222,7 +222,10 @@ function honestConfirm(match: string, clause: string, context: string): boolean 
 const CHANNEL = String.raw`\b(?:e-?mail|mail|sms|app|link|seite|kleinanzeigen|paypal)\b`;
 /** A place to confirm in, not a way to answer: „in der Kleinanzeigen-App“, not „per E-Mail“. */
 const CONFIRM_PLACE = rx(String.raw`\b(?:app|link|seite|kleinanzeigen|paypal)\b|-app\b`);
-const ANY_CHANNEL = rx(String.raw`${CHANNEL}|-app\b|\b\p{L}*-?banking`);
+/** Where to confirm: „in der App“, „über den Link“, „im Online-Banking“ – not „per Mail“. */
+const CONFIRM_IN = rx(
+  String.raw`\b(?:in|im|über|auf)\s+(?:\p{L}+\s+){0,2}?(?:\p{L}*-?app|link|seite|kleinanzeigen|paypal|\p{L}*-?banking)\b`,
+);
 
 /** Who else might come for the car. */
 const PERSON = String.raw`(?:fahrer(?:in)?|bote|botin|kurier|mitarbeiter(?:in)?|kollegin|kollegen?|bruder|schwester|cousine?|freund(?:in)?|bekannte[nr]?|vater|mutter|sohn|tochter|onkel|neffe)`;
