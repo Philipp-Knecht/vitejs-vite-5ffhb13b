@@ -21,6 +21,7 @@ import type {
   ReminderKind,
   OwnedCarsResponse,
   PublicConfig,
+  PrivateSaleAsked,
   PrivateSaleCreate,
   PrivateSaleCreated,
   PrivateSaleDetail,
@@ -29,6 +30,7 @@ import type {
   PrivateSaleInvitePreview,
   PrivateSaleJoined,
   PrivateSalesResponse,
+  SaleReplies,
   RedirectResponse,
   SavedListingDto,
   SavedListingsResponse,
@@ -601,6 +603,21 @@ export function useRemovePrivateSaleGuest() {
 }
 
 /** Saves the caller's own part of the contract; the answer is the sale with both parts. */
+/** The buyer saves which questions to ask, the seller the answers. */
+export function useSavePrivateSaleQuestions(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PrivateSaleAsked | { replies: SaleReplies }) =>
+      api.put<PrivateSaleDetail>(`${salePath(id)}/questions`, input),
+    onSuccess: async (sale) => {
+      // A reload on its way may have been read before the save: its answer would be older.
+      await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
+      queryClient.setQueryData(queryKeys.privateSale(id), sale);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.privateSales });
+    },
+  });
+}
+
 export function useSavePrivateSalePart(id: string) {
   const queryClient = useQueryClient();
   return useMutation({

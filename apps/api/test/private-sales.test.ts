@@ -260,6 +260,117 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect(errorOf(late).message).toContain('abgeschlossen');
   });
 
+  it('lets the buyer ask questions from the list and the seller answer them', async () => {
+    const { owner, sale, token } = await ownerWithSale('seller');
+    const guest = client();
+    expect((await guest.post('/api/sales/invitations/accept', { token })).statusCode).toBe(200);
+    expect(sale.questions).toEqual({ asked: null, replies: null });
+
+    // The buyer picks questions: each known one once, in the order of the list.
+    clock = new Date(start.getTime() + DAY_MS);
+    const asked = await guest.put(`/api/sales/${sale.id}/questions`, {
+      asked: ['smoking', 'service', 'smoking', 'askAnything'],
+    });
+    expect(asked.statusCode, asked.body).toBe(200);
+    expect(asked.json<PrivateSaleDetail>().questions).toEqual({
+      asked: { values: ['service', 'smoking'], updatedAt: clock.toISOString() },
+      replies: null,
+    });
+    expect(asked.json<PrivateSaleDetail>().lastActivityAt).toBe(clock.toISOString());
+
+    // The seller answers; what is not sent stays unanswered, the note is stored as it reads.
+    clock = new Date(start.getTime() + 2 * DAY_MS);
+    const answered = await owner.put(`/api/sales/${sale.id}/questions`, {
+      replies: {
+        service: { answer: 'yes', note: '  Zuletzt im März\u202e, Werkstatt in Köln  ' },
+        smoking: { answer: 'no', note: '' },
+      },
+    });
+    expect(answered.statusCode, answered.body).toBe(200);
+    const replies = answered.json<PrivateSaleDetail>().questions.replies;
+    expect(replies?.updatedAt).toBe(clock.toISOString());
+    expect(replies?.values.service).toEqual({
+      answer: 'yes',
+      note: 'Zuletzt im März, Werkstatt in Köln',
+    });
+    expect(replies?.values.smoking).toEqual({ answer: 'no', note: '' });
+    expect(replies?.values.rust).toEqual({ answer: '', note: '' });
+    // Both sides see both.
+    for (const side of [owner, guest]) {
+      const seen = (await side.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
+      expect(seen.questions.asked?.values).toEqual(['service', 'smoking']);
+      expect(seen.questions.replies?.values.service.answer).toBe('yes');
+    }
+
+    // Each side only its own: the seller asks nothing, the buyer answers nothing.
+    expect(
+      (await owner.put(`/api/sales/${sale.id}/questions`, { asked: ['rust'] })).statusCode,
+    ).toBe(400);
+    expect((await guest.put(`/api/sales/${sale.id}/questions`, { replies: {} })).statusCode).toBe(
+      400,
+    );
+    const long = await owner.put(`/api/sales/${sale.id}/questions`, {
+      replies: { rust: { answer: 'yes', note: 'x'.repeat(301) } },
+    });
+    expect(long.statusCode).toBe(400);
+    expect(errorOf(long).details?.fieldErrors).toMatchObject({
+      'replies.rust.note': [expect.stringContaining('höchstens 300 Zeichen')],
+    });
+    const lines = await owner.put(`/api/sales/${sale.id}/questions`, {
+      replies: { rust: { answer: 'yes', note: 'a\nb\nc\nd\ne\nf' } },
+    });
+    expect(errorOf(lines).details?.fieldErrors).toMatchObject({
+      'replies.rust.note': [expect.stringContaining('höchstens 5 Zeilen')],
+    });
+    expect(
+      (await client().put(`/api/sales/${sale.id}/questions`, { asked: ['rust'] })).statusCode,
+    ).toBe(404);
+
+    // Answers to a question since dropped from the list are left out when read.
+    await built.services.db.privateSale.update({
+      where: { id: sale.id },
+      data: {
+        buyerQuestions: ['service', 'askAnything'],
+        sellerReplies: { service: { answer: 'maybe', note: 'x' }, askAnything: { answer: 'yes' } },
+      },
+    });
+    const restored = (await owner.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
+    expect(restored.questions.asked?.values).toEqual(['service']);
+    expect(restored.questions.replies?.values.service).toEqual({ answer: '', note: '' });
+    expect(Object.keys(restored.questions.replies?.values ?? {})).not.toContain('askAnything');
+
+    // A removed buyer's questions go with them; the seller's answers stay.
+    expect((await owner.delete(`/api/sales/${sale.id}/guest`)).statusCode).toBe(204);
+    const after = (await owner.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
+    expect(after.questions.asked).toBeNull();
+    expect(after.questions.replies).not.toBeNull();
+
+    // A completed sale stays as it is.
+    await built.services.db.privateSale.update({
+      where: { id: sale.id },
+      data: { completedAt: clock },
+    });
+    const late = await owner.put(`/api/sales/${sale.id}/questions`, { replies: {} });
+    expect(late.statusCode).toBe(403);
+  });
+
+  it('lets a buyer who started the sale ask, and a seller who leaves take the answers along', async () => {
+    const { owner, sale, token } = await ownerWithSale('buyer');
+    const guest = client();
+    await guest.post('/api/sales/invitations/accept', { token });
+    expect(
+      (await owner.put(`/api/sales/${sale.id}/questions`, { asked: ['testDrive'] })).statusCode,
+    ).toBe(200);
+    const answered = await guest.put(`/api/sales/${sale.id}/questions`, {
+      replies: { testDrive: { answer: 'yes', note: 'Mit Führerschein' } },
+    });
+    expect(answered.statusCode, answered.body).toBe(200);
+    expect((await guest.delete(`/api/sales/${sale.id}/guest`)).statusCode).toBe(204);
+    const after = (await owner.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
+    expect(after.questions.asked?.values).toEqual(['testDrive']);
+    expect(after.questions.replies).toBeNull();
+  });
+
   it('shows a sale to nobody else', async () => {
     const { sale, token } = await ownerWithSale();
     const guest = client();

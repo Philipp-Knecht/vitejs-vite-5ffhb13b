@@ -220,6 +220,72 @@ test('each side fills in its part of the contract, and either makes the PDF for 
   await buyerContext.close();
 });
 
+test('the buyer picks questions from the list, and the seller answers them', async ({
+  page,
+  browser,
+}) => {
+  await registerFromStart(page);
+  const link = await startSale(page, 'Skoda Octavia');
+  const sellerQuestions = page.getByRole('region', { name: 'Fragen zum Auto' });
+  await expect(
+    sellerQuestions.getByText('Sobald der Käufer dabei ist, kann er hier Fragen auswählen.'),
+  ).toBeVisible();
+
+  const buyerContext = await browser.newContext();
+  const buyer = await buyerContext.newPage();
+  await buyer.goto(link);
+  await buyer.getByRole('button', { name: 'Einladung annehmen' }).click();
+  await expect(buyer).toHaveURL(SALE_URL);
+  const questions = buyer.getByRole('region', { name: 'Fragen zum Auto' });
+  // A fixed list: no free text to send.
+  await expect(questions.getByRole('textbox')).toHaveCount(0);
+  await questions.getByLabel(/Leuchtet zurzeit eine Warn- oder Kontrollleuchte/).check();
+  await questions.getByLabel(/Ist eine Probefahrt möglich/).check();
+  await expect(questions.getByText('Noch nicht gespeichert')).toBeVisible();
+  await questions.getByRole('button', { name: 'Fragen speichern' }).click();
+  await expect(
+    buyer.getByText('Gespeichert – der Verkäufer sieht deine Fragen jetzt.'),
+  ).toBeVisible();
+  await expect(questions.getByRole('heading', { name: 'Antworten des Verkäufers' })).toBeVisible();
+  await expect(questions.getByText('Noch keine Antwort.')).toHaveCount(2);
+  await expectAccessible(buyer);
+
+  // The seller sees the questions when the page is looked at again, and answers them.
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  const warning = sellerQuestions.getByRole('group', { name: /Warn- oder Kontrollleuchte/ });
+  await expect(warning).toBeVisible();
+  await expect(sellerQuestions.getByRole('group')).toHaveCount(2);
+  await warning.getByLabel('Nein', { exact: true }).check();
+  await sellerQuestions
+    .getByRole('group', { name: /Probefahrt/ })
+    .getByLabel('Ja', { exact: true })
+    .check();
+  await sellerQuestions
+    .getByLabel('Anmerkung (freiwillig) zu Probefahrt')
+    .fill('  Gern am Wochenende,   bitte Führerschein mitbringen.  ');
+  await sellerQuestions.getByRole('button', { name: 'Antworten speichern' }).click();
+  await expect(
+    page.getByText('Gespeichert – der Käufer sieht deine Antworten jetzt.'),
+  ).toBeVisible();
+  // As stored: without spare spaces.
+  await expect(sellerQuestions.getByLabel('Anmerkung (freiwillig) zu Probefahrt')).toHaveValue(
+    'Gern am Wochenende, bitte Führerschein mitbringen.',
+  );
+  await expect(sellerQuestions.getByRole('status').getByText(/^Gespeichert am /)).toBeVisible();
+  await expectAccessible(page);
+
+  // The buyer reads the answers.
+  await buyer.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  const answers = questions.getByRole('list');
+  await expect(
+    answers.getByText('Gern am Wochenende, bitte Führerschein mitbringen.'),
+  ).toBeVisible();
+  await expect(answers.getByText('Nein', { exact: true })).toBeVisible();
+  await expect(answers.getByText('Ja', { exact: true })).toBeVisible();
+  await expect(questions.getByText('Noch keine Antwort.')).toHaveCount(0);
+  await buyerContext.close();
+});
+
 test('the payment guide follows the contract, and a message is checked without leaving the browser', async ({
   page,
 }) => {

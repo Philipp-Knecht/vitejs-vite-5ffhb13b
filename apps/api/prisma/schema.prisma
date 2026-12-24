@@ -469,29 +469,35 @@ model ModelDemand {
 /// The whole sale is deleted 30 days after it was completed, at the latest 90 days after
 /// the last change (see maintenance).
 model PrivateSale {
-  id              String    @id @default(uuid()) @db.Uuid
-  ownerId         String    @db.Uuid
-  owner           User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  id               String    @id @default(uuid()) @db.Uuid
+  ownerId          String    @db.Uuid
+  owner            User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   /// `seller` or `buyer`: the owner's side; the guest takes the other one.
-  ownerSide       String
+  ownerSide        String
   /// What both sides see as the sale's name, e.g. "VW Golf 7".
-  label           String
+  label            String
   /// SHA-256 of the open invitation; the token itself is only in the link.
-  inviteTokenHash String?   @unique
-  inviteExpiresAt DateTime?
+  inviteTokenHash  String?   @unique
+  inviteExpiresAt  DateTime?
   /// SHA-256 of the guest's access token; the token itself is only in the guest's cookie.
-  guestTokenHash  String?   @unique
-  guestJoinedAt   DateTime?
-  completedAt     DateTime?
+  guestTokenHash   String?   @unique
+  guestJoinedAt    DateTime?
+  completedAt      DateTime?
   /// The seller's part of the contract: their details, the car and the terms (no ID number).
-  sellerPart      Json?
-  sellerPartAt    DateTime?
+  sellerPart       Json?
+  sellerPartAt     DateTime?
   /// The buyer's part of the contract: their details (no ID number).
-  buyerPart       Json?
-  buyerPartAt     DateTime?
+  buyerPart        Json?
+  buyerPartAt      DateTime?
+  /// The questions the buyer asks the seller, from a fixed list.
+  buyerQuestions   Json?
+  buyerQuestionsAt DateTime?
+  /// The seller's answers: Ja, Nein or Weiß nicht, with a short note.
+  sellerReplies    Json?
+  sellerRepliesAt  DateTime?
   /// The last change by either side (not a mere view).
-  lastActivityAt  DateTime  @default(now())
-  createdAt       DateTime  @default(now())
+  lastActivityAt   DateTime  @default(now())
+  createdAt        DateTime  @default(now())
 
   @@index([ownerId, createdAt])
   @@index([completedAt])
