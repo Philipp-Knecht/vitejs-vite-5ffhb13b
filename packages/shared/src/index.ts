@@ -18,6 +18,7 @@ export * from './schemas/private-sale';
 export * from './schemas/private-sale-contract';
 export * from './schemas/private-sale-questions';
 export * from './schemas/private-sale-handover';
+export * from './schemas/private-sale-checklist';
 export * from './legal';
 export * from './message';
 export * from './negotiation';

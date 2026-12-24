@@ -32,6 +32,7 @@ import type {
   PrivateSaleInvitePreview,
   PrivateSaleJoined,
   PrivateSalesResponse,
+  SaleChecklistToggle,
   SaleReplies,
   RedirectResponse,
   SavedListingDto,
@@ -637,6 +638,43 @@ export function useSavePrivateSaleHandover(id: string) {
       await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
       queryClient.setQueryData(queryKeys.privateSale(id), sale);
       return queryClient.invalidateQueries({ queryKey: queryKeys.privateSales });
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
+  });
+}
+
+/** Ticks off or unticks one step of the caller's list after the handover. */
+export function useSavePrivateSaleChecklist(id: string) {
+  const queryClient = useQueryClient();
+  const mutationKey = ['privateSaleChecklist', id];
+  return useMutation({
+    mutationKey,
+    // One after the other, in the order ticked: the last tick of a step wins.
+    scope: { id: `privateSaleChecklist:${id}` },
+    mutationFn: (input: SaleChecklistToggle) =>
+      api.put<PrivateSaleDetail>(`${salePath(id)}/checklist`, input),
+    // The box changes at once; the server's answer follows.
+    onMutate: async ({ step, done }) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
+      queryClient.setQueryData<PrivateSaleDetail>(queryKeys.privateSale(id), (sale) => {
+        if (!sale) return sale;
+        const own = sale.checklist[sale.you];
+        const { [step]: ticked, ...others } = own?.values ?? {};
+        const values = done ? { ...others, [step]: ticked ?? new Date().toISOString() } : others;
+        return {
+          ...sale,
+          checklist: {
+            ...sale.checklist,
+            [sale.you]: { values, updatedAt: own?.updatedAt ?? new Date().toISOString() },
+          },
+        };
+      });
+    },
+    onSuccess: async (sale) => {
+      // Ticks still on their way would disappear for a moment: the last answer has them all.
+      if (queryClient.isMutating({ mutationKey }) > 1) return;
+      await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
+      queryClient.setQueryData(queryKeys.privateSale(id), sale);
     },
     onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
   });

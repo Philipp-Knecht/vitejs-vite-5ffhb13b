@@ -5,6 +5,7 @@ import {
   restoreAsked,
   restoreBuyerHandover,
   restoreBuyerPart,
+  restoreChecklist,
   restoreReplies,
   restoreSellerHandover,
   restoreSellerPart,
@@ -13,6 +14,7 @@ import {
   privateSaleDeleteAt,
   privateSaleInviteUrl,
   type BuyerHandoverInput,
+  type PrivateSaleChecklist,
   type PrivateSaleCreate,
   type PrivateSaleCreated,
   type PrivateSaleDetail,
@@ -26,6 +28,7 @@ import {
   type SaleQuestion,
   type SaleReplies,
   type PrivateSalesResponse,
+  type SaleChecklistToggle,
   type SaleSide,
   type SellerHandover,
 } from '@kaufcheck/shared';
@@ -62,6 +65,10 @@ interface SaleRow {
   sellerHandoverAt: Date | null;
   buyerHandover: Prisma.JsonValue | null;
   buyerHandoverAt: Date | null;
+  sellerChecklist: Prisma.JsonValue | null;
+  sellerChecklistAt: Date | null;
+  buyerChecklist: Prisma.JsonValue | null;
+  buyerChecklistAt: Date | null;
   lastActivityAt: Date;
   createdAt: Date;
 }
@@ -109,6 +116,24 @@ function handoverOf(row: SaleRow): PrivateSaleHandover {
       buyer && row.buyerHandoverAt
         ? { values: buyer, updatedAt: row.buyerHandoverAt.toISOString() }
         : null,
+  };
+}
+
+/** The steps each side has ticked off after the handover. */
+function checklistOf(row: SaleRow): PrivateSaleChecklist {
+  return {
+    seller: row.sellerChecklistAt
+      ? {
+          values: restoreChecklist('seller', row.sellerChecklist),
+          updatedAt: row.sellerChecklistAt.toISOString(),
+        }
+      : null,
+    buyer: row.buyerChecklistAt
+      ? {
+          values: restoreChecklist('buyer', row.buyerChecklist),
+          updatedAt: row.buyerChecklistAt.toISOString(),
+        }
+      : null,
   };
 }
 
@@ -224,6 +249,7 @@ export class PrivateSaleService {
       parts: partsOf(row),
       questions: questionsOf(row),
       handover: handoverOf(row),
+      checklist: checklistOf(row),
     };
   }
 
@@ -515,6 +541,57 @@ export class PrivateSaleService {
     return this.get(actor, id, guestToken);
   }
 
+  /**
+   * After the handover each side ticks off what it has done, also while the other side is no
+   * longer there. One step at a time, so that two open tabs do not undo each other's ticks.
+   */
+  async saveChecklist(
+    actor: Actor,
+    id: string,
+    guestToken: string | undefined,
+    parse: (side: SaleSide) => SaleChecklistToggle,
+  ): Promise<{ sale: PrivateSaleDetail; access: SaleAccess }> {
+    let { row, access } = await this.load(actor, id, guestToken);
+    if (!row.completedAt)
+      throw new AppError('FORBIDDEN', {
+        message: 'Abhaken könnt ihr, sobald die Übergabe abgeschlossen ist.',
+      });
+    const ownerSide = asSide(row.ownerSide);
+    const side = access === 'owner' ? ownerSide : otherSide(ownerSide);
+    const { step, done } = parse(side);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const now = this.now();
+      const ticks = restoreChecklist(
+        side,
+        side === 'seller' ? row.sellerChecklist : row.buyerChecklist,
+      );
+      // A step ticked again keeps the time it was first ticked.
+      const { [step]: ticked, ...others } = ticks;
+      const next = done ? { ...others, [step]: ticked ?? now.toISOString() } : others;
+      const at = side === 'seller' ? row.sellerChecklistAt : row.buyerChecklistAt;
+      // Only on the list as read, and a guest only while still there.
+      const { count } = await this.db.privateSale.updateMany({
+        where: {
+          id: row.id,
+          ...(access === 'guest' ? { guestTokenHash: row.guestTokenHash } : {}),
+          ...(side === 'seller' ? { sellerChecklistAt: at } : { buyerChecklistAt: at }),
+        },
+        data: {
+          ...(side === 'seller'
+            ? { sellerChecklist: next, sellerChecklistAt: now }
+            : { buyerChecklist: next, buyerChecklistAt: now }),
+          lastActivityAt: now,
+        },
+      });
+      if (count > 0) return this.get(actor, id, guestToken);
+      // Changed in another tab in this very moment: once more on the list as it is now.
+      ({ row, access } = await this.load(actor, id, guestToken));
+    }
+    throw new AppError('FORBIDDEN', {
+      message: 'Die Liste hat sich gerade geändert. Bitte versuch es noch einmal.',
+    });
+  }
+
   /** A new link for the other side; the previous one stops working. */
   async invite(actor: Actor, id: string): Promise<PrivateSaleInvite> {
     const { row, access } = await this.load(actor, id, undefined);
@@ -604,8 +681,7 @@ export class PrivateSaleService {
     const guestSide = otherSide(asSide(row.ownerSide));
     // Removes only the guest that was there when the request came, not one who joined since,
     // and with them what they filled in: their part of the contract, their questions or
-    // answers, their side of the handover. The seller's answers were written for this buyer,
-    // so they go with the buyer. The owner only until the handover is completed.
+    // answers, their ticks after the handover. The owner only until the handover is completed.
     const [removed] = await this.db.$transaction([
       this.db.privateSale.updateMany({
         where: {
@@ -620,12 +696,16 @@ export class PrivateSaleService {
                 sellerPartAt: null,
                 sellerReplies: Prisma.DbNull,
                 sellerRepliesAt: null,
+                sellerChecklist: Prisma.DbNull,
+                sellerChecklistAt: null,
               }
             : {
                 buyerPart: Prisma.DbNull,
                 buyerPartAt: null,
                 buyerQuestions: Prisma.DbNull,
                 buyerQuestionsAt: null,
+                buyerChecklist: Prisma.DbNull,
+                buyerChecklistAt: null,
               }),
           guestTokenHash: null,
           guestJoinedAt: null,

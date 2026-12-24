@@ -2427,3 +2427,45 @@
   margin: 0;
   padding-left: 1.2em;
 }
+
+.sale-checklist {
+  margin-block: 24px;
+  display: grid;
+  gap: 12px;
+  scroll-margin-top: calc(var(--header-h) + 16px);
+}
+
+.sale-checklist h2,
+.sale-checklist h3,
+.sale-checklist p {
+  margin: 0;
+}
+
+.sale-checklist__list {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sale-checklist__list legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.sale-checklist__step {
+  display: grid;
+  gap: 4px;
+}
+
+/* Under the label, in line with its text beside the box. */
+.sale-checklist .sale-checklist__text {
+  margin-left: 30px;
+}
+
+.sale-checklist__theirs {
+  margin: 0;
+  padding-left: 1.2em;
+}

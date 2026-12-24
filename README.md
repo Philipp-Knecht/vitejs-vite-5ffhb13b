@@ -741,6 +741,19 @@ registration certificate part II, with links to the guides. The section says tha
 protocol and receipt in the PDF are what counts, as the confirmations here are deleted with the
 sale.
 
+After the handover, the section „Nach der Übergabe“ (`SaleChecklist.tsx`) lists what each side still
+does, with the legal sources and links to the guides: the seller tells the registration authority
+and the insurer about the sale, makes sure the overpaid vehicle tax comes back and removes the car
+from their accounts; the buyer takes out their own insurance, re-registers the car and may add it to
+„Mein Auto“. The steps follow the contract: for a car that was deregistered there is no notice to
+the registration authority and no tax to end, and the buyer registers it anew. Each side ticks off
+its own steps, one at a time, through `PUT /api/sales/<id>/checklist`
+(`packages/shared/src/schemas/private-sale-checklist.ts`, `{ step, done }`); a step keeps when it
+was first ticked, and two open tabs do not undo each other's ticks. Both see the other side's ticks,
+except steps only the side itself needs. Ticking works only after the handover was completed, also
+when the other side has left; a guest who leaves takes their ticks along, and ticking does not move
+the deletion.
+
 ## Architecture
 
 ```
