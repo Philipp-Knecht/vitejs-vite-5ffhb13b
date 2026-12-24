@@ -115,7 +115,7 @@ describe('saleContractBlocks', () => {
             note: ' Radlauf\u202e hinten ',
           },
           { text: 'Funktioniert die Klimaanlage?', answer: 'unknown', note: '' },
-          { text: 'Leuchtet zurzeit eine Warnleuchte?', answer: 'yes', note: '' },
+          { text: 'Leuchtet zurzeit eine Warnleuchte?', answer: 'no', note: '' },
         ],
       },
     });
@@ -141,7 +141,7 @@ describe('saleContractBlocks', () => {
       checked: 0,
       detail: { label: 'Anmerkung', value: 'Radlauf hinten', option: 0 },
     });
-    // Without a note, no line to fill in, except for a „Ja“, as „Falls ja“ above.
+    // Without a note, a line to fill in only for „Ja“ or „Nein“, as „Falls ja“ above.
     expect(blocks[lead + 2]).toEqual({
       kind: 'choice',
       text: 'Funktioniert die Klimaanlage?',
@@ -152,8 +152,8 @@ describe('saleContractBlocks', () => {
       kind: 'choice',
       text: 'Leuchtet zurzeit eine Warnleuchte?',
       options: ['Ja', 'Nein', 'Weiß nicht'],
-      checked: 0,
-      detail: { label: 'Anmerkung', value: '', option: 0 },
+      checked: 1,
+      detail: { label: 'Anmerkung', value: '', option: 1 },
     });
     // Before the known defects, so that the paragraph on stated defects covers them too.
     expect(blocks[lead + 4]).toMatchObject({

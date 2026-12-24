@@ -148,7 +148,7 @@ function BuyerQuestions({ sale }: { sale: PrivateSaleDetail }) {
                 <Answer reply={replies?.[question]} />
                 {!stored?.values.includes(question) && (
                   <p className="muted">
-                    Du hast diese Frage zurückgenommen. Der Verkäufer hat die Antwort aber in den
+                    Diese Frage hast du nicht ausgewählt. Der Verkäufer hat die Antwort aber in den
                     Kaufvertrag übernommen; nur er kann sie wieder herausnehmen.
                   </p>
                 )}
@@ -225,11 +225,9 @@ function SellerReplies({
   }
   // What the buyer asks, and what is in the contract even if the buyer took the question back:
   // only the seller takes an answer out of the contract again.
+  // A tick not saved yet goes with a question the buyer takes back, like any unsaved edit.
   const asked = SALE_QUESTIONS.filter(
-    (question) =>
-      askedNow.includes(question) ||
-      stored?.values[question].inContract ||
-      replies[question].inContract,
+    (question) => askedNow.includes(question) || stored?.values[question].inContract,
   );
   const edits = useRef(0);
   const form = useRef<HTMLFormElement>(null);
@@ -325,9 +323,9 @@ function SellerReplies({
             onChange={(answer) => update(question, { answer })}
           />
           {!askedNow.includes(question) && (
-            <p className="muted">
-              Der Käufer hat diese Frage zurückgenommen. Die Antwort steht weiter im Kaufvertrag,
-              bis du den Haken entfernst.
+            <p className="muted" id={`${tickHint}-${question}`}>
+              Der Käufer hat diese Frage nicht ausgewählt. Die Antwort kommt weiter in den
+              Kaufvertrag, bis du den Haken entfernst und speicherst.
             </p>
           )}
           <TextAreaField
@@ -354,7 +352,9 @@ function SellerReplies({
                 checked={replies[question].inContract && replies[question].answer !== ''}
                 disabled={replies[question].answer === ''}
                 onChange={(event) => update(question, { inContract: event.target.checked })}
-                aria-describedby={tickHint}
+                aria-describedby={
+                  askedNow.includes(question) ? tickHint : `${tickHint} ${tickHint}-${question}`
+                }
               />
               <span>
                 In den Kaufvertrag übernehmen
@@ -410,13 +410,14 @@ export function SaleQuestionsSection({
             </p>
             <p>
               Mit dem Haken „In den Kaufvertrag übernehmen“ wird eine Antwort mit ihrer Anmerkung
-              Teil des Vertrags (§&nbsp;3). Ein „Ja“ oder „Nein“ gilt dann als vereinbarte
-              Beschaffenheit: Stimmt es bei der Unterschrift nicht, haftest du dafür, auch wenn du
-              es nicht wusstest und die Sachmängelhaftung sonst ausgeschlossen ist. Fragt die Frage
-              nur nach deinem Wissen („nach Wissen des Verkäufers“, „dem Verkäufer … bekannt“),
-              gibst du nur wieder, was du weißt. Ändert sich bis zur Unterschrift etwas, ändere die
-              Antwort vorher. Mängel, die du hier nennst, gehören in den Vertrag: Übernimm die
-              Antwort, oder trag sie unter „Weitere bekannte Mängel und Schäden“ ein.
+              Teil des Vertrags (§&nbsp;3); schreib in die Anmerkung deshalb nur, was die Antwort
+              beschreibt. Ein „Ja“ oder „Nein“ gilt dann als vereinbarte Beschaffenheit: Stimmt es
+              bei der Unterschrift nicht, haftest du dafür, auch wenn du es nicht wusstest und die
+              Sachmängelhaftung sonst ausgeschlossen ist. Fragt die Frage nur nach deinem Wissen
+              („nach Wissen des Verkäufers“, „dem Verkäufer … bekannt“), gibst du nur wieder, was du
+              weißt. Ändert sich bis zur Unterschrift etwas, ändere die Antwort vorher und erstell
+              das PDF neu. Mängel, die du hier nennst, gehören in den Vertrag: Übernimm die Antwort,
+              oder trag sie unter „Weitere bekannte Mängel und Schäden“ ein.
             </p>
           </Alert>
         )
@@ -425,7 +426,8 @@ export function SaleQuestionsSection({
           <p>
             Nur Antworten, die der Verkäufer in den Kaufvertrag übernimmt, kommen in den Vertrag;
             sie sind hier markiert. Ein „Ja“ oder „Nein“ gilt dort als vereinbarte Beschaffenheit,
-            bei Fragen nach dem Wissen des Verkäufers nur als sein Wissen. Die anderen Antworten
+            bei Fragen nach dem Wissen des Verkäufers nur als sein Wissen. Mängel, die der Verkäufer
+            dort nennt, kaufst du mit: Wegen ihnen hast du keine Rechte. Die anderen Antworten
             werden mit dem Kauf gelöscht. Was dir sonst wichtig ist, schreibt ihr in den Vertrag,
             zum Beispiel von Hand unter „§ 8 Weitere Vereinbarungen“.
           </p>

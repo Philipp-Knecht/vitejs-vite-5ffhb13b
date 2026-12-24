@@ -304,14 +304,14 @@ test('the buyer picks questions from the list, and the seller answers them', asy
   await questions.locator('summary', { hasText: 'Fragen ändern' }).click();
   await questions.getByLabel(/Leuchtet zurzeit eine Warnleuchte/).uncheck();
   await questions.getByRole('button', { name: 'Fragen speichern' }).click();
-  await expect(answers.getByText(/Du hast diese Frage zurückgenommen/)).toBeVisible();
+  await expect(answers.getByText(/Diese Frage hast du nicht ausgewählt/)).toBeVisible();
   await expect(answers.getByText(/Kommt in den Kaufvertrag/)).toHaveCount(1);
   await buyerContext.close();
 
   // The seller still sees it, and takes it out; until that is saved, the PDF dialog says so.
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
   await expect(
-    sellerQuestions.getByText(/Der Käufer hat diese Frage zurückgenommen/),
+    sellerQuestions.getByText(/Der Käufer hat diese Frage nicht ausgewählt/),
   ).toBeVisible();
   await expect(intoContract).toBeChecked();
   await intoContract.uncheck();

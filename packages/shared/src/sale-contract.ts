@@ -641,7 +641,7 @@ export function saleContractBlocks(values: SaleContractValues): ContractBlock[] 
     add(
       {
         kind: 'paragraph',
-        text: 'Der Verkäufer hat außerdem die folgenden Fragen des Käufers beantwortet und die Antworten in diesen Vertrag übernommen. Antworten mit „Ja“ oder „Nein“ gehören zur vereinbarten Beschaffenheit, ebenso, was die Anmerkung dazu beschreibt. Fragt eine Frage nur nach dem Wissen des Verkäufers („nach Wissen des Verkäufers“, „dem Verkäufer … bekannt“), geben Antwort und Anmerkung nur wieder, was der Verkäufer weiß, wie Angaben „nach Kenntnis des Verkäufers“: Sie sind keine Beschaffenheitsvereinbarung; der Verkäufer muss sie aber nach seinem tatsächlichen Wissen machen. Mängel, die er damit als vorhanden angibt, gehören nach dem Absatz unten trotzdem zur vereinbarten Beschaffenheit. „Weiß nicht“ bedeutet wie „Nicht bekannt“: Der Verkäufer weiß es nicht und macht dazu keine Angabe; eine Anmerkung dazu gibt nur wieder, was er weiß. Fragen nach dem jetzigen Zustand („zurzeit“, „Funktioniert …“) meinen den Zustand bei Vertragsschluss.',
+        text: 'Der Verkäufer hat außerdem die folgenden Fragen des Käufers beantwortet und die Antworten in diesen Vertrag übernommen. Antworten mit „Ja“ oder „Nein“ gehören zur vereinbarten Beschaffenheit, ebenso, was die Anmerkung dazu beschreibt. Fragt eine Frage nur nach dem Wissen des Verkäufers („nach Wissen des Verkäufers“, „dem Verkäufer … bekannt“), geben Antwort und Anmerkung nur wieder, was der Verkäufer weiß, wie Angaben „nach Kenntnis des Verkäufers“: Sie sind keine Beschaffenheitsvereinbarung; der Verkäufer muss sie aber nach seinem tatsächlichen Wissen machen. Mängel, die er damit als vorhanden angibt, gehören trotzdem im beschriebenen Umfang zur vereinbarten Beschaffenheit (wie im Absatz nach den weiteren bekannten Mängeln); dass es keine weiteren oder größeren gibt, sagt die Antwort nur nach seinem Wissen. „Weiß nicht“ bedeutet wie „Nicht bekannt“: Der Verkäufer weiß es nicht und macht dazu keine Angabe; eine Anmerkung dazu gibt nur wieder, was er weiß. Fragen nach dem jetzigen Zustand („zurzeit“, „Funktioniert …“) meinen den Zustand bei Vertragsschluss.',
       },
       {
         kind: 'paragraph',
@@ -656,8 +656,9 @@ export function saleContractBlocks(values: SaleContractValues): ContractBlock[] 
         text: question.text,
         options: ['Ja', 'Nein', 'Weiß nicht'],
         checked,
-        // A „Ja“ without a note gets a line to describe it by hand, as „Falls ja“ above.
-        ...(checked !== null && (note || checked === 0)
+        // A „Ja“ or „Nein“ without a note gets a line to describe it by hand, as „Falls ja“
+        // above: depending on the question, either can be the one that names a defect.
+        ...(checked !== null && (note || checked !== 2)
           ? { detail: { label: 'Anmerkung', value: note, option: checked } }
           : {}),
       });

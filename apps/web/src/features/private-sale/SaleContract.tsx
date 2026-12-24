@@ -523,7 +523,7 @@ function ContractPdf({ sale, unsaved }: { sale: PrivateSaleDetail; unsaved: bool
           buyer ? { party: offeredParty(buyer.party) } : null,
           side === 'seller' ? { seller: paper, buyer: empty } : { seller: empty, buyer: paper },
         ),
-        // The answers the seller takes into the contract, to questions the buyer still asks.
+        // The answers the seller takes into the contract, also to questions taken back since.
         questions: contractQuestions(fresh.questions),
       };
       const found = validateSaleContract(values);
