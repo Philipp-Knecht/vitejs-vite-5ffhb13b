@@ -605,6 +605,101 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect(confirmed.json<PrivateSaleDetail>().completedAt).toBe(clock.toISOString());
   });
 
+  it('lets each side tick off its steps after the handover and see the other side’s', async () => {
+    const { owner, sale, token } = await ownerWithSale('seller');
+    const buyer = client();
+    expect((await buyer.post('/api/sales/invitations/accept', { token })).statusCode).toBe(200);
+    const tick = (who: TestClient, body: object) =>
+      who.put(`/api/sales/${sale.id}/checklist`, body);
+
+    // Not before the handover is completed.
+    const early = await tick(owner, { step: 'notice', done: true });
+    expect(early.statusCode).toBe(403);
+    expect(errorOf(early).message).toContain('sobald die Übergabe abgeschlossen ist');
+
+    const entered = await owner.put(`/api/sales/${sale.id}/handover`, {
+      date: '2026-12-23',
+      time: '08:00',
+      odometerKm: '120000',
+      keys: '2',
+      documents: [],
+      remarks: '',
+      paid: true,
+    });
+    expect(entered.statusCode, entered.body).toBe(200);
+    const done = await buyer.put(`/api/sales/${sale.id}/handover`, {
+      version: entered.json<PrivateSaleDetail>().handover.seller?.updatedAt,
+      note: '',
+      received: true,
+    });
+    expect(done.statusCode, done.body).toBe(200);
+    expect(done.json<PrivateSaleDetail>().checklist).toEqual({ seller: null, buyer: null });
+
+    // Only a side's own steps, and whether it is done.
+    const wrong = await tick(owner, { step: 'registration', done: true });
+    expect(wrong.statusCode).toBe(400);
+    expect(fieldsOf(wrong)).toEqual(['step']);
+    expect(fieldsOf(await tick(owner, { step: 'notice' }))).toEqual(['done']);
+
+    const ticked = await tick(owner, { step: 'notice', done: true });
+    expect(ticked.statusCode, ticked.body).toBe(200);
+    const firstTick = clock.toISOString();
+    expect(ticked.json<PrivateSaleDetail>().checklist.seller?.values).toEqual({
+      notice: firstTick,
+    });
+
+    // Ticked again later, a step keeps when it was first ticked; the buyer sees the seller's.
+    clock = new Date(clock.getTime() + DAY_MS);
+    expect((await tick(owner, { step: 'notice', done: true })).statusCode).toBe(200);
+    expect((await tick(owner, { step: 'insurance', done: true })).statusCode).toBe(200);
+    const seen = (await buyer.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>();
+    expect(seen.checklist.seller?.values).toEqual({
+      notice: firstTick,
+      insurance: clock.toISOString(),
+    });
+    // Unticked, a step goes.
+    const unticked = await tick(owner, { step: 'insurance', done: false });
+    expect(unticked.json<PrivateSaleDetail>().checklist.seller?.values).toEqual({
+      notice: firstTick,
+    });
+    // The other side sees only the steps it waits for: not the seller's tax refund.
+    const taxed = await tick(owner, { step: 'tax', done: true });
+    expect(taxed.json<PrivateSaleDetail>().checklist.seller?.values).toEqual({
+      notice: firstTick,
+      tax: clock.toISOString(),
+    });
+    expect(
+      (await buyer.get(`/api/sales/${sale.id}`)).json<PrivateSaleDetail>().checklist.seller,
+    ).toEqual({ values: { notice: firstTick }, updatedAt: firstTick });
+
+    const buyerTick = await tick(buyer, { step: 'registration', done: true });
+    expect(buyerTick.statusCode, buyerTick.body).toBe(200);
+    expect(buyerTick.json<PrivateSaleDetail>().checklist.buyer?.values).toEqual({
+      registration: clock.toISOString(),
+    });
+    // Ticking does not move the deletion, still 30 days after the handover, and is not
+    // shown as activity.
+    expect(buyerTick.json<PrivateSaleDetail>().deleteAt).toBe(
+      done.json<PrivateSaleDetail>().deleteAt,
+    );
+    expect(buyerTick.json<PrivateSaleDetail>().lastActivityAt).toBe(
+      done.json<PrivateSaleDetail>().lastActivityAt,
+    );
+
+    // A buyer who leaves takes their ticks along; the seller goes on alone.
+    expect((await buyer.delete(`/api/sales/${sale.id}/guest`)).statusCode).toBe(204);
+    expect((await tick(buyer, { step: 'insurance', done: true })).statusCode).toBe(404);
+    const alone = await tick(owner, { step: 'app', done: true });
+    expect(alone.statusCode, alone.body).toBe(200);
+    expect(alone.json<PrivateSaleDetail>().checklist).toEqual({
+      seller: {
+        values: { notice: firstTick, tax: clock.toISOString(), app: clock.toISOString() },
+        updatedAt: clock.toISOString(),
+      },
+      buyer: null,
+    });
+  });
+
   it('shows a sale to nobody else', async () => {
     const { sale, token } = await ownerWithSale();
     const guest = client();

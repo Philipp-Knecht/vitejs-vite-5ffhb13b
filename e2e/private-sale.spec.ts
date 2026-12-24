@@ -535,6 +535,48 @@ test('the seller enters the handover, the buyer confirms it, and the sale is com
   const counterpart = page.getByRole('region', { name: 'Die andere Seite' });
   await expect(counterpart.getByText(/seht ihr beide diesen Kauf/)).toBeVisible();
   await expect(counterpart.getByRole('button')).toHaveCount(0);
+
+  // Afterwards each side ticks off its steps, and sees the other side's.
+  const buyerAfter = buyer.getByRole('region', { name: 'Nach der Übergabe' });
+  await buyerAfter.getByRole('checkbox', { name: /^Auto auf dich ummelden/ }).check();
+  await expect(buyerAfter.getByText(/– erledigt am /)).toBeVisible();
+  await expect(buyerAfter.getByText(/Sag dem Verkäufer danach Bescheid/)).toBeVisible();
+  await expect(
+    buyerAfter.getByRole('listitem').filter({ hasText: 'Verkauf der Zulassungsbehörde melden' }),
+  ).toContainText('noch offen');
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  const after = page.getByRole('region', { name: 'Nach der Übergabe' });
+  await expect(
+    after.getByText(
+      /Der Käufer hat am .* abgehakt, dass er das Auto umgemeldet oder abgemeldet hat/,
+    ),
+  ).toBeVisible();
+  await expect(
+    after.getByRole('listitem').filter({ hasText: 'Auto auf sich ummelden' }),
+  ).toContainText('erledigt am');
+  // What only concerns one side stays in its own list.
+  await expect(after.getByRole('listitem').filter({ hasText: 'Mein Auto' })).toHaveCount(0);
+  await expect(buyerAfter.getByRole('listitem').filter({ hasText: 'Kfz-Steuer' })).toHaveCount(0);
+  await expect(
+    buyerAfter.getByRole('listitem').filter({ hasText: 'Auto aus seinen Konten entfernen' }),
+  ).toContainText('noch offen');
+  await expect(buyerAfter.getByText(/Laut Vertrag \(§ 6\) löst der Verkäufer/)).toBeVisible();
+  // Two ticks in a row are both kept.
+  await after.getByRole('checkbox', { name: /^Verkauf der Versicherung melden/ }).check();
+  await after.getByRole('checkbox', { name: /^Auto aus deinen Konten entfernen/ }).check();
+  await expect(after.getByText(/– erledigt am /)).toHaveCount(2);
+  await expectAccessible(page);
+  await page.reload();
+  await expect(
+    after.getByRole('checkbox', { name: /^Verkauf der Versicherung melden/ }),
+  ).toBeChecked();
+  await expect(
+    after.getByRole('checkbox', { name: /^Auto aus deinen Konten entfernen/ }),
+  ).toBeChecked();
+  await expect(
+    after.getByRole('checkbox', { name: /^Verkauf der Zulassungsbehörde melden/ }),
+  ).not.toBeChecked();
+
   await page.goto('/kauf');
   await expect(page.getByText(/Übergabe abgeschlossen am /)).toBeVisible();
   await buyerContext.close();

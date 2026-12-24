@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PrivateSaleChecklistSchema } from './private-sale-checklist';
 import { PrivateSalePartsSchema } from './private-sale-contract';
 import { PrivateSaleHandoverSchema } from './private-sale-handover';
 import { PrivateSaleQuestionsSchema } from './private-sale-questions';
@@ -99,6 +100,7 @@ export const PrivateSaleDetailSchema = PrivateSaleDtoSchema.extend({
   parts: PrivateSalePartsSchema,
   questions: PrivateSaleQuestionsSchema,
   handover: PrivateSaleHandoverSchema,
+  checklist: PrivateSaleChecklistSchema,
 });
 export type PrivateSaleDetail = z.infer<typeof PrivateSaleDetailSchema>;
 

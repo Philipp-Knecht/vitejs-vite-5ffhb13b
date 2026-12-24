@@ -32,6 +32,7 @@ import type {
   PrivateSaleInvitePreview,
   PrivateSaleJoined,
   PrivateSalesResponse,
+  SaleChecklistToggle,
   SaleReplies,
   RedirectResponse,
   SavedListingDto,
@@ -639,6 +640,58 @@ export function useSavePrivateSaleHandover(id: string) {
       return queryClient.invalidateQueries({ queryKey: queryKeys.privateSales });
     },
     onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) }),
+  });
+}
+
+/** Ticks off or unticks one step of the caller's list after the handover. */
+export function useSavePrivateSaleChecklist(id: string) {
+  const queryClient = useQueryClient();
+  const mutationKey = ['privateSaleChecklist', id];
+  /** Sets one step of the caller's own list in the sale as shown. */
+  const show = (step: string, at: string | undefined) =>
+    queryClient.setQueryData<PrivateSaleDetail>(queryKeys.privateSale(id), (sale) => {
+      if (!sale) return sale;
+      const own = sale.checklist[sale.you];
+      const { [step]: _ticked, ...others } = own?.values ?? {};
+      return {
+        ...sale,
+        checklist: {
+          ...sale.checklist,
+          [sale.you]: {
+            values: at ? { ...others, [step]: at } : others,
+            updatedAt: own?.updatedAt ?? new Date().toISOString(),
+          },
+        },
+      };
+    });
+  return useMutation({
+    mutationKey,
+    // One after the other, in the order ticked: the last tick of a step wins.
+    scope: { id: `privateSaleChecklist:${id}` },
+    mutationFn: (input: SaleChecklistToggle) =>
+      api.put<PrivateSaleDetail>(`${salePath(id)}/checklist`, input),
+    // The box changes at once; the server's answer follows.
+    onMutate: async ({ step, done }) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
+      const sale = queryClient.getQueryData<PrivateSaleDetail>(queryKeys.privateSale(id));
+      const previous = sale?.checklist[sale.you]?.values[step];
+      show(step, done ? (previous ?? new Date().toISOString()) : undefined);
+      return { previous };
+    },
+    onSuccess: async (sale) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.privateSale(id) });
+      // Ticks still on their way would disappear for a moment: the last answer has them all.
+      // Checked right before writing, so that no click comes in between.
+      if (queryClient.isMutating({ mutationKey }) > 1) return;
+      queryClient.setQueryData(queryKeys.privateSale(id), sale);
+    },
+    // Not saved: the step as it was, until the sale is read again. With ticks still waiting,
+    // the last of them brings the sale as it is.
+    onError: (_error, { step }, context) => {
+      if (queryClient.isMutating({ mutationKey }) > 1) return;
+      if (context) show(step, context.previous);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) });
+    },
   });
 }
 

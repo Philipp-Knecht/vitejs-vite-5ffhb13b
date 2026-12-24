@@ -34,6 +34,7 @@ import {
   SIDE_LABEL,
   YOU_DO,
 } from './sale-text';
+import { SaleChecklistSection } from './SaleChecklist';
 import { SaleContractSection } from './SaleContract';
 import { SaleHandoverSection } from './SaleHandover';
 import { SalePaymentSection } from './SalePayment';
@@ -220,6 +221,9 @@ function removedText(sale: PrivateSaleDetail, guest: 'other' | 'you'): string {
         items.push(you ? 'die Angaben des Verkäufers zur Übergabe' : 'deine Angaben zur Übergabe');
     }
   }
+  const ticks = sale.checklist[you ? sale.you : otherSide(sale.you)]?.values ?? {};
+  if (done && Object.keys(ticks).length > 0)
+    items.push(`${their} Häkchen unter „Nach der Übergabe“`);
   const list = `${items.slice(0, -1).join(', ')} und ${items[items.length - 1]}`;
   return `${list.charAt(0).toUpperCase()}${list.slice(1)} werden gelöscht.${done ? ` ${kept}, bis der Kauf gelöscht wird.` : ''}`;
 }
@@ -289,6 +293,10 @@ function SaleView({
             {formatDate(sale.deleteAt)} löschen wir den Kauf mit allem, was darin steht. Heb den
             unterschriebenen Kaufvertrag mit Übergabeprotokoll und Quittung gut auf.
           </p>
+          <p>
+            <a href="#danach">Was jetzt noch zu tun ist</a>, hakt ihr unten unter „Nach der
+            Übergabe“ ab.
+          </p>
         </Alert>
       )}
 
@@ -340,10 +348,10 @@ function SaleView({
       <SaleContractSection sale={sale} unsavedElsewhere={answersUnsaved} />
       <SalePaymentSection sale={sale} />
       <SaleHandoverSection sale={sale} />
+      <SaleChecklistSection sale={sale} />
 
       <section className="sale-steps" aria-labelledby="sale-steps-title">
         <h2 id="sale-steps-title">Die Schritte</h2>
-        <p className="muted">Die Schritte bauen wir gerade; sie erscheinen hier nach und nach.</p>
         <ol className="sale-steps__list">
           {STEPS.map(([title, text]) => (
             <li key={title}>
