@@ -685,8 +685,10 @@ export function useSavePrivateSaleChecklist(id: string) {
       if (queryClient.isMutating({ mutationKey }) > 1) return;
       queryClient.setQueryData(queryKeys.privateSale(id), sale);
     },
-    // Not saved: the step as it was, until the sale is read again.
+    // Not saved: the step as it was, until the sale is read again. With ticks still waiting,
+    // the last of them brings the sale as it is.
     onError: (_error, { step }, context) => {
+      if (queryClient.isMutating({ mutationKey }) > 1) return;
       if (context) show(step, context.previous);
       return queryClient.invalidateQueries({ queryKey: queryKeys.privateSale(id) });
     },

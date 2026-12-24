@@ -1,5 +1,5 @@
 import { otherSide, sharedSteps, type PrivateSaleDetail, type SaleSide } from '@kaufcheck/shared';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ApiRequestError } from '../../api/client';
 import { useSavePrivateSaleChecklist } from '../../api/queries';
@@ -123,7 +123,9 @@ function stepsOf(side: SaleSide, sale: PrivateSaleDetail, together: boolean): St
       title: 'Eigene Versicherung abschließen',
       text: deregistered
         ? 'Für die Zulassung brauchst du die eVB-Nummer deiner eigenen Kfz-Versicherung.'
-        : 'Für die Ummeldung brauchst du die eVB-Nummer deiner eigenen Kfz-Versicherung. Bis du ummeldest, gilt die Versicherung des Verkäufers für dich weiter; ein Unfall in der Zeit kann ihn trotzdem seinen Schadenfreiheitsrabatt kosten.',
+        : agreed
+          ? 'Für die Ummeldung brauchst du die eVB-Nummer deiner eigenen Kfz-Versicherung. Bis du ummeldest, gilt die Versicherung des Verkäufers für dich weiter; ein Unfall in der Zeit kann ihn trotzdem seinen Schadenfreiheitsrabatt kosten.'
+          : 'Für die Ummeldung oder Zulassung brauchst du die eVB-Nummer deiner eigenen Kfz-Versicherung. War das Auto noch zugelassen, gilt bis zur Ummeldung die Versicherung des Verkäufers für dich weiter; ein Unfall in der Zeit kann ihn trotzdem seinen Schadenfreiheitsrabatt kosten.',
     },
     deregistered
       ? {
@@ -207,6 +209,8 @@ export function SaleChecklistSection({ sale }: { sale: PrivateSaleDetail }) {
   const [clicked, setClicked] = useState<Record<string, boolean>>({});
   // The last step that was not saved, with why; it stays until that step is clicked again.
   const [failure, setFailure] = useState<{ step: string; message: string } | null>(null);
+  // Clicks per step: a failure counts only if no later click on the step came after it.
+  const clicks = useRef<Record<string, number>>({});
   const mine = sale.checklist[sale.you]?.values ?? {};
   const shown = Object.keys(clicked).filter((step) => clicked[step] === Boolean(mine[step]));
   if (shown.length > 0)
@@ -227,8 +231,11 @@ export function SaleChecklistSection({ sale }: { sale: PrivateSaleDetail }) {
   const toggle = (step: string, done: boolean) => {
     setClicked({ ...clicked, [step]: done });
     if (failure?.step === step) setFailure(null);
+    const click = (clicks.current[step] ?? 0) + 1;
+    clicks.current[step] = click;
     // Every click is told apart: also one that fails while a later one waits.
     save.mutateAsync({ step, done }).catch((error: unknown) => {
+      if (clicks.current[step] !== click) return;
       setClicked(({ [step]: _, ...others }) => others);
       setFailure({
         step,
@@ -245,7 +252,7 @@ export function SaleChecklistSection({ sale }: { sale: PrivateSaleDetail }) {
       <p>
         Hak ab, was erledigt ist.{' '}
         {together
-          ? `Der ${SIDE_LABEL[other]} sieht deine Häkchen bei den Schritten, die ihn betreffen, du seine – bis wir den Kauf am ${formatDate(sale.deleteAt)} löschen.`
+          ? `Der ${SIDE_LABEL[other]} sieht deine Häkchen bei den Schritten, die ihn betreffen${theirSteps.length > 0 ? ', du seine' : ''} – bis wir den Kauf am ${formatDate(sale.deleteAt)} löschen.`
           : `Die Liste bleibt, bis wir den Kauf am ${formatDate(sale.deleteAt)} löschen.`}
       </p>
       {failure && (
