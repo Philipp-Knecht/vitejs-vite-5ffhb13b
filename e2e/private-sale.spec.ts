@@ -284,6 +284,34 @@ test('the buyer picks questions from the list, and the seller answers them', asy
   await expect(answers.getByText('Ja', { exact: true })).toBeVisible();
   await expect(questions.getByText('Noch keine Antwort.')).toHaveCount(0);
   await buyerContext.close();
+
+  // The seller removes the buyer: the answers written for them go too, also from the open form.
+  await page.getByRole('button', { name: 'Käufer entfernen' }).click();
+  await expect(
+    page.getByRole('dialog').getByText(/seine Fragen und deine Antworten darauf werden gelöscht/),
+  ).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Käufer entfernen' }).click();
+  await expect(
+    sellerQuestions.getByText('Sobald der Käufer dabei ist, kann er hier Fragen auswählen.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Link erstellen' }).click();
+  const next = await page.getByLabel('Einladungslink').inputValue();
+  const nextContext = await browser.newContext();
+  const nextBuyer = await nextContext.newPage();
+  await nextBuyer.goto(next);
+  await nextBuyer.getByRole('button', { name: 'Einladung annehmen' }).click();
+  const nextQuestions = nextBuyer.getByRole('region', { name: 'Fragen zum Auto' });
+  await nextQuestions.getByLabel(/Ist eine Probefahrt möglich/).check();
+  await nextQuestions.getByRole('button', { name: 'Fragen speichern' }).click();
+  await expect(nextQuestions.getByText('Noch keine Antwort.')).toHaveCount(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(sellerQuestions.getByLabel('Anmerkung (freiwillig), Frage: Probefahrt')).toHaveValue(
+    '',
+  );
+  await expect(
+    sellerQuestions.getByRole('group', { name: /Probefahrt/ }).getByLabel('Ja', { exact: true }),
+  ).not.toBeChecked();
+  await nextContext.close();
 });
 
 test('the payment guide follows the contract, and a message is checked without leaving the browser', async ({

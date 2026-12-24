@@ -193,6 +193,18 @@ function SellerReplies({ sale }: { sale: PrivateSaleDetail }) {
   const done = sale.completedAt !== null;
   const [replies, setReplies] = useState<SaleReplies>(stored?.values ?? EMPTY_SALE_REPLIES);
   const [dirty, setDirty] = useState(false);
+  // Follows what is stored while nothing is typed. Once the buyer is gone, so are the answers
+  // written for them: nothing of them stays in the form, not even what was typed but not saved.
+  const seen = { at: stored?.updatedAt ?? null, gone: sale.questions.asked === null };
+  const [seenBefore, setSeenBefore] = useState(seen);
+  if (seen.at !== seenBefore.at || seen.gone !== seenBefore.gone) {
+    setSeenBefore(seen);
+    const buyerLeft = seen.gone && !seenBefore.gone;
+    if (buyerLeft || !stored || !dirty) {
+      setReplies(stored?.values ?? EMPTY_SALE_REPLIES);
+      setDirty(false);
+    }
+  }
   const edits = useRef(0);
   const form = useRef<HTMLFormElement>(null);
   // Only while the form is there: what can no longer be saved is no reason to ask.
@@ -319,19 +331,22 @@ export function SaleQuestionsSection({ sale }: { sale: PrivateSaleDetail }) {
         Unfälle, Mängel, Papiere und Schlüssel fragt der Kaufvertrag weiter unten selbst ab.
       </p>
       {sale.you === 'seller' ? (
-        <Alert tone="info" title="Die Antworten stehen nicht im Vertrag">
-          <p>
-            Antworte trotzdem nach bestem Wissen: Wer wissentlich falsch antwortet, haftet auch so,
-            und der Ausschluss der Sachmängelhaftung im Vertrag hilft dann nicht. Mängel, die du
-            hier nennst, etwa Rost oder eine Warnleuchte, trägst du auch im Vertrag unter „Weitere
-            bekannte Mängel und Schäden“ ein.
-          </p>
-        </Alert>
+        sale.completedAt === null && (
+          <Alert tone="info" title="Die Antworten stehen nicht im Vertrag">
+            <p>
+              Antworte trotzdem nach bestem Wissen, und wähl „Weiß nicht“, wenn du es nicht sicher
+              weißt: Wer wissentlich falsch oder ins Blaue hinein antwortet, haftet auch so, und der
+              Ausschluss der Sachmängelhaftung im Vertrag hilft dann nicht. Mängel, die du hier
+              nennst, etwa Rost oder eine Warnleuchte, trägst du auch im Vertrag unter „Weitere
+              bekannte Mängel und Schäden“ ein.
+            </p>
+          </Alert>
+        )
       ) : (
         <Alert tone="info" title="Die Antworten stehen nicht im Vertrag">
           <p>
-            Sie werden mit dem Kauf gelöscht. Was dir wichtig ist, schreibt ihr in den Vertrag, zum
-            Beispiel von Hand unter „§ 8 Weitere Vereinbarungen“.
+            Die Antworten werden mit dem Kauf gelöscht. Was dir wichtig ist, schreibt ihr in den
+            Vertrag, zum Beispiel von Hand unter „§ 8 Weitere Vereinbarungen“.
           </p>
         </Alert>
       )}

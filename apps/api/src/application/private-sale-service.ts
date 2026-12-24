@@ -313,12 +313,15 @@ export class PrivateSaleService {
     const side = access === 'owner' ? ownerSide : otherSide(ownerSide);
     const input = parse(side);
     const now = this.now();
+    // Answers are written for the buyer who is there: they go when the buyer goes, so they are
+    // not saved for one who left meanwhile.
+    const tiedToGuest = access === 'guest' || 'replies' in input;
     // Not after the sale was completed, and for a guest only while still the guest.
     const { count } = await this.db.privateSale.updateMany({
       where: {
         id: row.id,
         completedAt: null,
-        ...(access === 'guest' ? { guestTokenHash: row.guestTokenHash } : {}),
+        ...(tiedToGuest ? { guestTokenHash: row.guestTokenHash } : {}),
       },
       data:
         'asked' in input
@@ -331,7 +334,13 @@ export class PrivateSaleService {
     });
     if (count === 0) {
       const { row: current } = await this.load(actor, id, guestToken);
-      throw current.completedAt ? completed() : notFound();
+      if (current.completedAt) throw completed();
+      throw access === 'owner'
+        ? new AppError('FORBIDDEN', {
+            message:
+              'Der Käufer hat den Kauf gerade verlassen oder wurde entfernt; deine Antworten sind nicht gespeichert.',
+          })
+        : notFound();
     }
     return this.get(actor, id, guestToken);
   }
