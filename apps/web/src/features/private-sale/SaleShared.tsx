@@ -1,3 +1,4 @@
+import { PRIVATE_SALE_TERMS_PATH } from '@kaufcheck/shared';
 import { ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -58,5 +59,28 @@ export function RealLinkNotice() {
         <Link to={`${PRIVATE_SALE_CONCEPT_PATH}#bezahlen`}>sicher bezahlen</Link>).
       </p>
     </aside>
+  );
+}
+
+/**
+ * The notice right before creating or joining a sale: names the terms and the privacy policy,
+ * both in a new tab, so that nothing entered on the page is lost.
+ */
+export function SaleTermsNotice({ button, seen }: { button: string; seen?: boolean }) {
+  return (
+    <p>
+      Mit „{button}“ gelten die{' '}
+      <Link to={PRIVATE_SALE_TERMS_PATH} target="_blank" rel="noopener">
+        Nutzungsbedingungen für den gemeinsamen Kauf
+        <span className="visually-hidden"> (öffnet in neuem Tab)</span>
+      </Link>
+      .{seen && ' Was du einträgst, sieht die andere Seite.'} Was wir speichern und wann wir es
+      löschen, steht in der{' '}
+      <Link to="/datenschutz#gemeinsamer-kauf" target="_blank" rel="noopener">
+        Datenschutzerklärung
+        <span className="visually-hidden"> (öffnet in neuem Tab)</span>
+      </Link>
+      .
+    </p>
   );
 }

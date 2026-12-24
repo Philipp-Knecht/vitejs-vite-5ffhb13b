@@ -10,6 +10,7 @@ import {
   restoreSellerHandover,
   restoreSellerPart,
   sharedSteps,
+  PRIVATE_SALE_DAYS_AFTER_ACTIVITY,
   PRIVATE_SALE_INVITE_DAYS,
   PRIVATE_SALE_MAX_OPEN,
   privateSaleDeleteAt,
@@ -296,9 +297,14 @@ export class PrivateSaleService {
     if (!isUuid(id)) throw notFound();
     const row = await this.db.privateSale.findUnique({ where: { id } });
     const access = row ? this.accessOf(actor, row, guestToken) : null;
-    // Without access the sale looks the same as one that does not exist.
-    if (!row || !access) throw notFound();
+    // Without access the sale looks the same as one that does not exist; past its deletion
+    // date it is gone, also before the next maintenance run removes it.
+    if (!row || !access || this.expired(row)) throw notFound();
     return { row, access };
+  }
+
+  private expired(row: Pick<SaleRow, 'completedAt' | 'lastActivityAt'>): boolean {
+    return privateSaleDeleteAt(row.completedAt, row.lastActivityAt) <= this.now();
   }
 
   async list(actor: Actor): Promise<PrivateSalesResponse> {
@@ -307,7 +313,10 @@ export class PrivateSaleService {
       where: { ownerId: userId },
       orderBy: { createdAt: 'desc' },
     });
-    return { items: rows.map((row) => this.toDto(row, 'owner')), limit: PRIVATE_SALE_MAX_OPEN };
+    return {
+      items: rows.filter((row) => !this.expired(row)).map((row) => this.toDto(row, 'owner')),
+      limit: PRIVATE_SALE_MAX_OPEN,
+    };
   }
 
   async create(actor: Actor, input: PrivateSaleCreate): Promise<PrivateSaleCreated> {
@@ -320,7 +329,16 @@ export class PrivateSaleService {
         SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
       // The account was deleted in the meantime.
       if (locked.length === 0) throw signInFirst();
-      const open = await tx.privateSale.count({ where: { ownerId: userId, completedAt: null } });
+      // Not those past their deletion date: they are gone for the owner already.
+      const open = await tx.privateSale.count({
+        where: {
+          ownerId: userId,
+          completedAt: null,
+          lastActivityAt: {
+            gt: new Date(now.getTime() - PRIVATE_SALE_DAYS_AFTER_ACTIVITY * DAY_MS),
+          },
+        },
+      });
       if (open >= PRIVATE_SALE_MAX_OPEN)
         // Not a plan limit: the same for every account.
         throw new AppError('FORBIDDEN', {

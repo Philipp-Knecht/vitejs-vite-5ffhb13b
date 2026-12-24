@@ -3,6 +3,7 @@ import { DEFAULT_ENTITLEMENTS } from '../plans';
 import {
   contractTerms,
   documentToText,
+  privateSaleTerms,
   proFeatures,
   termsOfService,
   withdrawalDeadline,
@@ -78,6 +79,23 @@ describe('terms of service', () => {
     expect(text).toContain('„Verträge hier kündigen“');
     expect(text).toContain('https://kaufcheck.example/vertrag-kuendigen');
     expect(text).toContain('Verbraucherschlichtungsstelle');
+    expect(text).not.toMatch(/stillschweigend|gilt als genehmigt|Gerichtsstand/);
+  });
+});
+
+describe('terms of the shared private sale', () => {
+  it('stand apart from Pro and say that KaufCheck neither mediates nor takes money', () => {
+    const text = documentToText(privateSaleTerms(CONTEXT));
+    expect(text).toContain('Stand: 24. Dezember 2026');
+    expect(text).toContain('Erika Musterfrau, Musterstraße 1, 12345 Musterstadt');
+    expect(text).toContain('für KaufCheck Pro gelten für ihn nicht');
+    expect(text).toContain('vermitteln keine Käufe');
+    expect(text).toContain('Für einen Kauf zwischen euch nehmen wir nie Geld an');
+    expect(text).toContain('über die Kontaktdaten in § 1 Abs. 2 melden');
+    expect(text).toContain('https://kaufcheck.example/kauf/');
+    // The periods come from the code that deletes.
+    expect(text).toContain('30 Tage nach dem Abschluss der Übergabe, spätestens aber 90 Tage');
+    expect(text).toContain('Der Link gilt 14 Tage');
     expect(text).not.toMatch(/stillschweigend|gilt als genehmigt|Gerichtsstand/);
   });
 });

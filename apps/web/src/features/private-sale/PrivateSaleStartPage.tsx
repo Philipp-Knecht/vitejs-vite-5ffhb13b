@@ -11,7 +11,7 @@ import { PageLoading } from '../../components/ui/Spinner';
 import { formatDate } from '../../lib/format';
 import { appPageMeta } from '../../seo/pages';
 import { usePageMeta } from '../../seo/use-page-meta';
-import { RealLinkNotice, SaleGate } from './SaleShared';
+import { RealLinkNotice, SaleGate, SaleTermsNotice } from './SaleShared';
 import { forgetGuestSale, privateSalePath, readGuestSales, YOU_DO } from './sale-text';
 
 const META = appPageMeta('Privatkauf-Begleiter');
@@ -131,6 +131,7 @@ function NewSaleForm() {
           <p>{otherError}</p>
         </Alert>
       )}
+      <SaleTermsNotice button="Kauf anlegen und Link erhalten" />
       <div>
         <Button type="submit" variant="primary" loading={create.isPending}>
           Kauf anlegen und Link erhalten

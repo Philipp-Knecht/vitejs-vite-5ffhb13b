@@ -44,6 +44,7 @@ test('the guide and legal pages meet WCAG 2.1 AA checks', async ({ page }) => {
     '/autokosten-im-monat',
     '/datenschutz',
     '/agb',
+    '/kauf/bedingungen',
     '/widerrufsbelehrung',
     '/vertrag-kuendigen',
     '/vertrag-widerrufen',

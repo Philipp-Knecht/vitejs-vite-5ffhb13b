@@ -805,6 +805,20 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     expect((await owner.post('/api/sales', { side: 'seller', label: 'Auto 11' })).statusCode).toBe(
       201,
     );
+    // Nor those past their deletion date, also before the maintenance removes them.
+    expect((await owner.post('/api/sales', { side: 'seller', label: 'Auto 12' })).statusCode).toBe(
+      403,
+    );
+    const second = await built.services.db.privateSale.findFirstOrThrow({
+      where: { ownerId: account.id, completedAt: null },
+    });
+    await built.services.db.privateSale.update({
+      where: { id: second.id },
+      data: { lastActivityAt: new Date(clock.getTime() - 91 * DAY_MS) },
+    });
+    expect((await owner.post('/api/sales', { side: 'seller', label: 'Auto 12' })).statusCode).toBe(
+      201,
+    );
   });
 
   it('deletes sales 30 days after completion, at the latest 90 days after the last change', async () => {
@@ -819,8 +833,19 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
       completedAt: at(29),
       lastActivityAt: at(29),
     });
-    await make('completed long ago', { completedAt: at(31), lastActivityAt: at(2) });
-    await make('inactive', { lastActivityAt: at(91) });
+    const completedLongAgo = await make('completed long ago', {
+      completedAt: at(31),
+      lastActivityAt: at(2),
+    });
+    const inactive = await make('inactive', { lastActivityAt: at(91) });
+
+    // Past the date they are gone at once, also before the maintenance run.
+    for (const sale of [completedLongAgo, inactive])
+      expect((await owner.get(`/api/sales/${sale.id}`)).statusCode).toBe(404);
+    const listed = (await owner.get('/api/sales')).json<{ items: PrivateSaleDto[] }>();
+    expect(listed.items.map((item) => item.id).sort()).toEqual(
+      [recent.id, completedRecently.id].sort(),
+    );
 
     const report = await runMaintenance(db, { now: start, anonRetentionDays: 90 });
     expect(report.privateSales).toBe(2);

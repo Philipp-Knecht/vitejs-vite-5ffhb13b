@@ -1,4 +1,10 @@
-import { CHAT_PHOTO } from '@kaufcheck/shared';
+import {
+  CHAT_PHOTO,
+  PRIVATE_SALE_DAYS_AFTER_ACTIVITY,
+  PRIVATE_SALE_DAYS_AFTER_COMPLETION,
+  PRIVATE_SALE_INVITE_DAYS,
+  PRIVATE_SALE_TERMS_PATH,
+} from '@kaufcheck/shared';
 import { Link } from 'react-router';
 import { useConfig } from '../../api/queries';
 import { Alert } from '../../components/ui/Alert';
@@ -69,11 +75,97 @@ export function ImprintPage() {
   );
 }
 
-const PRIVACY_POLICY_DATE = '22. Dezember 2026';
+const PRIVACY_POLICY_DATE = '24. Dezember 2026';
 // For customers in the EEA, Anthropic's contracting party is Anthropic Ireland, Limited
 // (https://www.anthropic.com/legal/commercial-terms).
 const ANTHROPIC = 'Anthropic (Anthropic Ireland, Limited)';
 const AI_PROVIDER_NAMES = { anthropic: ANTHROPIC, openai: 'OpenAI' } as const;
+
+/** The shared private sale (Privatkauf-Begleiter); shown once it is switched on. */
+function PrivateSalePrivacy() {
+  return (
+    <>
+      <h2 id="gemeinsamer-kauf">Gemeinsamer Kauf (Privatkauf-Begleiter)</h2>
+      <p>
+        Im gemeinsamen Kauf gehen Verkäufer und Käufer einen privaten Autokauf zusammen durch. Eine
+        Seite legt den Kauf mit ihrem Konto an und lädt die andere mit einem Link ein; die andere
+        Seite braucht kein Konto. Es gelten die{' '}
+        <Link to={PRIVATE_SALE_TERMS_PATH}>Nutzungsbedingungen für den gemeinsamen Kauf</Link>. Zu
+        einem Kauf speichern wir:
+      </p>
+      <ul>
+        <li>
+          den Namen, den die anlegende Seite dem Kauf gibt (etwa „VW Golf 7“), welche Seite wer ist,
+          wann der Kauf angelegt wurde, bis wann die Einladung gilt, wann die andere Seite
+          beigetreten ist, wann zuletzt etwas geändert und wann die Übergabe abgeschlossen wurde;
+        </li>
+        <li>
+          den Teil des Kaufvertrags, den jede Seite selbst ausfüllt: Name, Anschrift, Telefonnummer,
+          E-Mail-Adresse und gegebenenfalls einen Vertreter; der Verkäufer dazu die Fahrzeugdaten
+          (unter anderem Fahrzeug-Identifizierungsnummer, Kennzeichen, die Nummer der
+          Zulassungsbescheinigung Teil II und gegebenenfalls den eingetragenen Halter), seine
+          Angaben zu Zustand und Mängeln, Preis und Zahlungsart, Termin und Ort der Übergabe sowie
+          weitere Vereinbarungen;
+        </li>
+        <li>
+          die Fragen, die der Käufer aus unserer festen Liste auswählt, und die Antworten des
+          Verkäufers mit seinen Anmerkungen;
+        </li>
+        <li>
+          die Übergabe: die Einträge des Verkäufers (Zeitpunkt, Kilometerstand, Schlüssel, Papiere,
+          Bemerkungen und seine Bestätigung, dass der Kaufpreis da ist) und die Bestätigung des
+          Käufers mit seiner Anmerkung;
+        </li>
+        <li>nach der Übergabe, welche Schritte jede Seite abgehakt hat und wann.</li>
+      </ul>
+      <p>
+        Geburtsdatum und Ausweisnummer speichern wir nicht: Sie kommen nur in das PDF des Vertrags,
+        das dein Browser erstellt. Nach Bank- oder Kartendaten fragen wir im gemeinsamen Kauf nie.
+        Die Einträge liegen in unserer Datenbank (siehe „Hosting“). Bis auf den Namen des Kaufs ist
+        freiwillig, was du einträgst; was leer bleibt, sieht die andere Seite nicht, und im Vertrag
+        bleibt die Stelle frei. Nur die Übergabe lässt sich ohne bestimmte Angaben nicht festhalten,
+        etwa Datum, Uhrzeit, Kilometerstand und Schlüssel.
+      </p>
+      <p>
+        Beide Seiten sehen den Vertrag, die Fragen und Antworten und die Übergabe. Von den
+        abgehakten Schritten sieht die andere Seite nur die, auf die sie wartet – etwa die Meldung
+        an die Zulassungsbehörde, nicht die Erstattung der Kfz-Steuer oder „Mein Auto“. Wer den
+        Einladungslink hat, sieht vor dem Beitritt nur den Namen des Kaufs, als welche Seite er
+        eingeladen ist und bis wann die Einladung gilt. Eine Einladung gilt{' '}
+        {PRIVATE_SALE_INVITE_DAYS} Tage und für eine Person; von ihrem Link speichern wir nur einen
+        Hash.
+      </p>
+      <p>
+        Den ganzen Kauf mit allen Einträgen löschen wir {PRIVATE_SALE_DAYS_AFTER_COMPLETION} Tage
+        nach dem Abschluss der Übergabe, spätestens aber {PRIVATE_SALE_DAYS_AFTER_ACTIVITY} Tage
+        nach der letzten Änderung durch eine Seite. Ab dann ist er nicht mehr abrufbar; aus der
+        Datenbank entfernt ihn unser Server kurz nach jedem Start und danach alle sechs Stunden. Wer
+        den Kauf angelegt hat, kann ihn jederzeit löschen; mit seinem Konto wird der Kauf ebenfalls
+        gelöscht.
+      </p>
+      <p>
+        Verlässt die eingeladene Seite den Kauf oder entfernt die anlegende Seite sie (das geht nur
+        bis zum Abschluss der Übergabe), löschen wir, was die eingeladene Seite eingetragen hat:
+        ihren Teil des Vertrags, ihre Fragen oder Antworten und ihre Häkchen. Vor dem Abschluss der
+        Übergabe löschen wir dann auch die Antworten des Verkäufers und die Einträge zur Übergabe.
+        Nach dem Abschluss bleibt die Übergabe – die Einträge des Verkäufers mit seinen Bemerkungen
+        und die Bestätigung des Käufers mit seiner Anmerkung – bis zur Löschung des Kaufs, ebenso
+        die Antworten des Verkäufers, wenn er den Kauf angelegt hat. So können beide Seiten
+        nachweisen, was sie bei der Übergabe festgehalten und bestätigt haben.
+      </p>
+      <p>
+        Rechtsgrundlage ist die Bereitstellung des gemeinsamen Kaufs, den du nutzt; dazu gehört,
+        dass die andere Seite deine Einträge sieht (Art. 6 Abs. 1 lit. b DSGVO). Für die Übergabe
+        nach dem Verlassen des Kaufs ist es das berechtigte Interesse beider Seiten an diesem
+        Nachweis, für Angaben zu weiteren Personen wie dem eingetragenen Halter oder einem Vertreter
+        das berechtigte Interesse der Seiten an einem vollständigen Vertrag (Art. 6 Abs. 1 lit. f
+        DSGVO). Diese Personen können wir nicht selbst informieren, weil wir keine Kontaktdaten von
+        ihnen haben (Art. 14 Abs. 5 lit. b DSGVO); wer ihre Angaben einträgt, sagt ihnen am besten,
+        dass sie hier stehen.
+      </p>
+    </>
+  );
+}
 
 /**
  * The privacy policy follows the server configuration (`/api/config`):
@@ -98,6 +190,8 @@ export function PrivacyPage() {
   const historyPartner = config?.affiliates?.vehicleHistory ?? null;
   const affiliates = insurancePartner !== null || historyPartner !== null;
   const sponsorAds = config?.sponsors?.configured ?? false;
+  // Only once the operator has approved the texts (PRIVATE_SALE_ENABLED).
+  const privateSale = features?.privateSale === true;
 
   return (
     <div className="container page page--narrow prose">
@@ -109,7 +203,8 @@ export function PrivacyPage() {
 
       <h2>Grundsatz</h2>
       <p>
-        KaufCheck verarbeitet nur die Daten, die für die Prüfung von Inseraten und für dein Konto
+        KaufCheck verarbeitet nur die Daten, die für die Prüfung von Inseraten
+        {privateSale ? ', für dein Konto und für den gemeinsamen Kauf' : ' und für dein Konto'}{' '}
         nötig sind.{' '}
         {ads
           ? 'Werbung von Google zeigen wir nur, wenn du einwilligst (siehe „Werbung“); wir selbst bilden keine Profile und verkaufen keine Daten.'
@@ -227,6 +322,8 @@ export function PrivacyPage() {
         Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
       </p>
 
+      {privateSale && <PrivateSalePrivacy />}
+
       <h2>Cookies und lokaler Speicher</h2>
       <ul>
         <li>
@@ -240,6 +337,19 @@ export function PrivacyPage() {
           <strong>kc_session</strong> – hält dich nach der Anmeldung angemeldet. Speicherdauer 30
           Tage, verlängert sich bei Nutzung.
         </li>
+        {privateSale && (
+          <li>
+            <strong>kc_sale</strong> – nur wenn du eine Einladung zu einem gemeinsamen Kauf
+            annimmst: dein Schlüssel zu genau diesem Kauf, eine zufällige Zeichenfolge, von der wir
+            nur einen Hash speichern. Dein Browser sendet es nur bei Anfragen zu diesem Kauf mit. Es
+            läuft einen Tag nach der Löschfrist des Kaufs ab, die sich mit jeder Änderung
+            verschiebt, und wir löschen es, wenn du den Kauf verlässt. Im lokalen Speicher merkt
+            sich dein Browser dazu die Kennungen der Käufe, denen du beigetreten bist (höchstens
+            20), damit du sie ohne Konto wiederfindest; verlässt du einen Kauf, entfernen wir seine
+            Kennung dort. Für beides ist nach § 25 Abs. 2 Nr. 2 TDDDG keine Einwilligung nötig, weil
+            es für den Kauf, dem du beitrittst, unbedingt erforderlich ist.
+          </li>
+        )}
         <li>
           Im lokalen Speicher deines Browsers merkt sich KaufCheck den Fortschritt deiner
           Checklisten, deine Notizen für die Preisverhandlung, deine Annahmen für die Kosten pro
@@ -270,9 +380,12 @@ export function PrivacyPage() {
           Verarbeitung ist Art. 6 Abs. 1 lit. b DSGVO.
         </li>
         <li>
-          Was du in den Kaufvertrag einträgst, bleibt im geöffneten Browser-Tab: KaufCheck speichert
-          es weder in deinem Browser noch auf unseren Servern und sendet es nirgendwohin; auch das
-          PDF entsteht auf deinem Gerät. Schließt du den Tab, ist alles weg.
+          Was du auf der Seite „Kaufvertrag für den privaten Autokauf“ einträgst, bleibt im
+          geöffneten Browser-Tab: KaufCheck speichert es weder in deinem Browser noch auf unseren
+          Servern und sendet es nirgendwohin; auch das PDF entsteht auf deinem Gerät. Schließt du
+          den Tab, ist alles weg.
+          {privateSale &&
+            ' Im gemeinsamen Kauf speichern wir den Vertrag dagegen auf unseren Servern (siehe „Gemeinsamer Kauf“).'}
         </li>
         <li>
           Ebenso bleibt, was du für einen Inseratstext zum Verkauf deines Autos einträgst, im
@@ -281,9 +394,9 @@ export function PrivacyPage() {
         </li>
       </ul>
       <p>
-        Beide Cookies sind für den von dir angefragten Dienst unbedingt erforderlich (§ 25 Abs. 2
-        Nr. 2 TDDDG); eine Einwilligung ist dafür nicht nötig. Die Monatszähler löschen wir nach
-        spätestens 400 Tagen.
+        {privateSale ? 'Diese Cookies' : 'Beide Cookies'} sind für den von dir angefragten Dienst
+        unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG); eine Einwilligung ist dafür nicht nötig.
+        Die Monatszähler löschen wir nach spätestens 400 Tagen.
         {ads &&
           ' Cookies und ähnliche Techniken von Google und seinen Werbepartnern kommen nur mit deiner Einwilligung zum Einsatz (siehe „Werbung“).'}
       </p>

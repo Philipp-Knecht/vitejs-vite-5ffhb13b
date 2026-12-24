@@ -156,7 +156,7 @@ Main entities: `User`, `Session` (only the SHA-256 of the token is stored), `Pas
 version, AI status), `SellerQuestion`, `SavedListing`, `Usage` (monthly quota per account or
 anonymous id), `Subscription`, `BillingEvent` (webhook idempotency) and `AnalyticsEvent`.
 
-A maintenance job runs every 6 hours in the server process: it deletes expired sessions, reset
+A maintenance job runs in the server process 5 minutes after each start and then every 6 hours: it deletes expired sessions, reset
 tokens and reminder confirmation links, anonymous analyses older than `ANON_RETENTION_DAYS`, orphaned listings, and usage rows and
 analytics events older than 400 days. Deleting an account removes all of its data.
 
@@ -656,9 +656,7 @@ can accept it; the other side needs no account and gets the cookie `kc_sale`, sc
 `/api/sales/<id>`, with its own token. Only SHA-256 hashes of both tokens are stored. The owner can
 make a new link (the old one stops working), remove the other side or delete the sale; the other
 side can leave. Whoever has no access gets 404, as for a sale that does not exist. An account can
-have 10 open sales. The maintenance (every 6 hours) deletes a sale with everything in it 30 days
-after it was completed, at the latest 90 days after the last change by either side; both sides see
-the date. Code: `private-sale-service.ts`, `private-sale-routes.ts`, schemas in
+have 10 open sales. The maintenance deletes a sale with everything in it 30 days after it was completed, at the latest 90 days after the last change by either side; both sides see the date, and from then on the sale answers 404 and leaves the owner's list, also before the maintenance runs. Code: `private-sale-service.ts`, `private-sale-routes.ts`, schemas in
 `packages/shared/src/schemas/private-sale.ts`.
 
 Pages (loaded on demand, `noindex`): `/kauf` to start a sale (with an account) and list the sales of
@@ -757,6 +755,14 @@ handover was completed, also when the other side has left; a guest who leaves ta
 along, and ticking neither moves the deletion nor counts as activity (`lastActivityAt`), which would
 tell the other side when hidden steps change. Where the contract does not say whether the car was
 still registered, or the seller has left with their part, the buyer's text covers both cases.
+
+Legal texts for the shared sale, drafts until the operator approves them
+(`docs/privatkauf-freigabe.md`): own terms at `/kauf/bedingungen`
+(`packages/shared/src/legal/private-sale-terms.ts`), since the terms of KaufCheck Pro do not cover
+free use, and a section „Gemeinsamer Kauf“ in the privacy policy with the `kc_sale` cookie. Both
+follow the flag like the sale itself: the terms page says the feature is not available yet, and the
+privacy policy shows the section only when `/api/config` reports `features.privateSale`. Creating a
+sale and accepting an invitation name both texts right before the button.
 
 ## Architecture
 
