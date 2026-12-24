@@ -210,6 +210,8 @@ function SaleView({
   const removeGuest = useRemovePrivateSaleGuest();
   const remove = useDeletePrivateSale();
   const [confirming, setConfirming] = useState<'remove-guest' | 'leave' | 'delete' | null>(null);
+  // Answers not saved yet do not go into the contract: the PDF dialog says so.
+  const [answersUnsaved, setAnswersUnsaved] = useState(false);
   const owner = sale.access === 'owner';
   const other = SIDE_LABEL[otherSide(sale.you)];
   const close = () => {
@@ -284,8 +286,8 @@ function SaleView({
         </section>
       )}
 
-      <SaleQuestionsSection sale={sale} />
-      <SaleContractSection sale={sale} />
+      <SaleQuestionsSection sale={sale} onDirty={setAnswersUnsaved} />
+      <SaleContractSection sale={sale} unsavedElsewhere={answersUnsaved} />
       <SalePaymentSection sale={sale} />
 
       <section className="sale-steps" aria-labelledby="sale-steps-title">

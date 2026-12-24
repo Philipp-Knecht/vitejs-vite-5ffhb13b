@@ -710,10 +710,17 @@ cleaned as the contract's text). Both are saved with `PUT /api/sales/<id>/questi
 sends `{ asked }`, the seller `{ replies }`, each side only its own, with the same checks as a part
 of the contract. They are stored apart from the contract's parts, in their own columns, and go with
 the side that leaves or is removed; the seller's answers also go with the buyer they were written
-for, and are only saved while that buyer is there. The answers are not part of the contract; the
-section tells the seller that knowingly wrong answers still count and that defects belong in the
-contract too, and tells the buyer that the answers go with the sale and that what matters belongs in
-the contract.
+for, and are only saved while that buyer is there. An answer goes into the contract only if the
+seller ticks „In den Kaufvertrag übernehmen“ (`inContract`; only with an answer, and not for the
+second set of wheels, which belongs in § 6, nor for the battery report, the test drive or the
+inspection, which say nothing about the car's condition). Ticked answers are printed in § 3 of the
+PDF (`contractQuestions`, `SaleContractValues.questions`) with the day they were saved (German
+time), before the known defects, under a paragraph that treats answer and note like the contract's
+own statements, as of the contract's conclusion; the buyer sees them marked. A ticked answer stays
+in the contract when the buyer takes the question back: only the seller takes it out, and both see
+it. Unsaved answers make the PDF dialog warn, like an unsaved contract part. The section tells the
+seller what the tick means for liability and that knowingly wrong answers count either way, and
+tells the buyer that the other answers go with the sale.
 
 ## Architecture
 

@@ -3,6 +3,7 @@ import {
   CONTRACT_LIMITS,
   CONTRACT_STATEMENT_TEXTS,
   CONTRACT_STATEMENTS,
+  contractQuestions,
   EMPTY_BUYER_PART,
   EMPTY_SELLER_PART,
   otherSide,
@@ -516,11 +517,15 @@ function ContractPdf({ sale, unsaved }: { sale: PrivateSaleDetail; unsaved: bool
       const empty = { idNumber: '', birthDate: '' };
       const seller = fresh.parts.seller?.values;
       const buyer = fresh.parts.buyer?.values;
-      const values = privateSaleContract(
-        seller ? offered(seller) : null,
-        buyer ? { party: offeredParty(buyer.party) } : null,
-        side === 'seller' ? { seller: paper, buyer: empty } : { seller: empty, buyer: paper },
-      );
+      const values = {
+        ...privateSaleContract(
+          seller ? offered(seller) : null,
+          buyer ? { party: offeredParty(buyer.party) } : null,
+          side === 'seller' ? { seller: paper, buyer: empty } : { seller: empty, buyer: paper },
+        ),
+        // The answers the seller takes into the contract, also to questions taken back since.
+        questions: contractQuestions(fresh.questions),
+      };
       const found = validateSaleContract(values);
       const own = {
         birthDate: found[`${side}.birthDate`],
@@ -540,7 +545,11 @@ function ContractPdf({ sale, unsaved }: { sale: PrivateSaleDetail; unsaved: bool
           return `${SIDE_LABEL[part]}: ${saved ? savedAt(saved.updatedAt) : 'nichts gespeichert'}`;
         })
         .join(' · ');
-      buildSaleContractPdf(values, fonts, `Stand der Angaben – ${stand}`).save(
+      const answers =
+        values.questions && fresh.questions.replies
+          ? ` · Antworten: ${savedAt(fresh.questions.replies.updatedAt)}`
+          : '';
+      buildSaleContractPdf(values, fonts, `Stand der Angaben – ${stand}${answers}`).save(
         saleContractFileName(values, new Date()),
       );
       toast.show('Vertrag erstellt – druckt ihn zweimal aus.');
@@ -614,7 +623,14 @@ function ContractPdf({ sale, unsaved }: { sale: PrivateSaleDetail; unsaved: bool
 }
 
 /** The purchase contract of a shared sale: each side fills in its own part (free). */
-export function SaleContractSection({ sale }: { sale: PrivateSaleDetail }) {
+export function SaleContractSection({
+  sale,
+  unsavedElsewhere = false,
+}: {
+  sale: PrivateSaleDetail;
+  /** Something that goes into the contract, e.g. the answers, is not saved yet. */
+  unsavedElsewhere?: boolean;
+}) {
   const other = SIDE_LABEL[otherSide(sale.you)];
   const done = sale.completedAt !== null;
   const ownStored = sale.parts[sale.you];
@@ -646,7 +662,7 @@ export function SaleContractSection({ sale }: { sale: PrivateSaleDetail }) {
       <h3>Der Teil des {other}s</h3>
       <OtherPart sale={sale} />
       <div className="sale-contract-section__pdf">
-        <ContractPdf sale={sale} unsaved={unsaved} />
+        <ContractPdf sale={sale} unsaved={unsaved || unsavedElsewhere} />
         <p className="muted">
           Das PDF entsteht in deinem Browser, mit dem, was beide gespeichert haben. Leere Felder
           füllt ihr von Hand aus.

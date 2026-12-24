@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { cleanText } from '../sale-contract';
+import { cleanText, type ContractQuestion } from '../sale-contract';
 import {
   EMPTY_SALE_REPLY,
   SALE_NOTE_LIMITS,
+  SALE_QUESTION_TEXTS,
   SALE_QUESTIONS,
   SALE_REPLY_ANSWERS,
   type SaleQuestion,
@@ -44,11 +45,20 @@ const note = z
 const SaleReplySchema = z.object({
   answer: z.enum(SALE_REPLY_ANSWERS).or(z.literal('')),
   note,
+  // Older answers had no such field: not in the contract.
+  inContract: z.boolean().default(false),
 });
 
+/** An answer to one question: into the contract only with an answer, and where the question allows it. */
+const replyFor = (question: SaleQuestion) =>
+  SaleReplySchema.transform((reply): SaleReply => ({
+    ...reply,
+    inContract: reply.inContract && reply.answer !== '' && SALE_QUESTION_TEXTS[question].contract,
+  }));
+
 const repliesShape = Object.fromEntries(
-  SALE_QUESTIONS.map((question) => [question, SaleReplySchema.default({ ...EMPTY_SALE_REPLY })]),
-) as Record<SaleQuestion, z.ZodDefault<typeof SaleReplySchema>>;
+  SALE_QUESTIONS.map((question) => [question, replyFor(question).default({ ...EMPTY_SALE_REPLY })]),
+) as Record<SaleQuestion, z.ZodDefault<ReturnType<typeof replyFor>>>;
 
 export const PrivateSaleRepliesSchema = z.object({ replies: z.object(repliesShape) });
 export type PrivateSaleReplies = z.infer<typeof PrivateSaleRepliesSchema>;
@@ -79,8 +89,36 @@ export function restoreReplies(value: unknown): SaleReplies | null {
   const source = value as Record<string, unknown>;
   return Object.fromEntries(
     SALE_QUESTIONS.map((question) => {
-      const parsed = SaleReplySchema.safeParse(source[question]);
+      const parsed = replyFor(question).safeParse(source[question]);
       return [question, parsed.success ? parsed.data : EMPTY_SALE_REPLY];
     }),
   ) as SaleReplies;
+}
+
+/** The day of a moment in German time, as YYYY-MM-DD: both sides print the same date. */
+const germanDay = (date: Date) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+
+/**
+ * The answers the seller takes into the contract, in the order of the list, with the day
+ * (German time) they were last saved; null if none. Also to questions the buyer took back:
+ * only the seller takes an answer out of the contract again.
+ */
+export function contractQuestions(
+  questions: PrivateSaleQuestions,
+): { at: string; items: ContractQuestion[] } | null {
+  const replies = questions.replies;
+  if (!replies) return null;
+  const items = SALE_QUESTIONS.flatMap((question): ContractQuestion[] => {
+    const { answer, note, inContract } = replies.values[question];
+    return inContract && answer !== '' && SALE_QUESTION_TEXTS[question].contract
+      ? [{ text: SALE_QUESTION_TEXTS[question].text, answer, note }]
+      : [];
+  });
+  return items.length > 0 ? { at: germanDay(new Date(replies.updatedAt)), items } : null;
 }

@@ -255,7 +255,16 @@ test('the buyer picks questions from the list, and the seller answers them', asy
   const warning = sellerQuestions.getByRole('group', { name: /Warnleuchte im Cockpit/ });
   await expect(warning).toBeVisible();
   await expect(sellerQuestions.getByRole('group')).toHaveCount(2);
+  // Into the contract only with a tick, after an answer, and not for the way to the sale.
+  const intoContract = sellerQuestions.getByLabel(
+    /In den Kaufvertrag übernehmen, Frage: Warnleuchten/,
+  );
+  await expect(intoContract).toBeDisabled();
+  await expect(
+    sellerQuestions.getByLabel(/In den Kaufvertrag übernehmen, Frage: Probefahrt/),
+  ).toHaveCount(0);
   await warning.getByLabel('Nein', { exact: true }).check();
+  await intoContract.check();
   await sellerQuestions
     .getByRole('group', { name: /Probefahrt/ })
     .getByLabel('Ja', { exact: true })
@@ -283,7 +292,38 @@ test('the buyer picks questions from the list, and the seller answers them', asy
   await expect(answers.getByText('Nein', { exact: true })).toBeVisible();
   await expect(answers.getByText('Ja', { exact: true })).toBeVisible();
   await expect(questions.getByText('Noch keine Antwort.')).toHaveCount(0);
+  // The buyer sees which answer the seller takes into the contract.
+  await expect(answers.getByText(/Kommt in den Kaufvertrag/)).toHaveCount(1);
+  await expect(
+    answers
+      .getByRole('listitem')
+      .filter({ hasText: 'Warnleuchte' })
+      .getByText(/Kommt in den Kaufvertrag/),
+  ).toBeVisible();
+  // Taking the question back leaves the answer in the contract: only the seller takes it out.
+  await questions.locator('summary', { hasText: 'Fragen ändern' }).click();
+  await questions.getByLabel(/Leuchtet zurzeit eine Warnleuchte/).uncheck();
+  await questions.getByRole('button', { name: 'Fragen speichern' }).click();
+  await expect(answers.getByText(/Diese Frage hast du nicht ausgewählt/)).toBeVisible();
+  await expect(answers.getByText(/Kommt in den Kaufvertrag/)).toHaveCount(1);
   await buyerContext.close();
+
+  // The seller still sees it, and takes it out; until that is saved, the PDF dialog says so.
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(
+    sellerQuestions.getByText(/Der Käufer hat diese Frage nicht ausgewählt/),
+  ).toBeVisible();
+  await expect(intoContract).toBeChecked();
+  await intoContract.uncheck();
+  await page
+    .getByRole('region', { name: 'Kaufvertrag' })
+    .getByRole('button', { name: 'Vertrag als PDF' })
+    .click();
+  await expect(page.getByRole('dialog').getByText(/noch nicht gespeichert sind/)).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click();
+  await sellerQuestions.getByRole('button', { name: 'Antworten speichern' }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(sellerQuestions.getByRole('group')).toHaveCount(1);
 
   // The seller removes the buyer: the answers written for them go too, also from the open form.
   await page.getByRole('button', { name: 'Käufer entfernen' }).click();

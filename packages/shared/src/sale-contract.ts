@@ -54,6 +54,13 @@ export interface ContractParty {
   representative: string;
 }
 
+/** An answer to one of the buyer's questions, as the contract prints it (shared private sale). */
+export interface ContractQuestion {
+  text: string;
+  answer: 'yes' | 'no' | 'unknown';
+  note: string;
+}
+
 export interface SaleContractValues {
   seller: ContractParty;
   buyer: ContractParty;
@@ -97,6 +104,11 @@ export interface SaleContractValues {
   accessories: string;
   notIncluded: string;
   otherAgreements: string;
+  /**
+   * Only in a shared private sale: answers the seller takes into the contract, with the day
+   * (YYYY-MM-DD) they were saved. The form at /kaufvertrag has none.
+   */
+  questions?: { at: string; items: ContractQuestion[] } | null;
 }
 
 const EMPTY_PARTY: ContractParty = {
@@ -623,6 +635,34 @@ export function saleContractBlocks(values: SaleContractValues): ContractBlock[] 
         value: answer === 'yes' ? cleanText(values.details[statement]) : '',
       },
     });
+  }
+  const questions = values.questions?.items ?? [];
+  if (values.questions && questions.length > 0) {
+    add(
+      {
+        kind: 'paragraph',
+        text: 'Der Verkäufer hat außerdem die folgenden Fragen des Käufers beantwortet und die Antworten in diesen Vertrag übernommen. Antworten mit „Ja“ oder „Nein“ gehören zur vereinbarten Beschaffenheit, ebenso, was die Anmerkung dazu beschreibt. Fragt eine Frage nur nach dem Wissen des Verkäufers („nach Wissen des Verkäufers“, „dem Verkäufer … bekannt“), geben Antwort und Anmerkung nur wieder, was der Verkäufer weiß, wie Angaben „nach Kenntnis des Verkäufers“: Sie sind keine Beschaffenheitsvereinbarung; der Verkäufer muss sie aber nach seinem tatsächlichen Wissen machen. Mängel, die er damit als vorhanden angibt, gehören trotzdem im beschriebenen Umfang zur vereinbarten Beschaffenheit (wie im Absatz nach den weiteren bekannten Mängeln); dass es keine weiteren oder größeren gibt, sagt die Antwort nur nach seinem Wissen. „Weiß nicht“ bedeutet wie „Nicht bekannt“: Der Verkäufer weiß es nicht und macht dazu keine Angabe; eine Anmerkung dazu gibt nur wieder, was er weiß. Fragen nach dem jetzigen Zustand („zurzeit“, „Funktioniert …“) meinen den Zustand bei Vertragsschluss.',
+      },
+      {
+        kind: 'paragraph',
+        text: `Antworten des Verkäufers vom ${formatDate(values.questions.at)}:`,
+      },
+    );
+    for (const question of questions) {
+      const checked = optionIndex(question.answer, ['yes', 'no', 'unknown']);
+      const note = cleanText(question.note);
+      add({
+        kind: 'choice',
+        text: question.text,
+        options: ['Ja', 'Nein', 'Weiß nicht'],
+        checked,
+        // A „Ja“ or „Nein“ without a note gets a line to describe it by hand, as „Falls ja“
+        // above: depending on the question, either can be the one that names a defect.
+        ...(checked !== null && (note || checked !== 2)
+          ? { detail: { label: 'Anmerkung', value: note, option: checked } }
+          : {}),
+      });
+    }
   }
   add(
     {
