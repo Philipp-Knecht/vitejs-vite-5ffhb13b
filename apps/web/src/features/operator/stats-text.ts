@@ -2,6 +2,8 @@ import {
   CONCEPT_PAGES,
   CONCEPT_THRESHOLDS,
   conceptPassed,
+  PRIVATE_SALE_THRESHOLDS,
+  privateSalePassed,
   type ConceptChannel,
   type ConceptPage,
   type OperatorStatKey,
@@ -40,6 +42,9 @@ export const STAT_LABELS: Record<OperatorStatKey, string> = {
   concept_page_view: 'Testseite aufgerufen',
   concept_start_clicked: '„Starten“ auf einer Testseite',
   battery_guide_used: 'Akku-Lotse genutzt',
+  private_sale_created: 'Gemeinsamer Kauf angelegt',
+  private_sale_joined: 'Andere Seite einem Kauf beigetreten',
+  private_sale_completed: 'Übergabe im gemeinsamen Kauf abgeschlossen',
 };
 
 /** The visitor's way in: always shown, in this order. */
@@ -60,6 +65,7 @@ export const STATS_NOTES: readonly string[] = [
   '„Konto angelegt“ zählt nur Konten, die es noch gibt.',
   'Gezählt wird ohne Kennung: Wer zehnmal kommt, zählt zehnmal.',
   'Testseite: Unter „Direkt“ zählen Besuche aus Suchmaschinen, von anderen KaufCheck-Seiten und deine eigenen; mit „Do Not Track“ zählt nichts. Wer will, kann die Zähler auch fälschen.',
+  'Privatkauf-Begleiter: Der Server zählt selbst, wenn es geschehen ist; ein Beitritt zählt je Kauf nur einmal. Was eine Seite mit „Do Not Track“ tut, fehlt, deshalb kann der Anteil mit zweiter Seite etwas daneben liegen.',
 ];
 
 /** The test page, named after the feature it tests. */
@@ -121,6 +127,21 @@ export function conceptVerdict(summary: ConceptSummary): string {
   return `Ziel noch nicht erreicht (${views}, ${rate})`;
 }
 
+export const PRIVATE_SALE_GOAL = `Ziel (Schwelle 2): mindestens ${formatNumber(PRIVATE_SALE_THRESHOLDS.created)} Käufe angelegt, davon mindestens ${formatNumber(PRIVATE_SALE_THRESHOLDS.joinedRate * 100)} % mit zweiter Seite, und mindestens ${formatNumber(PRIVATE_SALE_THRESHOLDS.completed)} abgeschlossene Übergaben.`;
+
+type PrivateSaleCounts = OperatorStatsResponse['privateSale'];
+
+/** Sales a second side joined, per sale created; rounded down like the click rate. */
+export function joinedRate({ created, joined }: PrivateSaleCounts): string {
+  return clickRate(created, joined);
+}
+
+export function privateSaleVerdict(counts: PrivateSaleCounts): string {
+  const { created, joined, completed } = counts;
+  if (privateSalePassed(created, joined, completed)) return 'Ziel erreicht';
+  return `Ziel noch nicht erreicht (${formatNumber(created)} von ${formatNumber(PRIVATE_SALE_THRESHOLDS.created)} Käufen, ${joinedRate(counts)} mit zweiter Seite, ${formatNumber(completed)} von ${formatNumber(PRIVATE_SALE_THRESHOLDS.completed)} Übergaben)`;
+}
+
 /** Column heading of a week: its Monday, the current week by name. */
 export function weekLabel(monday: string, index: number, count: number): string {
   return index === count - 1 ? 'diese Woche' : formatIsoDay(monday).slice(0, 6);
@@ -158,6 +179,12 @@ export function statsText(stats: OperatorStatsResponse, today: string): string {
         `${clickRate(summary.views, summary.clicks)} (${conceptVerdict(summary)})`,
       ].join('; '),
     ]),
+    '',
+    `Privatkauf-Begleiter seit dem ersten Kauf. ${PRIVATE_SALE_GOAL}`,
+    `Käufe angelegt; ${stats.privateSale.created}`,
+    `Davon mit zweiter Seite; ${stats.privateSale.joined}; ${joinedRate(stats.privateSale)}`,
+    `Übergaben abgeschlossen; ${stats.privateSale.completed}`,
+    `Stand: ${privateSaleVerdict(stats.privateSale)}`,
     '',
     'Hinweise:',
     ...STATS_NOTES.map((note) => `- ${note}`),

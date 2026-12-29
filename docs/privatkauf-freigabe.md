@@ -1,6 +1,6 @@
 # Privatkauf-Begleiter: Freigabe der Rechtstexte
 
-Stand: 24. Dezember 2026. Entwurf, nicht anwaltlich geprüft.
+Stand: 29. Dezember 2026. Entwurf, nicht anwaltlich geprüft.
 
 ## Worum es geht
 
@@ -20,7 +20,10 @@ Schalter erscheinen in Produktion:
   dann nicht mehr, und die Datenschutzerklärung beschreibt diese Zählung unter „Nutzungsstatistik“
   in der Vergangenheit. Die Zahlen der Testseite unter `/betreiber/zahlen` bleiben danach stehen.
   Die vorgerenderte Fassung der Seite, die etwa Link-Vorschauen ohne JavaScript zeigen, behält den
-  Kasten „In Arbeit“; im Browser wechselt er, sobald die Seite geladen ist.
+  Kasten „In Arbeit“; im Browser wechselt er, sobald die Seite geladen ist;
+- unter „Nutzungsstatistik“ ein Satz dazu, was im gemeinsamen Kauf gezählt wird: dass ein Kauf
+  angelegt wurde, dass zum ersten Mal eine andere Seite beigetreten ist und dass die Übergabe
+  abgeschlossen wurde (für Schwelle 2 auf `/betreiber/zahlen`).
 
 Die AGB für KaufCheck Pro bleiben unverändert. Sie gelten nach ihrem § 1 Abs. 4 nicht für die
 kostenlose Nutzung; deshalb hat der gemeinsame Kauf eigene Nutzungsbedingungen.
@@ -95,7 +98,7 @@ im Notfall, etwa bei Missbrauch, mit den Folgen oben.
 ## Wortlaut zum Lesen
 
 Maßgeblich ist der Code (`packages/shared/src/legal/private-sale-terms.ts` und
-`apps/web/src/pages/legal/LegalPages.tsx`); dies ist ein Auszug vom 24. Dezember 2026. Name,
+`apps/web/src/pages/legal/LegalPages.tsx`); dies ist ein Auszug vom 29. Dezember 2026. Name,
 Anschrift und E-Mail kommen aus dem Impressum.
 
 ### Nutzungsbedingungen für den gemeinsamen Kauf
@@ -256,8 +259,9 @@ legt den Kauf mit ihrem Konto an und lädt die andere mit einem Link ein; die an
 kein Konto. Es gelten die Nutzungsbedingungen für den gemeinsamen Kauf. Zu einem Kauf speichern wir:
 
 - den Namen, den die anlegende Seite dem Kauf gibt (etwa „VW Golf 7“), welche Seite wer ist, wann
-  der Kauf angelegt wurde, bis wann die Einladung gilt, wann die andere Seite beigetreten ist, wann
-  zuletzt etwas geändert und wann die Übergabe abgeschlossen wurde;
+  der Kauf angelegt wurde, bis wann die Einladung gilt, wann die andere Seite beigetreten ist und ob
+  schon einmal jemand beigetreten war, wann zuletzt etwas geändert und wann die Übergabe
+  abgeschlossen wurde;
 - den Teil des Kaufvertrags, den jede Seite selbst ausfüllt: Name, Anschrift, Telefonnummer,
   E-Mail-Adresse und gegebenenfalls einen Vertreter; der Verkäufer dazu die Fahrzeugdaten (unter
   anderem Fahrzeug-Identifizierungsnummer, Kennzeichen, die Nummer der Zulassungsbescheinigung Teil
@@ -338,7 +342,9 @@ Sätze unter „Grundsatz“ hängen davon ab, ob Werbung und Affiliate-Links ei
   privat kaufen oder verkaufen“ haben wir so, solange sie eine Testseite war, den Aufruf und den
   Klick auf „Starten“ gezählt, mit der Seite und dem Kanal, den der Link nennt (etwa „forum“; ohne
   Angabe „direkt“). Beim Akku-Lotsen zählen wir nur, dass er genutzt wurde und ob du die Fragen
-  kopierst; was du dort eingibst, bleibt in deinem Browser. Sendet dein Browser „Do Not Track“ oder
-  „Global Privacy Control“, zählen wir nichts. Die Ereignisse löschen wir nach spätestens 400 Tagen.
-  Rechtsgrundlage ist unser berechtigtes Interesse an einem funktionierenden Angebot und daran, es
-  nach dem Bedarf weiterzuentwickeln (Art. 6 Abs. 1 lit. f DSGVO).
+  kopierst; was du dort eingibst, bleibt in deinem Browser. Im gemeinsamen Kauf zählen wir nur, dass
+  ein Kauf angelegt wurde, dass zum ersten Mal eine andere Seite beigetreten ist und dass die
+  Übergabe abgeschlossen wurde; was ihr eintragt, zählen wir nicht. Sendet dein Browser „Do Not
+  Track“ oder „Global Privacy Control“, zählen wir nichts. Die Ereignisse löschen wir nach
+  spätestens 400 Tagen. Rechtsgrundlage ist unser berechtigtes Interesse an einem funktionierenden
+  Angebot und daran, es nach dem Bedarf weiterzuentwickeln (Art. 6 Abs. 1 lit. f DSGVO).

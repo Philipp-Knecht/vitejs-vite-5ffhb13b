@@ -147,6 +147,12 @@ test('a visit and a click on „Starten“ are counted with the channel, nothing
   ]);
   await expect(page.getByText(/Ziel noch nicht erreicht \(2 von 300 Aufrufen/)).toHaveCount(1);
   await expect(page.getByRole('region', { name: /Akku-Lotse/ })).toHaveCount(0);
+  // The shared sale against Schwelle 2: nothing yet.
+  const funnel = page.getByRole('region', { name: 'Privatkauf-Begleiter' });
+  await expect(funnel.getByRole('row', { name: /Käufe angelegt/ }).getByRole('cell')).toHaveText(
+    '0',
+  );
+  await expect(page.getByText(/Ziel noch nicht erreicht \(0 von 30 Käufen/)).toBeVisible();
 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.getByRole('button', { name: 'Zahlen kopieren' }).click();
@@ -155,6 +161,7 @@ test('a visit and a click on „Starten“ are counted with the channel, nothing
   expect(copied).toMatch(
     /\nPrivat kaufen und verkaufen \(gemeinsamer Kauf-Raum\); Forum; 1; 1; 100\s%\n/,
   );
+  expect(copied).toContain('\nKäufe angelegt; 0\n');
 
   // Last, since each visit counts: both pages on a small phone.
   await page.setViewportSize({ width: 320, height: 640 });

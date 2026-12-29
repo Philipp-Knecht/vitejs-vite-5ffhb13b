@@ -209,7 +209,10 @@ export function createServices(
   const savedSearches = new SavedSearchService(db, analytics, now);
   const ownedCars = new OwnedCarService(db, analytics, now);
   const carLog = new CarLogService(db, now);
-  const privateSales = new PrivateSaleService(db, { siteUrl: config.publicSiteUrl, now });
+  const privateSales = new PrivateSaleService(db, analytics, {
+    siteUrl: config.publicSiteUrl,
+    now,
+  });
   const reminders = new ReminderService(
     db,
     email,

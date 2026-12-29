@@ -482,6 +482,9 @@ model PrivateSale {
   /// SHA-256 of the guest's access token; the token itself is only in the guest's cookie.
   guestTokenHash    String?   @unique
   guestJoinedAt     DateTime?
+  /// A guest has joined at least once; stays when they leave or are removed, so that the
+  /// operator's count of sales with a second side counts each sale once.
+  guestJoinedOnce   Boolean   @default(false)
   completedAt       DateTime?
   /// The seller's part of the contract: their details, the car and the terms (no ID number).
   sellerPart        Json?

@@ -30,6 +30,9 @@ export const ANALYTICS_EVENTS = [
   'concept_page_view',
   'concept_start_clicked',
   'battery_guide_used',
+  'private_sale_created',
+  'private_sale_joined',
+  'private_sale_completed',
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];
@@ -47,6 +50,9 @@ export const SERVER_ANALYTICS_EVENTS: ReadonlySet<AnalyticsEventName> = new Set(
   'comparison_created',
   'owned_car_added',
   'chat_message_sent',
+  'private_sale_created',
+  'private_sale_joined',
+  'private_sale_completed',
 ]);
 
 /** Allowed property keys. Events with other keys are rejected. */

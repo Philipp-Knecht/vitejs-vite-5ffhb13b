@@ -13,7 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BuiltApp } from '../src/app';
 import { runMaintenance } from '../src/application/maintenance';
 import { sha256 } from '../src/lib/crypto';
-import { createTestApp, errorOf, PASSWORD, resetDatabase, TestClient } from './helpers';
+import { createTestApp, errorOf, eventually, PASSWORD, resetDatabase, TestClient } from './helpers';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const tokenOf = (url: string) => new URL(url).hash.slice(1);
@@ -750,6 +750,70 @@ describe('Privatkauf-Begleiter (shared private sale)', () => {
     // The owner removes the guest: the guest's access ends.
     expect((await owner.delete(`/api/sales/${sale.id}/guest`)).statusCode).toBe(204);
     expect((await second.get(`/api/sales/${sale.id}`)).statusCode).toBe(404);
+  });
+
+  it('counts each sale, its first guest and its completion for the operator, not with Do Not Track', async () => {
+    const counted = async () =>
+      (
+        await built.services.db.analyticsEvent.findMany({
+          where: { name: { startsWith: 'private_sale_' } },
+          select: { name: true, props: true },
+        })
+      ).sort((a, b) => a.name.localeCompare(b.name));
+    const { owner, sale, token } = await ownerWithSale('seller');
+    const first = client();
+    expect((await first.post('/api/sales/invitations/accept', { token })).statusCode).toBe(200);
+    // A guest invited after the first one left: the sale had a second side already.
+    expect((await first.delete(`/api/sales/${sale.id}/guest`)).statusCode).toBe(204);
+    const next = await owner.post(`/api/sales/${sale.id}/invite`);
+    const buyer = client();
+    const accepted = await buyer.post('/api/sales/invitations/accept', {
+      token: tokenOf(next.json<PrivateSaleInvite>().url),
+    });
+    expect(accepted.statusCode).toBe(200);
+    clock = new Date('2026-12-24T15:00:00Z');
+    const entered = await owner.put(`/api/sales/${sale.id}/handover`, {
+      date: '2026-12-24',
+      time: '14:30',
+      odometerKm: '84500',
+      keys: '2',
+      documents: ['registrationPart1'],
+      remarks: '',
+      paid: true,
+    });
+    expect(entered.statusCode, entered.body).toBe(200);
+    const confirmed = await buyer.put(`/api/sales/${sale.id}/handover`, {
+      version: entered.json<PrivateSaleDetail>().handover.seller?.updatedAt,
+      note: '',
+      received: true,
+    });
+    expect(confirmed.statusCode, confirmed.body).toBe(200);
+
+    // With Do Not Track or Global Privacy Control, neither side is counted.
+    const quiet = client();
+    await quiet.register();
+    const quietSale = await quiet.post(
+      '/api/sales',
+      { side: 'buyer', label: 'Opel Corsa' },
+      { dnt: '1' },
+    );
+    expect(quietSale.statusCode).toBe(201);
+    const quietGuest = await client().post(
+      '/api/sales/invitations/accept',
+      { token: tokenOf(quietSale.json<PrivateSaleCreated>().invite.url) },
+      { 'sec-gpc': '1' },
+    );
+    expect(quietGuest.statusCode).toBe(200);
+
+    await eventually(counted, (rows) => rows.length >= 3);
+    // Time for anything counted by mistake to arrive.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    // Without anything about the sale or the people in it.
+    expect(await counted()).toEqual([
+      { name: 'private_sale_completed', props: null },
+      { name: 'private_sale_created', props: null },
+      { name: 'private_sale_joined', props: null },
+    ]);
   });
 
   it('replaces an unused link and lets links expire', async () => {
