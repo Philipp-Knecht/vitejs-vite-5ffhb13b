@@ -76,7 +76,8 @@ Diese Punkte sind so gebaut oder formuliert wie beschrieben, rechtlich aber nich
    only“ übernimmt den Wert erst beim nächsten Deploy; ein neuer Build ist nicht nötig, weil die
    Seite den Schalter beim Laden vom Server abfragt. Achte auf die Schreibweise: Ein Wert, den der
    Server nicht als ja oder nein versteht, hält ihn beim Start an.
-3. Mir Bescheid geben: Ich mache dann den Live-Check.
+3. Mir Bescheid geben: Ich mache dann den Live-Check, mit „Do Not Track“, damit er nicht für
+   Schwelle 2 mitzählt. Eigene Testkäufe ohne „Do Not Track“ zählen mit.
 
 ## Ausschalten nach dem Start
 
@@ -344,7 +345,8 @@ Sätze unter „Grundsatz“ hängen davon ab, ob Werbung und Affiliate-Links ei
   Angabe „direkt“). Beim Akku-Lotsen zählen wir nur, dass er genutzt wurde und ob du die Fragen
   kopierst; was du dort eingibst, bleibt in deinem Browser. Im gemeinsamen Kauf zählen wir nur, dass
   ein Kauf angelegt wurde, dass zum ersten Mal eine andere Seite beigetreten ist und dass die
-  Übergabe abgeschlossen wurde; was ihr eintragt, zählen wir nicht. Sendet dein Browser „Do Not
-  Track“ oder „Global Privacy Control“, zählen wir nichts. Die Ereignisse löschen wir nach
-  spätestens 400 Tagen. Rechtsgrundlage ist unser berechtigtes Interesse an einem funktionierenden
-  Angebot und daran, es nach dem Bedarf weiterzuentwickeln (Art. 6 Abs. 1 lit. f DSGVO).
+  Übergabe abgeschlossen wurde; was ihr eintragt, zählen wir nicht. Ob wir dabei zählen, richtet
+  sich nach dem Browser der Seite, die gerade handelt. Sendet dein Browser „Do Not Track“ oder
+  „Global Privacy Control“, zählen wir nichts. Die Ereignisse löschen wir nach spätestens 400 Tagen.
+  Rechtsgrundlage ist unser berechtigtes Interesse an einem funktionierenden Angebot und daran, es
+  nach dem Bedarf weiterzuentwickeln (Art. 6 Abs. 1 lit. f DSGVO).

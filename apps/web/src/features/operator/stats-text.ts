@@ -43,7 +43,7 @@ export const STAT_LABELS: Record<OperatorStatKey, string> = {
   concept_start_clicked: '„Starten“ auf einer Testseite',
   battery_guide_used: 'Akku-Lotse genutzt',
   private_sale_created: 'Gemeinsamer Kauf angelegt',
-  private_sale_joined: 'Andere Seite einem Kauf beigetreten',
+  private_sale_joined: 'Andere Seite einem Kauf erstmals beigetreten',
   private_sale_completed: 'Übergabe im gemeinsamen Kauf abgeschlossen',
 };
 
@@ -65,7 +65,7 @@ export const STATS_NOTES: readonly string[] = [
   '„Konto angelegt“ zählt nur Konten, die es noch gibt.',
   'Gezählt wird ohne Kennung: Wer zehnmal kommt, zählt zehnmal.',
   'Testseite: Unter „Direkt“ zählen Besuche aus Suchmaschinen, von anderen KaufCheck-Seiten und deine eigenen; mit „Do Not Track“ zählt nichts. Wer will, kann die Zähler auch fälschen.',
-  'Privatkauf-Begleiter: Der Server zählt selbst, wenn es geschehen ist; ein Beitritt zählt je Kauf nur einmal. Was eine Seite mit „Do Not Track“ tut, fehlt, deshalb kann der Anteil mit zweiter Seite etwas daneben liegen.',
+  'Privatkauf-Begleiter: Der Server zählt erst, wenn es geschehen ist (nicht beim Klick); ein Beitritt zählt je Kauf nur einmal. Eigene Testkäufe zählen mit, außer mit „Do Not Track“. Was eine Seite mit „Do Not Track“ tut, fehlt, deshalb kann der Anteil mit zweiter Seite etwas daneben liegen.',
 ];
 
 /** The test page, named after the feature it tests. */
@@ -127,6 +127,9 @@ export function conceptVerdict(summary: ConceptSummary): string {
   return `Ziel noch nicht erreicht (${views}, ${rate})`;
 }
 
+export const PRIVATE_SALE_SINCE =
+  'Gezählt wird seit dem 29.12.2026; Ereignisse bleiben höchstens 400 Tage gespeichert.';
+
 export const PRIVATE_SALE_GOAL = `Ziel (Schwelle 2): mindestens ${formatNumber(PRIVATE_SALE_THRESHOLDS.created)} Käufe angelegt, davon mindestens ${formatNumber(PRIVATE_SALE_THRESHOLDS.joinedRate * 100)} % mit zweiter Seite, und mindestens ${formatNumber(PRIVATE_SALE_THRESHOLDS.completed)} abgeschlossene Übergaben.`;
 
 type PrivateSaleCounts = OperatorStatsResponse['privateSale'];
@@ -180,7 +183,7 @@ export function statsText(stats: OperatorStatsResponse, today: string): string {
       ].join('; '),
     ]),
     '',
-    `Privatkauf-Begleiter seit dem ersten Kauf. ${PRIVATE_SALE_GOAL}`,
+    `Privatkauf-Begleiter seit Beginn der Zählung. ${PRIVATE_SALE_SINCE} ${PRIVATE_SALE_GOAL}`,
     `Käufe angelegt; ${stats.privateSale.created}`,
     `Davon mit zweiter Seite; ${stats.privateSale.joined}; ${joinedRate(stats.privateSale)}`,
     `Übergaben abgeschlossen; ${stats.privateSale.completed}`,

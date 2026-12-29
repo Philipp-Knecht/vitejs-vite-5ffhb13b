@@ -421,7 +421,7 @@ export function PrivacyPage() {
             Beim Akku-Lotsen zählen wir nur, dass er genutzt wurde und ob du die Fragen kopierst;
             was du dort eingibst, bleibt in deinem Browser.
             {privateSale &&
-              ' Im gemeinsamen Kauf zählen wir nur, dass ein Kauf angelegt wurde, dass zum ersten Mal eine andere Seite beigetreten ist und dass die Übergabe abgeschlossen wurde; was ihr eintragt, zählen wir nicht.'}{' '}
+              ' Im gemeinsamen Kauf zählen wir nur, dass ein Kauf angelegt wurde, dass zum ersten Mal eine andere Seite beigetreten ist und dass die Übergabe abgeschlossen wurde; was ihr eintragt, zählen wir nicht. Ob wir dabei zählen, richtet sich nach dem Browser der Seite, die gerade handelt.'}{' '}
             Sendet dein Browser „Do Not Track“ oder „Global Privacy Control“, zählen wir nichts. Die
             Ereignisse löschen wir nach spätestens 400 Tagen. Rechtsgrundlage ist unser berechtigtes
             Interesse an einem funktionierenden Angebot und daran, es nach dem Bedarf

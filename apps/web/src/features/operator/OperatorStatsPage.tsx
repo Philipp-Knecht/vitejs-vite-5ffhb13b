@@ -23,6 +23,7 @@ import {
   joinedRate,
   OPERATOR_STATS_PATH,
   PRIVATE_SALE_GOAL,
+  PRIVATE_SALE_SINCE,
   privateSaleVerdict,
   STAT_LABELS,
   STATS_NOTES,
@@ -123,7 +124,9 @@ function PrivateSaleFunnel({ counts }: { counts: OperatorStatsResponse['privateS
   return (
     <>
       <h2 id="stats-private-sale">Privatkauf-Begleiter</h2>
-      <p>Seit dem ersten gemeinsamen Kauf. {PRIVATE_SALE_GOAL}</p>
+      <p>
+        {PRIVATE_SALE_SINCE} {PRIVATE_SALE_GOAL}
+      </p>
       <p className={verdict === 'Ziel erreicht' ? undefined : 'muted'}>{verdict}.</p>
       <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="stats-private-sale">
         <table className="stats-table">
