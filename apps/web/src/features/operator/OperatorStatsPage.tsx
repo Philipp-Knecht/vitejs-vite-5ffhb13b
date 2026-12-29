@@ -20,7 +20,11 @@ import {
   conceptSummaries,
   conceptVerdict,
   CORE_STATS,
+  joinedRate,
   OPERATOR_STATS_PATH,
+  PRIVATE_SALE_GOAL,
+  PRIVATE_SALE_SINCE,
+  privateSaleVerdict,
   STAT_LABELS,
   STATS_NOTES,
   statsText,
@@ -106,6 +110,40 @@ function ConceptTable({ summary, index }: { summary: ConceptSummary; index: numb
               <td className="stats-table__total">{formatNumber(summary.views)}</td>
               <td className="stats-table__total">{formatNumber(summary.clicks)}</td>
               <td className="stats-table__total">{clickRate(summary.views, summary.clicks)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+/** The shared private sale against Schwelle 2, since the first sale. */
+function PrivateSaleFunnel({ counts }: { counts: OperatorStatsResponse['privateSale'] }) {
+  const verdict = privateSaleVerdict(counts);
+  return (
+    <>
+      <h2 id="stats-private-sale">Privatkauf-Begleiter</h2>
+      <p>
+        {PRIVATE_SALE_SINCE} {PRIVATE_SALE_GOAL}
+      </p>
+      <p className={verdict === 'Ziel erreicht' ? undefined : 'muted'}>{verdict}.</p>
+      <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="stats-private-sale">
+        <table className="stats-table">
+          <tbody>
+            <tr>
+              <th scope="row">Käufe angelegt</th>
+              <td className="stats-table__total">{formatNumber(counts.created)}</td>
+            </tr>
+            <tr>
+              <th scope="row">Davon mit zweiter Seite</th>
+              <td className="stats-table__total">
+                {formatNumber(counts.joined)} ({joinedRate(counts)})
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Übergaben abgeschlossen</th>
+              <td className="stats-table__total">{formatNumber(counts.completed)}</td>
             </tr>
           </tbody>
         </table>
@@ -202,6 +240,8 @@ export function OperatorStatsPage() {
           {conceptSummaries(stats.data).map((summary, index) => (
             <ConceptTable key={summary.path} summary={summary} index={index} />
           ))}
+
+          <PrivateSaleFunnel counts={stats.data.privateSale} />
 
           {others.length > 0 && (
             <>

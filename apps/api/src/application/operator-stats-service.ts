@@ -4,10 +4,17 @@ import {
   CONCEPT_EVENTS,
   CONCEPT_PAGES,
   germanDay,
+  type AnalyticsEventName,
   type OperatorStatKey,
   type OperatorStatsResponse,
 } from '@kaufcheck/shared';
 import type { Db } from '../infrastructure/db/client';
+
+const PRIVATE_SALE_EVENTS = [
+  'private_sale_created',
+  'private_sale_joined',
+  'private_sale_completed',
+] as const satisfies readonly AnalyticsEventName[];
 
 /** Weeks shown, the current one included: about 90 days. */
 export const OPERATOR_STATS_WEEKS = 13;
@@ -45,7 +52,7 @@ export class OperatorStatsService {
     const roughly = new Date(Date.parse(`${firstMonday}T00:00:00Z`) - DAY_MS);
     const names = [...ANALYTICS_EVENTS];
 
-    const [events, accounts, concepts] = await Promise.all([
+    const [events, accounts, concepts, sales] = await Promise.all([
       this.db.$queryRaw<{ name: string; day: string; count: number }[]>`
         SELECT name,
                to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Berlin', 'YYYY-MM-DD') AS day,
@@ -69,7 +76,15 @@ export class OperatorStatsService {
         WHERE name = ANY(${[...CONCEPT_EVENTS]})
           AND props->>'path' = ANY(${[...CONCEPT_PAGES]})
         GROUP BY 1, 2, 3`,
+      // So does the shared sale: Schwelle 2 counts from the first sale on.
+      this.db.$queryRaw<{ name: string; count: number }[]>`
+        SELECT name, count(*)::int AS count
+        FROM "AnalyticsEvent"
+        WHERE name = ANY(${[...PRIVATE_SALE_EVENTS]})
+        GROUP BY 1`,
     ]);
+    const saleCount = (name: (typeof PRIVATE_SALE_EVENTS)[number]) =>
+      sales.find((row) => row.name === name)?.count ?? 0;
 
     const keys: OperatorStatKey[] = [...ANALYTICS_EVENTS, 'registrations'];
     const perWeek = new Map(keys.map((key) => [key, weeks.map(() => 0)]));
@@ -104,6 +119,11 @@ export class OperatorStatsService {
         return { key, total: counts.reduce((sum, count) => sum + count, 0), perWeek: counts };
       }),
       concepts: conceptRows,
+      privateSale: {
+        created: saleCount('private_sale_created'),
+        joined: saleCount('private_sale_joined'),
+        completed: saleCount('private_sale_completed'),
+      },
       analytics: this.analyticsEnabled,
     };
   }

@@ -79,6 +79,27 @@ describe("the operator's numbers", () => {
     expect(result.rows.some((item) => item.key === ('retired_event' as never))).toBe(false);
   });
 
+  it('counts the shared sale since the first sale, for Schwelle 2', async () => {
+    const operator = new TestClient(built.app);
+    await operator.register('betreiber@example.com');
+    expect((await stats(operator)).privateSale).toEqual({ created: 0, joined: 0, completed: 0 });
+    await built.services.db.analyticsEvent.createMany({
+      data: [
+        { name: 'private_sale_created', createdAt: new Date('2026-12-16T09:00:00Z') },
+        // Long before the 13 weeks: still counted.
+        { name: 'private_sale_created', createdAt: new Date('2026-03-02T09:00:00Z') },
+        { name: 'private_sale_created', createdAt: new Date('2026-12-17T09:00:00Z') },
+        { name: 'private_sale_joined', createdAt: new Date('2026-12-16T10:00:00Z') },
+        { name: 'private_sale_joined', createdAt: new Date('2026-12-17T09:30:00Z') },
+        { name: 'private_sale_completed', createdAt: new Date('2026-12-17T09:45:00Z') },
+      ],
+    });
+    const result = await stats(operator);
+    expect(result.privateSale).toEqual({ created: 3, joined: 2, completed: 1 });
+    // The weekly table shows them too, within its 13 weeks.
+    expect(row(result, 'private_sale_created')?.total).toBe(2);
+  });
+
   it('counts visits and starts of the test pages per channel, since the test began', async () => {
     const operator = new TestClient(built.app);
     await operator.register('betreiber@example.com');

@@ -501,6 +501,15 @@ export const OperatorStatsResponseSchema = z.object({
       clicks: z.number().int().nonnegative(),
     }),
   ),
+  /**
+   * The shared private sale since the first event: sales created, sales a second side joined,
+   * handovers completed.
+   */
+  privateSale: z.object({
+    created: z.number().int().nonnegative(),
+    joined: z.number().int().nonnegative(),
+    completed: z.number().int().nonnegative(),
+  }),
   /** `ANALYTICS_ENABLED`: without it, no event is counted. */
   analytics: z.boolean(),
 });

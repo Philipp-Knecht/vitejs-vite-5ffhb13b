@@ -40,6 +40,7 @@ import { randomToken, sha256 } from '../lib/crypto';
 import { AppError } from '../lib/errors';
 import { isUuid } from '../repositories/analysis-repository';
 import type { Actor } from './actor';
+import type { AnalyticsService } from './analytics-service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -54,6 +55,7 @@ interface SaleRow {
   inviteExpiresAt: Date | null;
   guestTokenHash: string | null;
   guestJoinedAt: Date | null;
+  guestJoinedOnce: boolean;
   completedAt: Date | null;
   sellerPart: Prisma.JsonValue | null;
   sellerPartAt: Date | null;
@@ -220,6 +222,7 @@ function requireUser(actor: Actor): string {
 export class PrivateSaleService {
   constructor(
     private readonly db: Db,
+    private readonly analytics: AnalyticsService,
     private readonly options: { siteUrl: string; now: () => Date },
   ) {}
 
@@ -357,6 +360,7 @@ export class PrivateSaleService {
         },
       });
     });
+    this.analytics.track('private_sale_created', undefined, actor);
     return { sale: this.toDetail(row, 'owner'), invite: this.inviteDto(invite) };
   }
 
@@ -538,6 +542,7 @@ export class PrivateSaleService {
       if (current.guestTokenHash !== row.guestTokenHash) throw otherNotThere(side);
       throw handoverChanged();
     }
+    if ('buyer' in input) this.analytics.track('private_sale_completed', undefined, actor);
     return this.get(actor, id, guestToken);
   }
 
@@ -692,10 +697,13 @@ export class PrivateSaleService {
         inviteExpiresAt: null,
         guestTokenHash: sha256(guestToken),
         guestJoinedAt: now,
+        guestJoinedOnce: true,
         lastActivityAt: now,
       },
     });
     if (count === 0) throw invalidInvite();
+    // Each sale once, not again for a guest invited after the first one left.
+    if (!row.guestJoinedOnce) this.analytics.track('private_sale_joined', undefined, actor);
     return { id: row.id, guestToken, deleteAt: privateSaleDeleteAt(null, now) };
   }
 

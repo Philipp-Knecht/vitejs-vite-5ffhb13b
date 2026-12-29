@@ -17,6 +17,20 @@ export const otherSide = (side: SaleSide): SaleSide => (side === 'seller' ? 'buy
 
 /** Sales an account may have open at the same time (completed ones do not count). */
 export const PRIVATE_SALE_MAX_OPEN = 10;
+
+/**
+ * Schwelle 2 of the roadmap: enough sales created, enough with a second side, enough
+ * completed handovers.
+ */
+export const PRIVATE_SALE_THRESHOLDS = { created: 30, joinedRate: 0.3, completed: 10 } as const;
+
+export function privateSalePassed(created: number, joined: number, completed: number): boolean {
+  return (
+    created >= PRIVATE_SALE_THRESHOLDS.created &&
+    joined / created >= PRIVATE_SALE_THRESHOLDS.joinedRate &&
+    completed >= PRIVATE_SALE_THRESHOLDS.completed
+  );
+}
 /** Days an invitation link stays valid. */
 export const PRIVATE_SALE_INVITE_DAYS = 14;
 /** A sale is deleted this many days after it was completed … */

@@ -582,13 +582,20 @@ Control“ is set. Events: `landing_page_view`, `listing_analysis_started`, `lis
 `seller_message_created`, `checklist_started`, `listing_saved`, `search_saved`, `comparison_created`,
 `pro_clicked`, `car_search_started`, `platform_search_opened`, `recall_check_opened`, `analysis_pdf_downloaded`, `negotiation_message_copied`, `owned_car_added`, `sale_contract_created`, `listing_text_created`, `service_history_pdf_downloaded`, `reminder_enabled`, `affiliate_clicked`,
 `chat_message_sent` (recorded by the server, `source` `text` or `photo`, never the content),
-`concept_page_view`, `concept_start_clicked` (see „Test pages“ below).
+`concept_page_view`, `concept_start_clicked` (see „Test pages“ below), `battery_guide_used`,
+`private_sale_created`, `private_sale_joined`, `private_sale_completed` (recorded by the server
+without properties: a sale was created, a second side joined it for the first time, its
+handover was completed; a guest invited after the first one left does not count again, see
+`PrivateSale.guestJoinedOnce`). The server records nothing for a request with „Do Not Track“ or
+„Global Privacy Control“ either.
 `POST /api/events` ignores the events the server records itself (`SERVER_ANALYTICS_EVENTS`), so a
 script cannot inflate them. Disable with `ANALYTICS_ENABLED=false`. Events are kept for 400 days.
 
 The accounts in `OPERATOR_EMAILS` see the numbers at `/betreiber/zahlen` (linked in their account,
 `noindex`, `GET /api/operator/stats`): every event and the accounts created, per week (Monday,
-German time) for the last 13 weeks, with „Zahlen kopieren“ to hand them on. Accounts count from
+German time) for the last 13 weeks, with „Zahlen kopieren“ to hand them on. The shared private
+sale is shown since its first event, against Schwelle 2 of the roadmap (`PRIVATE_SALE_THRESHOLDS`:
+30 sales, 30 % with a second side, 10 completed handovers). Accounts count from
 the `User` table, so deleted ones are missing. Directly in the database, for example:
 
 ```sql

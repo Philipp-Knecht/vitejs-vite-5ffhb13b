@@ -76,6 +76,8 @@ export function ImprintPage() {
 }
 
 const PRIVACY_POLICY_DATE = '24. Dezember 2026';
+/** With the shared sale on, the policy changed later: its counting for Schwelle 2. */
+const PRIVACY_POLICY_DATE_PRIVATE_SALE = '29. Dezember 2026';
 // For customers in the EEA, Anthropic's contracting party is Anthropic Ireland, Limited
 // (https://www.anthropic.com/legal/commercial-terms).
 const ANTHROPIC = 'Anthropic (Anthropic Ireland, Limited)';
@@ -97,7 +99,8 @@ function PrivateSalePrivacy() {
         <li>
           den Namen, den die anlegende Seite dem Kauf gibt (etwa „VW Golf 7“), welche Seite wer ist,
           wann der Kauf angelegt wurde, bis wann die Einladung gilt, wann die andere Seite
-          beigetreten ist, wann zuletzt etwas geändert und wann die Übergabe abgeschlossen wurde;
+          beigetreten ist und ob schon einmal jemand beigetreten war, wann zuletzt etwas geändert
+          und wann die Übergabe abgeschlossen wurde;
         </li>
         <li>
           den Teil des Kaufvertrags, den jede Seite selbst ausfüllt: Name, Anschrift, Telefonnummer,
@@ -196,7 +199,9 @@ export function PrivacyPage() {
   return (
     <div className="container page page--narrow prose">
       <h1>Datenschutzerklärung</h1>
-      <p className="page__lead">Stand: {PRIVACY_POLICY_DATE}</p>
+      <p className="page__lead">
+        Stand: {privateSale ? PRIVACY_POLICY_DATE_PRIVATE_SALE : PRIVACY_POLICY_DATE}
+      </p>
 
       <h2>Verantwortlicher</h2>
       <Operator />
@@ -414,10 +419,13 @@ export function PrivacyPage() {
               : 'Auf der Testseite für eine geplante Funktion („Auto privat kaufen oder verkaufen“) zählen wir so den Aufruf und den Klick auf „Starten“'}
             , mit der Seite und dem Kanal, den der Link nennt (etwa „forum“; ohne Angabe „direkt“).
             Beim Akku-Lotsen zählen wir nur, dass er genutzt wurde und ob du die Fragen kopierst;
-            was du dort eingibst, bleibt in deinem Browser. Sendet dein Browser „Do Not Track“ oder
-            „Global Privacy Control“, zählen wir nichts. Die Ereignisse löschen wir nach spätestens
-            400 Tagen. Rechtsgrundlage ist unser berechtigtes Interesse an einem funktionierenden
-            Angebot und daran, es nach dem Bedarf weiterzuentwickeln (Art. 6 Abs. 1 lit. f DSGVO).
+            was du dort eingibst, bleibt in deinem Browser.
+            {privateSale &&
+              ' Im gemeinsamen Kauf zählen wir nur, dass ein Kauf angelegt wurde, dass zum ersten Mal eine andere Seite beigetreten ist und dass die Übergabe abgeschlossen wurde; was ihr eintragt, zählen wir nicht. Ob wir dabei zählen, richtet sich nach dem Browser der Seite, die gerade handelt.'}{' '}
+            Sendet dein Browser „Do Not Track“ oder „Global Privacy Control“, zählen wir nichts. Die
+            Ereignisse löschen wir nach spätestens 400 Tagen. Rechtsgrundlage ist unser berechtigtes
+            Interesse an einem funktionierenden Angebot und daran, es nach dem Bedarf
+            weiterzuentwickeln (Art. 6 Abs. 1 lit. f DSGVO).
           </p>
         </>
       )}
